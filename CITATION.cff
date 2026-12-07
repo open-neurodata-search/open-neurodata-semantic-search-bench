@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this benchmark, please cite it as below."
+title: "Open neurodata semantic search bench: real requests for neuroscience data with checked answers"
+authors:
+  - name: "The open-neurodata-semantic-search-bench contributors"
+type: dataset
+license: CC-BY-4.0
+repository-code: "https://github.com/paul188/open-neurodata-semantic-search-bench"
+keywords:
+  - dataset search
+  - semantic search
+  - benchmark
+  - neuroimaging
+  - electrophysiology
+  - OpenNeuro
+  - BIDS

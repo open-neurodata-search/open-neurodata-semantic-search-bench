@@ -10,20 +10,32 @@ paper's methods. Each keeps its verbatim quote and source URL.
 
 ## Status
 
-Early. `raw/` holds the question sets as they were first collected, unchanged.
-A common format for questions, answers and engine results, and a scorer, come
-next. They will be agreed with the people who want to use the benchmark.
+Early. Two question sets, one folder per question with its answer labels.
+A common interface for engine results and a scorer come next; they will be
+agreed with the people who want to use the benchmark.
 
-| Set | Archive | Questions | Collected | Answers |
-|---|---|---|---|---|
-| [`raw/openneuro/demand-2026-11`](raw/openneuro/demand-2026-11/) | OpenNeuro | 70 (any modality) | 2026-11-14 | labelled, not yet added here |
-| [`raw/openneuro/ephys-2026-12`](raw/openneuro/ephys-2026-12/) | OpenNeuro | 44 (EEG, MEG, iEEG) | 2026-12-03 | labelled, not yet added here |
+| Set | Archive | Questions | Catalogue | Use | Labelled pairs |
+|---|---|---|---|---|---|
+| [`openneuro-demand-2026-11`](sets/openneuro-demand-2026-11/) | OpenNeuro | 70 (any modality) | 1,718 datasets, 2026-11-14 | development | 14,239 |
+| [`openneuro-ephys-2026-12`](sets/openneuro-ephys-2026-12/) | OpenNeuro | 44 (EEG, MEG, iEEG) | 561 datasets, 2026-11-14 | test | 1,237 |
 
-See [`raw/README.md`](raw/README.md) for where each set comes from and how it
-was built.
+Labels come from rules on recorded facts (files, sidecars, participants.tsv)
+where those decide, and otherwise from LLM judges (Claude) with a review or a
+second blind judge and a deciding pass. No domain expert has checked them
+yet; reviews are welcome. Each row says how it was decided.
+
+`raw/` keeps the sets as first collected, unchanged; see
+[`raw/README.md`](raw/README.md) for where they come from and how they were
+built. `tools/convert_raw.py` rebuilds `sets/` from them.
 
 ## Contributing
 
-New questions are welcome, for any archive. Please use the pull request
-template: every question needs a real source (quote and URL), what makes a
-dataset a right answer, and how the answers were found.
+New questions, for any archive, and corrections of existing labels are
+welcome. There is a fixed pull request template for each; see
+[CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Licence and citation
+
+Data: CC-BY-4.0. Code: Apache-2.0. Cite with [CITATION.cff](CITATION.cff).
+The data files carry a canary string; keep it in anything you publish from
+them.

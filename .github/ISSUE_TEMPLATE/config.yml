@@ -1,5 +1,5 @@
 blank_issues_enabled: true
 contact_links:
   - name: How to contribute
-    url: https://github.com/paul188/open-neurodata-semantic-search-bench/blob/main/CONTRIBUTING.md
+    url: https://github.com/open-neurodata-search/open-neurodata-semantic-search-bench/blob/main/CONTRIBUTING.md
     about: Layout, canary line, and the two pull request templates (new data, correction).

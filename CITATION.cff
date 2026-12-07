@@ -5,7 +5,7 @@ authors:
   - name: "The open-neurodata-semantic-search-bench contributors"
 type: dataset
 license: CC-BY-4.0
-repository-code: "https://github.com/paul188/open-neurodata-semantic-search-bench"
+repository-code: "https://github.com/open-neurodata-search/open-neurodata-semantic-search-bench"
 keywords:
   - dataset search
   - semantic search

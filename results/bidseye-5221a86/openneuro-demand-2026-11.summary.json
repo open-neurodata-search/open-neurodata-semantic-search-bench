@@ -33,9 +33,9 @@
  },
  "receipt": {
   "run_sha256": "a8e5ffba4e1957f50db50c1b6939308e2d6b4e138bc88063cbf0773cd7520c12",
-  "scorer_sha256": "b999778734dad9d02632753d008505a35f77e3aa8a1541d584afd4defd4a3aed",
+  "scorer_sha256": "f95e88cf0cbccf4577756873e460ad14949f0cd04e12448b50748f7ec71f2f4f",
   "sets_sha256": {
-   "openneuro-demand-2026-11": "e0e29967e09422e3c06e5f9fadd2db5f2b89c8e35e9c8f121c6f9dfcf60accc4"
+   "openneuro-demand-2026-11": "b90e67fa15e6b53440a79398de2df667d97fb1c40a0df45bef09a32649c437dc"
   },
   "k": 10,
   "depth": 100

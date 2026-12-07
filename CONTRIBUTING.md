@@ -19,7 +19,7 @@ You don't need to be the author of a question to correct it.
 ```
 sets/<set>/set.yaml                      archive, catalogue snapshot, use (development/test), label sources
 sets/<set>/catalogue.txt                 every dataset the labels cover, as archive:id
-sets/<set>/questions/<id>/question.yaml  source URL, quote, question, relevant_if, partially_if, notes
+sets/<set>/questions/<id>/question.yaml  origin, question, relevant_if, partially_if, notes (+ source_url, quote for real requests)
 sets/<set>/questions/<id>/answers.tsv    dataset, label, in_catalogue, decided_by, reason
 raw/                                     the sets as first collected, unchanged
 tools/convert_raw.py                     builds sets/ from raw/ for the first two sets
@@ -31,6 +31,9 @@ A catalogue dataset that isn't in a question's `answers.tsv` is not relevant to 
 `in_catalogue: no` marks a right answer outside the catalogue snapshot; it doesn't count in recall.
 
 Dataset ids are `archive:id`, e.g. `openneuro:ds000113`.
+
+Every `set.yaml` names who contributed the set (`contributed_by`) and the search
+engines they work on (`contributor_engines`, empty if none).
 
 ## Canary
 

@@ -67,10 +67,14 @@ def demand() -> None:
     judged = {}
     for line in (src / "judgments.jsonl").read_text().splitlines():
         j = json.loads(line)
+        if "query" not in j:
+            continue                                   # the canary line
         judged[(j["query"], j["acc"])] = j
     corrected = {}
     for line in (src / "corrections.jsonl").read_text().splitlines():
         c = json.loads(line)
+        if "query" not in c:
+            continue
         corrected[(c["query"], c["acc"])] = c          # the last correction of a pair wins
     by = {"facts": "recorded_facts", "presumed": "presumed", "judged": "llm_judge", "reviewed": "review"}
     kinds = {"qf": "forum_request", "qx": "feature_request", "qp": "paper_selection_criteria"}
@@ -83,6 +87,7 @@ def demand() -> None:
         q = {
             "id": qid,
             "archive": "openneuro",
+            "origin": "real_request",
             "kind": kinds[qid[:2]],
             "source_url": r["url"],
             "quote": r["quote"],
@@ -120,6 +125,8 @@ def demand() -> None:
         "questions": len(entries),
         "catalogue_snapshot": truth["snapshot_date"],
         "catalogue_size": len(catalogue),
+        "contributed_by": "BIDS-Eye team (github.com/paul188/BIDS-Eye)",
+        "contributor_engines": ["BIDS-Eye"],
         "use": "development",
         "use_note": "Search changes in BIDS-Eye were tuned on these questions; not an unbiased test set.",
         "unlisted_rule": "A catalogue dataset not in a question's answers.tsv is not relevant to it.",
@@ -130,7 +137,7 @@ def demand() -> None:
             "review": "changed or confirmed in the review after judging",
             "llm_first_reader": "screened by a first LLM reader; no judge reason recorded",
         },
-        "source": "raw/openneuro/demand-2026-11 (BIDS-Eye main 9701b196, benchmarks/demand/)",
+        "source": "https://github.com/paul188/BIDS-Eye/tree/9701b1962bca26baa0476e432cd044982241a9f5/benchmarks/demand",
         "method": "raw/openneuro/demand-2026-11/gold_README.md",
     })
 
@@ -163,6 +170,8 @@ def ephys() -> None:
     labels = {}
     for line in (src / "labels.jsonl").read_text().splitlines():
         l = json.loads(line)
+        if "query" not in l:
+            continue
         labels.setdefault(l["query"], []).append(l)
     by = {"both judges": "llm_judges_agree", "decider": "llm_deciding_pass"}
 
@@ -171,6 +180,7 @@ def ephys() -> None:
         q = {
             "id": r["id"],
             "archive": "openneuro",
+            "origin": "real_request",
             "kind": "paper_selection_criteria" if r["source"] == "paper" else "forum_request",
             "source": r["source"],
             "source_url": r["url"],
@@ -198,6 +208,8 @@ def ephys() -> None:
         "catalogue_snapshot": cat["snapshot"],
         "catalogue_size": len(catalogue),
         "catalogue_note": "OpenNeuro datasets with EEG, MEG or iEEG files, plus those whose text mentions them.",
+        "contributed_by": "BIDS-Eye team (github.com/paul188/BIDS-Eye)",
+        "contributor_engines": ["BIDS-Eye"],
         "use": "test",
         "use_note": ("Public test set: frozen before any search engine ran on it, no engine tuned on it. "
                      "Its labels are public, so a hidden holdout set will follow."),
@@ -206,7 +218,7 @@ def ephys() -> None:
             "llm_judges_agree": "two blind LLM judges (Claude Sonnet and Opus) gave the same label",
             "llm_deciding_pass": "the judges disagreed or were unsure; a deciding pass (Opus) chose",
         },
-        "source": "raw/openneuro/ephys-2026-12 (BIDS-Eye ephys-gold 5c9b66ba, benchmarks/ephys_gold/)",
+        "source": "https://github.com/paul188/BIDS-Eye/tree/5c9b66bacb00c94f8624e52e844e57cce15cf735/benchmarks/ephys_gold",
         "method": "raw/openneuro/ephys-2026-12/README.md",
     })
 

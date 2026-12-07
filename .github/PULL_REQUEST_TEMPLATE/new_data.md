@@ -10,9 +10,12 @@
 
 Each question is a folder `sets/<set>/questions/<id>/` with `question.yaml` and `answers.tsv` (see CONTRIBUTING.md).
 
-- [ ] **Real source.** The request is quoted word for word (typos kept), with a URL where anyone can read it. No invented or reworded requests.
-- [ ] **No personal data.** No poster names, user handles or e-mail addresses. Quote and URL only.
-- [ ] **Search question.** The need written as a search question, in the asker's own words.
+- [ ] **Origin stated.** `origin` is one of:
+  - `real_request`: someone asked for it (post, issue, paper's selection criteria). Needs `source_url` and `quote`, word for word, typos kept.
+  - `expert_written`: a domain expert wrote it for the benchmark. Needs `written_by`.
+  - `other`: anything else (e.g. generated, adapted). Needs `origin_note` saying how it was made.
+- [ ] **No personal data.** No poster names, user handles or e-mail addresses in quotes.
+- [ ] **Search question.** The need written as a search question; for a real request, in the asker's own words.
 - [ ] **Answer rule.** `relevant_if` says what makes a dataset a right answer, and `partially_if` a partial one if there is one. Ambiguous wording is resolved in `notes`, not left open.
 - [ ] **Not a duplicate.** Checked against the existing questions by URL and wording.
 - [ ] **Frozen before searching.** The questions were written down before any search engine was run on them, and aren't reworded afterwards.

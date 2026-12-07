@@ -1,35 +1,34 @@
 # Open neurodata semantic search bench
 
-Real requests for neuroscience data, with checked answers, for comparing
-dataset search engines across open archives (OpenNeuro, DANDI, NEMAR and
-others).
+Questions about neuroscience data with checked answers, for comparing dataset
+search engines across open archives (OpenNeuro, DANDI, NEMAR and others).
 
-Every question comes from something a person actually asked for: a forum or
-mailing-list post, a feature request, or the dataset-selection criteria in a
-paper's methods. Each keeps its verbatim quote and source URL.
+A question is a search request ("resting-state MEG from people with psychotic
+disorders"). Its answers are the datasets of an archive labelled against a
+written rule: relevant, partially relevant or not relevant. Engines return a
+ranked list per question; a shared scorer compares it with the labels.
 
-## Status
+Every question states its origin (a real request with its quote and source,
+written by a domain expert, or other), and every label states how it was
+decided. Every set states who contributed it and which search engines its
+contributors work on.
 
-Early. Two question sets, one folder per question with its answer labels.
-A first run format and scorer are below; both are open for change with the
-people who want to use the benchmark.
+## Sets
 
-| Set | Archive | Questions | Catalogue | Use | Labelled pairs |
-|---|---|---|---|---|---|
-| [`openneuro-demand-2026-11`](sets/openneuro-demand-2026-11/) | OpenNeuro | 70 (any modality) | 1,718 datasets, 2026-11-14 | development | 14,239 |
-| [`openneuro-ephys-2026-12`](sets/openneuro-ephys-2026-12/) | OpenNeuro | 44 (EEG, MEG, iEEG) | 561 datasets, 2026-11-14 | public test | 1,237 |
+| Set | Archive | Questions | Origin | Catalogue | Use | Labelled pairs | Contributed by |
+|---|---|---|---|---|---|---|---|
+| [`openneuro-demand-2026-11`](sets/openneuro-demand-2026-11/) | OpenNeuro | 70 (any modality) | real requests | 1,718 datasets, 2026-11-14 | development | 14,239 | BIDS-Eye team |
+| [`openneuro-ephys-2026-12`](sets/openneuro-ephys-2026-12/) | OpenNeuro | 44 (EEG, MEG, iEEG) | real requests | 561 datasets, 2026-11-14 | public test | 1,237 | BIDS-Eye team |
 
-Labels come from rules on recorded facts (files, sidecars, participants.tsv)
-where those decide, and otherwise from LLM judges (Claude) with a review or a
-second blind judge and a deciding pass. No domain expert has checked them
-yet; reviews are welcome. Each row says how it was decided.
+Each set's `set.yaml` describes its catalogue, how its labels were made, and
+what each `decided_by` value means. For the two sets above: rules on recorded
+facts (files, sidecars, participants.tsv) where those decide, otherwise LLM
+judges (Claude) with a review, or two blind judges and a deciding pass. No
+domain expert has checked these labels yet; reviews are welcome. BIDS-Eye was
+tuned on the development set, so its score there is not a fair comparison.
 
-A hidden holdout set, with labels kept private and only scores published,
-will follow.
-
-`raw/` keeps the sets as first collected, unchanged; see
-[`raw/README.md`](raw/README.md) for where they come from and how they were
-built. `tools/convert_raw.py` rebuilds `sets/` from them.
+`raw/` keeps sets in the form they were contributed, with links to where
+they were built; see [`raw/README.md`](raw/README.md).
 
 ## Scoring an engine
 
@@ -49,7 +48,8 @@ python3 tools/score.py score my_run.jsonl --out results/my-engine
 It reports recall@100 (relevant, and relevant + partial), P@10, nDCG@10 and
 average precision per set. Datasets nobody judged, or outside the catalogue
 snapshot, count neither way and are reported separately. Details are in the
-docstring of [`tools/score.py`](tools/score.py).
+docstring of [`tools/score.py`](tools/score.py). The run format and the
+scorer are a first proposal, open for change.
 
 The summary carries a receipt: sha256 of the run file, the scorer and each
 set's files. `python3 tools/score.py verify SUMMARY RUN` recomputes a published
@@ -61,14 +61,17 @@ CI runs the scorer tests, validates every set and checks that the gold answers
 score 1 and an empty run scores 0 ([`checks.yml`](.github/workflows/checks.yml)).
 Results so far: [`results/`](results/).
 
-## Contributing
+## Contributing and maintainers
 
-New questions, for any archive, and corrections of existing labels are
-welcome. There is a fixed pull request template for each; see
-[CONTRIBUTING.md](CONTRIBUTING.md).
+New questions and sets, for any archive, and corrections of existing labels
+are welcome, by pull request or issue; see [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Maintainers list the search engines they work on, and don't decide alone on
+sets their engines are scored on; see [MAINTAINERS.md](MAINTAINERS.md).
 
 ## Licence and citation
 
-Data: CC-BY-4.0. Code: Apache-2.0. Cite with [CITATION.cff](CITATION.cff).
-The data files carry a canary string; keep it in anything you publish from
-them.
+Data: CC-BY-4.0, code: Apache-2.0 ([LICENSE-DATA](LICENSE-DATA), [LICENSE](LICENSE)).
+Quoted requests stay with their authors; see [NOTICE.md](NOTICE.md).
+Cite with [CITATION.cff](CITATION.cff). The data files carry a canary string;
+keep it in anything you publish from them.

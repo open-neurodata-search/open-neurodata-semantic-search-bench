@@ -1,33 +1,39 @@
 name: New question
-description: Propose a real request for data as a new benchmark question.
+description: Propose a new benchmark question.
 title: "[question] <archive>: <short summary>"
 labels: ["new question"]
 body:
   - type: markdown
     attributes:
       value: |
-        Questions must come from a real request: a forum or mailing-list post, an issue, or the dataset-selection criteria in a paper.
+        A question can be a real request (a forum or mailing-list post, an issue, a paper's selection criteria) or written by a domain expert. Say which below.
         Labelling the answers is a separate step; a good question is already useful without them.
+  - type: dropdown
+    id: origin
+    attributes:
+      label: Origin
+      options:
+        - Real request (give URL and quote)
+        - Written by a domain expert (say who below)
+        - Other (say how it was made below)
+    validations:
+      required: true
   - type: input
     id: url
     attributes:
       label: Source URL
-      description: Where anyone can read the request.
+      description: For a real request, where anyone can read it.
       placeholder: https://neurostars.org/t/...
-    validations:
-      required: true
   - type: textarea
     id: quote
     attributes:
       label: Quote
-      description: The request word for word, typos kept. No names, handles or e-mail addresses.
-    validations:
-      required: true
+      description: For a real request, the request word for word, typos kept. No names, handles or e-mail addresses.
   - type: input
     id: question
     attributes:
       label: Search question
-      description: The same need as a search question, in the asker's own words.
+      description: The need as a search question (for a real request, in the asker's own words).
     validations:
       required: true
   - type: textarea

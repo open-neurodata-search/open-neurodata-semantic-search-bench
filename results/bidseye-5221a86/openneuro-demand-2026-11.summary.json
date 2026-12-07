@@ -1,0 +1,43 @@
+{
+ "run": "openneuro-demand-2026-11.jsonl",
+ "sets": {
+  "openneuro-demand-2026-11": {
+   "questions": 69,
+   "recall": [
+    0.5839,
+    66
+   ],
+   "recall_lenient": [
+    0.4588,
+    68
+   ],
+   "p_at_k": [
+    0.6676,
+    68
+   ],
+   "ndcg": [
+    0.7558,
+    68
+   ],
+   "ap": [
+    0.6317,
+    66
+   ],
+   "empty_answer_correct": [
+    1,
+    1
+   ],
+   "unjudged": 1021,
+   "found_outside_catalogue": 266
+  }
+ },
+ "receipt": {
+  "run_sha256": "a8e5ffba4e1957f50db50c1b6939308e2d6b4e138bc88063cbf0773cd7520c12",
+  "scorer_sha256": "b999778734dad9d02632753d008505a35f77e3aa8a1541d584afd4defd4a3aed",
+  "sets_sha256": {
+   "openneuro-demand-2026-11": "e0e29967e09422e3c06e5f9fadd2db5f2b89c8e35e9c8f121c6f9dfcf60accc4"
+  },
+  "k": 10,
+  "depth": 100
+ }
+}

@@ -1,0 +1,27 @@
+name: checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  sets:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pyyaml==6.0.2 pytest==8.3.4
+      - name: Scorer tests
+        run: python -m pytest -q tests
+      - name: Set files valid
+        run: python tools/score.py validate
+      - name: Oracle scores 1, empty run scores 0
+        run: python tools/score.py check
+      - name: Set digests
+        run: python tools/score.py digest

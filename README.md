@@ -11,8 +11,8 @@ paper's methods. Each keeps its verbatim quote and source URL.
 ## Status
 
 Early. Two question sets, one folder per question with its answer labels.
-A common interface for engine results and a scorer come next; they will be
-agreed with the people who want to use the benchmark.
+A first run format and scorer are below; both are open for change with the
+people who want to use the benchmark.
 
 | Set | Archive | Questions | Catalogue | Use | Labelled pairs |
 |---|---|---|---|---|---|
@@ -30,6 +30,36 @@ will follow.
 `raw/` keeps the sets as first collected, unchanged; see
 [`raw/README.md`](raw/README.md) for where they come from and how they were
 built. `tools/convert_raw.py` rebuilds `sets/` from them.
+
+## Scoring an engine
+
+Write a run file, one line per question, best result first:
+
+```
+{"set": "openneuro-ephys-2026-12", "question": "e03", "ranking": ["openneuro:ds003061", "openneuro:ds002718"]}
+```
+
+Then:
+
+```
+pip install pyyaml
+python3 tools/score.py score my_run.jsonl --out results/my-engine
+```
+
+It reports recall@100 (relevant, and relevant + partial), P@10, nDCG@10 and
+average precision per set. Datasets nobody judged, or outside the catalogue
+snapshot, count neither way and are reported separately. Details are in the
+docstring of [`tools/score.py`](tools/score.py).
+
+The summary carries a receipt: sha256 of the run file, the scorer and each
+set's files. `python3 tools/score.py verify SUMMARY RUN` recomputes a published
+score from the run file. For a hidden set, its digest
+(`python3 tools/score.py digest`) is published before scoring, so the labels
+can't be changed afterwards without it showing.
+
+CI runs the scorer tests, validates every set and checks that the gold answers
+score 1 and an empty run scores 0 ([`checks.yml`](.github/workflows/checks.yml)).
+Results so far: [`results/`](results/).
 
 ## Contributing
 

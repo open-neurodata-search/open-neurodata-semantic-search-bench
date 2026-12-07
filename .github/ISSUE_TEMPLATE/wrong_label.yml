@@ -1,0 +1,56 @@
+name: Wrong or missing label
+description: A dataset is labelled wrong for a question, or a right answer is missing.
+title: "[label] <set>/<question>: <dataset>"
+labels: ["correction"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you. One issue per question is easiest to check; several datasets of the same question can go together.
+        You can also fix it yourself with a pull request: see CONTRIBUTING.md (correction template).
+  - type: input
+    id: question
+    attributes:
+      label: Set and question
+      description: The question's folder.
+      placeholder: sets/openneuro-ephys-2026-12/questions/e03
+    validations:
+      required: true
+  - type: textarea
+    id: datasets
+    attributes:
+      label: Datasets and labels
+      description: One line per dataset, as archive:id, current label -> right label. Use "missing" when the dataset isn't listed.
+      placeholder: |
+        openneuro:ds003061  not_relevant -> relevant
+        openneuro:ds004504  missing -> partially_relevant
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: |
+        Why the right label is right, against the question's relevant_if / partially_if.
+        Point to something anyone can check: a file path in the dataset, its README, participants.tsv, a sidecar field, or the paper.
+        "A search engine returns it" is not evidence.
+    validations:
+      required: true
+  - type: dropdown
+    id: rule
+    attributes:
+      label: Is the answer rule itself the problem?
+      description: relevant_if / partially_if of the question.
+      options:
+        - "No, the rule is fine; the label is wrong"
+        - "Yes, the rule misreads the original request"
+        - "Not sure"
+    validations:
+      required: true
+  - type: textarea
+    id: conflicts
+    attributes:
+      label: Conflicts of interest
+      description: Do you build or work on a search engine scored on this set? Say which, or "none".
+    validations:
+      required: true

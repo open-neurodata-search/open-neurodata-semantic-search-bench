@@ -1,0 +1,72 @@
+name: New question
+description: Propose a real request for data as a new benchmark question.
+title: "[question] <archive>: <short summary>"
+labels: ["new question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Questions must come from a real request: a forum or mailing-list post, an issue, or the dataset-selection criteria in a paper.
+        Labelling the answers is a separate step; a good question is already useful without them.
+  - type: input
+    id: url
+    attributes:
+      label: Source URL
+      description: Where anyone can read the request.
+      placeholder: https://neurostars.org/t/...
+    validations:
+      required: true
+  - type: textarea
+    id: quote
+    attributes:
+      label: Quote
+      description: The request word for word, typos kept. No names, handles or e-mail addresses.
+    validations:
+      required: true
+  - type: input
+    id: question
+    attributes:
+      label: Search question
+      description: The same need as a search question, in the asker's own words.
+    validations:
+      required: true
+  - type: textarea
+    id: relevant_if
+    attributes:
+      label: What makes a dataset a right answer
+      description: relevant_if, and a partial answer if there is one (partially_if). Say how you read any ambiguous wording.
+    validations:
+      required: true
+  - type: dropdown
+    id: archive
+    attributes:
+      label: Archive
+      options:
+        - OpenNeuro
+        - DANDI
+        - NEMAR
+        - Other (say which below)
+    validations:
+      required: true
+  - type: dropdown
+    id: searched
+    attributes:
+      label: Has any search engine been run on this question yet?
+      description: Questions are frozen before searching; it's fine if one has, just say so.
+      options:
+        - "No"
+        - "Yes (say which below)"
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Known answers, archive details, anything else.
+  - type: textarea
+    id: conflicts
+    attributes:
+      label: Conflicts of interest
+      description: Do you build or work on a search engine that will be scored on this? Say which, or "none".
+    validations:
+      required: true

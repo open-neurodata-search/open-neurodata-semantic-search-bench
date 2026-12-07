@@ -7,6 +7,10 @@ Two kinds of pull request, each with a fixed template:
 | add questions, a question set, or labels | [`new_data.md`](.github/PULL_REQUEST_TEMPLATE/new_data.md) | `?template=new_data.md` on the pull request URL |
 | correct a label, rule, URL or duplicate | [`correction.md`](.github/PULL_REQUEST_TEMPLATE/correction.md) | `?template=correction.md` |
 
+Not up for a pull request? Open an issue instead: there are forms for a
+[wrong or missing label](../../issues/new?template=wrong_label.yml) and a
+[new question](../../issues/new?template=new_question.yml).
+
 A correction is as welcome as new data: a benchmark is only as good as its labels.
 You don't need to be the author of a question to correct it.
 

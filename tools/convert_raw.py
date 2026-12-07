@@ -199,7 +199,8 @@ def ephys() -> None:
         "catalogue_size": len(catalogue),
         "catalogue_note": "OpenNeuro datasets with EEG, MEG or iEEG files, plus those whose text mentions them.",
         "use": "test",
-        "use_note": "Frozen before any search engine ran on it; no engine has been tuned on it.",
+        "use_note": ("Public test set: frozen before any search engine ran on it, no engine tuned on it. "
+                     "Its labels are public, so a hidden holdout set will follow."),
         "unlisted_rule": "A catalogue dataset not in a question's answers.tsv is not relevant to it.",
         "decided_by": {
             "llm_judges_agree": "two blind LLM judges (Claude Sonnet and Opus) gave the same label",

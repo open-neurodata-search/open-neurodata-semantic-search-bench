@@ -33,4 +33,5 @@ Source: BIDS-Eye `benchmarks/ephys_gold/questions.yaml` at commit 5c9b66ba
 `labels.jsonl`, `catalogue.json` (from `read/`), and its `README.md` (rules and
 method). Judge instructions and intermediate files stay in BIDS-Eye.
 
-No engine has been tuned on this set. It is the held-out test set.
+No engine has been tuned on this set. Its labels are public, so it serves as
+the public test set; a hidden holdout set will follow.

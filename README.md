@@ -17,12 +17,15 @@ agreed with the people who want to use the benchmark.
 | Set | Archive | Questions | Catalogue | Use | Labelled pairs |
 |---|---|---|---|---|---|
 | [`openneuro-demand-2026-11`](sets/openneuro-demand-2026-11/) | OpenNeuro | 70 (any modality) | 1,718 datasets, 2026-11-14 | development | 14,239 |
-| [`openneuro-ephys-2026-12`](sets/openneuro-ephys-2026-12/) | OpenNeuro | 44 (EEG, MEG, iEEG) | 561 datasets, 2026-11-14 | test | 1,237 |
+| [`openneuro-ephys-2026-12`](sets/openneuro-ephys-2026-12/) | OpenNeuro | 44 (EEG, MEG, iEEG) | 561 datasets, 2026-11-14 | public test | 1,237 |
 
 Labels come from rules on recorded facts (files, sidecars, participants.tsv)
 where those decide, and otherwise from LLM judges (Claude) with a review or a
 second blind judge and a deciding pass. No domain expert has checked them
 yet; reviews are welcome. Each row says how it was decided.
+
+A hidden holdout set, with labels kept private and only scores published,
+will follow.
 
 `raw/` keeps the sets as first collected, unchanged; see
 [`raw/README.md`](raw/README.md) for where they come from and how they were

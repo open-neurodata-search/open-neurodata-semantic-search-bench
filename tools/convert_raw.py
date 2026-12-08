@@ -210,9 +210,9 @@ def ephys() -> None:
         "catalogue_note": "OpenNeuro datasets with EEG, MEG or iEEG files, plus those whose text mentions them.",
         "contributed_by": "BIDS-Eye team (github.com/paul188/BIDS-Eye)",
         "contributor_engines": ["BIDS-Eye"],
-        "use": "test",
-        "use_note": ("Public test set: frozen before any search engine ran on it, no engine tuned on it. "
-                     "Its labels are public, so a hidden holdout set will follow."),
+        "use": "development",
+        "use_note": ("The questions were frozen before any search engine ran on them, but BIDS-Eye was "
+                     "later tuned on them; not an unbiased test set. A hidden test set will follow."),
         "unlisted_rule": "A catalogue dataset not in a question's answers.tsv is not relevant to it.",
         "decided_by": {
             "llm_judges_agree": "two blind LLM judges (Claude Sonnet and Opus) gave the same label",

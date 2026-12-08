@@ -36,5 +36,6 @@ Source: [BIDS-Eye `benchmarks/ephys_gold/` at commit 5c9b66ba](https://github.co
 `labels.jsonl`, `catalogue.json` (from `read/`), and its `README.md` (rules and
 method). Judge instructions and intermediate files stay in BIDS-Eye.
 
-No engine has been tuned on this set. Its labels are public, so it serves as
-the public test set; a hidden holdout set will follow.
+It was first published as a public test set. BIDS-Eye was later tuned on these
+questions, so it is now a development set, not an unbiased test set. A hidden
+test set will follow.

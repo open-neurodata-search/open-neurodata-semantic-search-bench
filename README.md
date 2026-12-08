@@ -18,14 +18,16 @@ contributors work on.
 | Set | Archive | Questions | Origin | Catalogue | Use | Labelled pairs | Contributed by |
 |---|---|---|---|---|---|---|---|
 | [`openneuro-demand-2026-11`](sets/openneuro-demand-2026-11/) | OpenNeuro | 70 (any modality) | real requests | 1,718 datasets, 2026-11-14 | development | 14,239 | BIDS-Eye team |
-| [`openneuro-ephys-2026-12`](sets/openneuro-ephys-2026-12/) | OpenNeuro | 44 (EEG, MEG, iEEG) | real requests | 561 datasets, 2026-11-14 | public test | 1,237 | BIDS-Eye team |
+| [`openneuro-ephys-2026-12`](sets/openneuro-ephys-2026-12/) | OpenNeuro | 44 (EEG, MEG, iEEG) | real requests | 561 datasets, 2026-11-14 | development | 1,237 | BIDS-Eye team |
 
 Each set's `set.yaml` describes its catalogue, how its labels were made, and
 what each `decided_by` value means. For the two sets above: rules on recorded
 facts (files, sidecars, participants.tsv) where those decide, otherwise LLM
 judges (Claude) with a review, or two blind judges and a deciding pass. No
 domain expert has checked these labels yet; reviews are welcome. BIDS-Eye was
-tuned on the development set, so its score there is not a fair comparison.
+tuned on both sets, so its scores on them are not a fair comparison. The ephys
+set was first published as a test set and changed to development on 2026-12-08.
+A hidden test set, held by someone who doesn't work on BIDS-Eye, will follow.
 
 `raw/` keeps sets in the form they were contributed, with links to where
 they were built; see [`raw/README.md`](raw/README.md).

@@ -2,7 +2,7 @@
 
 <!-- A wrong label, an answer rule that contradicts its source, a dead URL, a duplicate question. You don't need to have written the question. -->
 
-**Set and question:** <!-- e.g. sets/openneuro-ephys-2026-12/questions/e03 -->
+**Set and question:** <!-- e.g. data/sets/openneuro-ephys-2026-12/questions/e03 -->
 **Issue:** <!-- link the issue, if there is one -->
 
 ## What is wrong

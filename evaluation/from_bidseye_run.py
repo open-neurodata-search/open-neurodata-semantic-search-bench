@@ -1,6 +1,6 @@
 """Convert a BIDS-Eye benchmark result file (record_run.py / replay_run.py) to a run file.
 
-    python3 tools/from_bidseye_run.py RESULT.json --set openneuro-demand-2026-11 > run.jsonl
+    python3 evaluation/from_bidseye_run.py RESULT.json --set openneuro-demand-2026-11 > run.jsonl
 
 BIDS-Eye's result files have {"results": [{"id": ..., "returned": [accession, ...]}]}.
 Ids must be the question ids of the set (BIDS-Eye's demand runs use them as is).

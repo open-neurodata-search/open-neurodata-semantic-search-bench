@@ -17,8 +17,8 @@ contributors work on.
 
 | Set | Archive | Questions | Origin | Catalogue | Use | Labelled pairs | Contributed by |
 |---|---|---|---|---|---|---|---|
-| [`openneuro-demand-2026-11`](sets/openneuro-demand-2026-11/) | OpenNeuro | 70 (any modality) | real requests | 1,718 datasets, 2026-11-14 | development | 14,239 | BIDS-Eye team |
-| [`openneuro-ephys-2026-12`](sets/openneuro-ephys-2026-12/) | OpenNeuro | 44 (EEG, MEG, iEEG) | real requests | 561 datasets, 2026-11-14 | development | 1,237 | BIDS-Eye team |
+| [`openneuro-demand-2026-11`](data/sets/openneuro-demand-2026-11/) | OpenNeuro | 70 (any modality) | real requests | 1,718 datasets, 2026-11-14 | development | 14,239 | BIDS-Eye team |
+| [`openneuro-ephys-2026-12`](data/sets/openneuro-ephys-2026-12/) | OpenNeuro | 44 (EEG, MEG, iEEG) | real requests | 561 datasets, 2026-11-14 | development | 1,237 | BIDS-Eye team |
 
 Each set's `set.yaml` describes its catalogue, how its labels were made, and
 what each `decided_by` value means. For the two sets above: rules on recorded
@@ -29,8 +29,8 @@ tuned on both sets, so its scores on them are not a fair comparison. The ephys
 set was first published as a test set and changed to development on 2026-12-08.
 A hidden test set, held by someone who doesn't work on BIDS-Eye, will follow.
 
-`raw/` keeps sets in the form they were contributed, with links to where
-they were built; see [`raw/README.md`](raw/README.md).
+`data/raw/` keeps sets in the form they were contributed, with links to where
+they were built; see [`data/raw/README.md`](data/raw/README.md).
 
 ## Scoring an engine
 
@@ -44,19 +44,19 @@ Then:
 
 ```
 pip install pyyaml
-python3 tools/score.py score my_run.jsonl --out results/my-engine
+python3 evaluation/score.py score my_run.jsonl --out results/my-engine
 ```
 
 It reports recall@100 (relevant, and relevant + partial), P@10, nDCG@10 and
 average precision per set. Datasets nobody judged, or outside the catalogue
 snapshot, count neither way and are reported separately. Details are in the
-docstring of [`tools/score.py`](tools/score.py). The run format and the
+docstring of [`evaluation/score.py`](evaluation/score.py). The run format and the
 scorer are a first proposal, open for change.
 
 The summary carries a receipt: sha256 of the run file, the scorer and each
-set's files. `python3 tools/score.py verify SUMMARY RUN` recomputes a published
+set's files. `python3 evaluation/score.py verify SUMMARY RUN` recomputes a published
 score from the run file. For a hidden set, its digest
-(`python3 tools/score.py digest`) is published before scoring, so the labels
+(`python3 evaluation/score.py digest`) is published before scoring, so the labels
 can't be changed afterwards without it showing.
 
 CI runs the scorer tests, validates every set and checks that the gold answers

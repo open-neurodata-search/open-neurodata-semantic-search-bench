@@ -2,13 +2,13 @@
 
 <!-- New questions, a new question set, or answer labels for questions that have none. -->
 
-**Set:** <!-- e.g. sets/openneuro-ephys-2026-12, or a new set: sets/<archive>-<topic>-<yyyy-mm> -->
+**Set:** <!-- e.g. data/sets/openneuro-ephys-2026-12, or a new set: data/sets/<archive>-<topic>-<yyyy-mm> -->
 **Archive:** <!-- OpenNeuro, DANDI, NEMAR, ... -->
 **Questions added:** <!-- ids -->
 
 ## Every new question
 
-Each question is a folder `sets/<set>/questions/<id>/` with `question.yaml` and `answers.tsv` (see CONTRIBUTING.md).
+Each question is a folder `data/sets/<set>/questions/<id>/` with `question.yaml` and `answers.tsv` (see CONTRIBUTING.md).
 
 - [ ] **Origin stated.** `origin` is one of:
   - `real_request`: someone asked for it (post, issue, paper's selection criteria). Needs `source_url` and `quote`, word for word, typos kept.

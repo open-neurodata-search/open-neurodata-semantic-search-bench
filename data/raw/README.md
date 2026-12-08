@@ -1,13 +1,13 @@
 # Raw question sets
 
-Sets in the form they were contributed, before conversion to `sets/`.
-Corrections go to `sets/`; the raw files stay as the record.
+Sets in the form they were contributed, before conversion to `../sets/`.
+Corrections go to `../sets/`; the raw files stay as the record.
 
 The two sets below were contributed by the BIDS-Eye team and copied from
 [paul188/BIDS-Eye](https://github.com/paul188/BIDS-Eye), changed only by a
 canary line (or a `canary` key / first line in JSON files) at the top. Paths
 named in their comments (for example `docs/research/...`) refer to that
-repository. `tools/convert_raw.py` converts them into `sets/`.
+repository. `evaluation/convert_raw.py` converts them into `data/sets/`.
 
 ## openneuro/demand-2026-11
 

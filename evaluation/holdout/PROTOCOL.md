@@ -13,7 +13,7 @@ round.
 - [ ] Model access: an Anthropic API key in a protected GitHub environment, and who pays
 - [ ] The prompts, card builder and lookup tools, written as described under [Independent instructions and tools](#independent-instructions-and-tools) and reviewed by the holder
 - [ ] Review of the choices marked **(to review)** below. They came from the builder, who works on BIDS-Eye.
-- [ ] At least 7 days open for objections, as [MAINTAINERS.md](../MAINTAINERS.md) asks for changes that touch an engine the builder works on
+- [ ] At least 7 days open for objections, as [MAINTAINERS.md](../../MAINTAINERS.md) asks for changes that touch an engine the builder works on
 
 ## Why a hidden set
 
@@ -64,17 +64,17 @@ change afterwards.
 | # | Step | Public record |
 |---|---|---|
 | 1 | Engine versions to be scored first are frozen | BIDS-Eye: tag `bench-freeze-2026-12-08` (commit `9020962b`), timestamped by `attest-freeze.yml` |
-| 2 | Engines declare their coverage (see [Tracks](#tracks)) | `rounds/2026-12/coverage.yaml` |
+| 2 | Engines declare their coverage (see [Tracks](#tracks)) | `data/hidden/2026-12/coverage.yaml` |
 | 3 | Prompts, card builder and lookup tools are written and reviewed | the files, the writing session's transcript |
 | 4 | This protocol, with step 3's files, is merged | merge commit on `main` |
 | 5 | The random seed is fixed: the hash of the merge commit in step 4 | follows from step 4 |
-| 6 | Catalogue snapshot is taken, every dataset pinned to a version | `rounds/2026-12/catalogue.txt` and its attestation |
+| 6 | Catalogue snapshot is taken, every dataset pinned to a version | `data/hidden/2026-12/catalogue.txt` and its attestation |
 | 7 | Questions are collected | run log, proxy summary, attestation of the encrypted output |
 | 8 | Labels are made | run log, attestation of the encrypted output |
 | 9 | Holder and checker review; broken questions are dropped | counts only |
 | 10 | Engines submit their runs, by a fixed deadline | run file hashes |
 | 11 | Second look: datasets the engines found that nobody judged are judged | counts only |
-| 12 | Digest of the final set is published | `rounds/2026-12/digest.txt` |
+| 12 | Digest of the final set is published | `data/hidden/2026-12/digest.txt` |
 | 13 | Scores are published | totals per engine and track, with receipts |
 | 14 | Round ends; set is decrypted and published | the set, checked against step 12 |
 
@@ -363,7 +363,7 @@ through its API. By default it doesn't train on API data.
 | attestations, run file hashes, the digest, totals per engine and track | |
 
 Outputs are encrypted with `age` to the holder's public key inside the run,
-before they are written to disk, and committed under `rounds/2026-12/`. Each
+before they are written to disk, and committed under `data/hidden/2026-12/`. Each
 encrypted file gets a GitHub artifact attestation (Sigstore), which records
 its hash, the workflow commit and the time in a public log.
 

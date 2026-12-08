@@ -20,8 +20,8 @@ jobs:
       - name: Scorer tests
         run: python -m pytest -q tests
       - name: Set files valid
-        run: python tools/score.py validate
+        run: python evaluation/score.py validate
       - name: Oracle scores 1, empty run scores 0
-        run: python tools/score.py check
+        run: python evaluation/score.py check
       - name: Set digests
-        run: python tools/score.py digest
+        run: python evaluation/score.py digest

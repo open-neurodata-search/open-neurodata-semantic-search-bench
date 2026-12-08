@@ -13,7 +13,7 @@ body:
     attributes:
       label: Set and question
       description: The question's folder.
-      placeholder: sets/openneuro-ephys-2026-12/questions/e03
+      placeholder: data/sets/openneuro-ephys-2026-12/questions/e03
     validations:
       required: true
   - type: textarea

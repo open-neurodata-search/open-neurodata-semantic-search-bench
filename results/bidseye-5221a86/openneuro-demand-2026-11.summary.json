@@ -4,11 +4,11 @@
   "openneuro-demand-2026-11": {
    "questions": 69,
    "recall": [
-    0.5839,
+    0.7351,
     66
    ],
    "recall_lenient": [
-    0.4588,
+    0.6119,
     68
    ],
    "p_at_k": [
@@ -33,7 +33,7 @@
  },
  "receipt": {
   "run_sha256": "a8e5ffba4e1957f50db50c1b6939308e2d6b4e138bc88063cbf0773cd7520c12",
-  "scorer_sha256": "f95e88cf0cbccf4577756873e460ad14949f0cd04e12448b50748f7ec71f2f4f",
+  "scorer_sha256": "a1ad328d1a017f5c823db385db384d5d429f8cdb923d53f408d2882448df80e2",
   "sets_sha256": {
    "openneuro-demand-2026-11": "b90e67fa15e6b53440a79398de2df667d97fb1c40a0df45bef09a32649c437dc"
   },

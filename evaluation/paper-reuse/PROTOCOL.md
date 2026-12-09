@@ -323,7 +323,7 @@ Reference points, not competitors. They show what a semantic engine adds.
 
 - **Keyword search:** BM25 from [Pyserini](https://github.com/castorini/pyserini)
   with its default settings, over the cards, with the sentence unchanged as
-  the query. **(to review)**
+  the query.
 - **Embedding search:** an off-the-shelf embedding model with no tuning,
   named by exact version, over the cards.
 

@@ -40,6 +40,11 @@ building the table and the cards runs with no network. The workflow checks
 both before it starts, publishes every output's sha256 in the job summary
 and attests the outputs. The download runs in 16 shards (every 16th
 dataset), each building its own table; `merge_tables.py` joins them.
+pybids runs on each dataset in a child process limited to 8 GB, so one
+dataset with a huge file tree falls back to reading the files directly
+instead of stopping the build; its error and peak memory are in the stats.
+A run can reuse the catalogue and the finished shards of an earlier run
+(`REUSE_RUN` in the workflow); the summary and `logs.tar.gz` say which.
 
 ## 1. Catalogue: `catalogue.tsv`
 
@@ -98,7 +103,7 @@ Index on `field`.
 | `source` | Rows |
 |---|---|
 | `pybids` | for every file in the tree, its BIDS entities (`subject`, `task`, `datatype`, `suffix`, …) and every metadata field pybids attaches to it, with BIDS inheritance applied (`BIDSLayout(root, validate=False)`, `get_entities(metadata="all")`). Column descriptions from `participants.json` arrive here as the metadata of `participants.tsv`. |
-| `json` | the top-level keys of `dataset_description.json` (name, authors, licence, …), which pybids doesn't index; and, only when pybids fails on a dataset, the top-level keys of every `.json` file, read directly |
+| `json` | the top-level keys of `dataset_description.json` (name, authors, licence, …), which pybids doesn't index; and, only when pybids fails on a dataset (an error, or over its memory limit), the top-level keys of every `.json` file, read directly |
 | `tsv` | every column of every `.tsv` file with each of its distinct values |
 | `text` | the full text of README, CHANGES and LICENSE files, one row per file |
 

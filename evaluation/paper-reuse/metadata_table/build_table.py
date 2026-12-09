@@ -11,13 +11,14 @@ A column with only numbers (n/a aside) gets one row with its range.
 Paths have sub-/ses- labels replaced by '*', so identical rows across subjects fold into one
 row with n_files counting them. No cleaning, no synonyms, no categories.
 """
-import csv, gzip, json, os, re, sqlite3, sys, time
+import csv, gzip, json, multiprocessing, os, pickle, re, resource, sqlite3, sys, tempfile, time
 from collections import defaultdict
 
 import bids
 
 MAX_DISTINCT = 500  # per (dataset, path, field); the rest is counted, not stored
 MAX_CHARS = 2000  # longer values are cut and marked; the raw file stays readable
+PYBIDS_MEMORY = 8 * 1024**3  # bytes pybids may use on one dataset; above it, the files are read directly
 
 mirror, out = sys.argv[1], sys.argv[2]
 fold = lambda p: re.sub(r"(sub|ses)-[^/_.]+", r"\1-*", p)
@@ -34,6 +35,36 @@ def val(v):
     return v if isinstance(v, str) else json.dumps(v, sort_keys=True)
 
 
+def _pybids_child(root, result):
+    resource.setrlimit(resource.RLIMIT_DATA, (PYBIDS_MEMORY, PYBIDS_MEMORY))
+    try:
+        rows = defaultdict(int)
+        layout = bids.BIDSLayout(root, validate=False, index_metadata=True)
+        for f in layout.get(return_type="object"):
+            rel = fold(os.path.relpath(f.path, root))
+            for k, v in f.get_entities(metadata="all").items():
+                rows[("pybids", rel, k, val(v))] += 1
+        out = (dict(rows), None)
+    except Exception as e:  # MemoryError included; the peak shows whether the limit was the cause
+        peak = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
+        out = (None, f"{type(e).__name__}: {e}"[:200] + f" (peak {peak} MB, limit {PYBIDS_MEMORY // 1024**2} MB)")
+    with open(result, "wb") as fh:
+        pickle.dump(out, fh)
+
+
+def pybids_rows(root):
+    """pybids's rows for one dataset, in a child process with a memory limit, so one
+    dataset with a huge file tree can't take the whole build down. (rows, None) or (None, error)."""
+    with tempfile.NamedTemporaryFile(suffix=".pkl") as tmp:
+        p = multiprocessing.get_context("fork").Process(target=_pybids_child, args=(root, tmp.name))
+        p.start()
+        p.join()
+        if p.exitcode != 0 or not os.path.getsize(tmp.name):
+            return None, f"pybids process ended with exit code {p.exitcode} (memory limit {PYBIDS_MEMORY // 1024**3} GB)"
+        rows, err = pickle.load(open(tmp.name, "rb"))
+    return (defaultdict(int, rows) if rows is not None else None), err
+
+
 def main():
     if os.path.exists(out):
         os.remove(out)
@@ -45,17 +76,9 @@ def main():
     for ds in sorted(d for d in os.listdir(mirror) if d.startswith("ds")):
         root = os.path.join(mirror, ds)
         t = time.time()
-        rows = defaultdict(int)  # (source, path, field, value) -> n_files
-        err = None
-        try:
-            layout = bids.BIDSLayout(root, validate=False, index_metadata=True)
-            for f in layout.get(return_type="object"):
-                rel = fold(os.path.relpath(f.path, root))
-                for k, v in f.get_entities(metadata="all").items():
-                    rows[("pybids", rel, k, val(v))] += 1
-        except Exception as e:  # fallback: read every .json sidecar directly
-            err = f"{type(e).__name__}: {e}"[:200]
-            rows.clear()
+        rows, err = pybids_rows(root)  # (source, path, field, value) -> n_files
+        if rows is None:  # fallback: read every .json sidecar directly
+            rows = defaultdict(int)
             for dp, _, fns in os.walk(root):
                 for fn in fns:
                     p = os.path.join(dp, fn)

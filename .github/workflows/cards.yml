@@ -14,6 +14,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   id-token: write
   attestations: write
 
@@ -22,13 +23,29 @@ concurrency: cards
 env:
   MT: evaluation/paper-reuse/metadata_table
   SHARDS: 16
+  # A run of this workflow whose catalogue and finished shards are reused, so a shard that
+  # failed there is the only one done again. Empty: everything is built new.
+  # 48333015698: shard 15 ran out of memory in pybids on ds007070 (181,763 files).
+  REUSE_RUN: "48333015698"
 
 jobs:
   catalogue:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Reuse the catalogue of REUSE_RUN, so reused shards match it
+        id: reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "$REUSE_RUN" ]; then
+            gh run download "$REUSE_RUN" -R "$GITHUB_REPOSITORY" -n catalogue -D out
+            echo "$REUSE_RUN" > out/reused_from_run.txt
+            echo "reused=yes" >> "$GITHUB_OUTPUT"
+            echo "catalogue reused from run $REUSE_RUN" | tee -a $GITHUB_STEP_SUMMARY
+          fi
       - name: Pin every public OpenNeuro dataset (sandboxed)
+        if: steps.reuse.outputs.reused != 'yes'
         run: $MT/sandbox/run_sandboxed.sh net out -- python /code/snapshot.py /work/catalogue.tsv
       - name: Sandbox refuses other hosts
         run: |
@@ -60,7 +77,7 @@ jobs:
   fetch:
     needs: catalogue
     runs-on: ubuntu-24.04
-    timeout-minutes: 340
+    timeout-minutes: 355
     strategy:
       fail-fast: false
       matrix:
@@ -71,11 +88,26 @@ jobs:
         with:
           name: catalogue
           path: in
+      - name: Reuse this shard if it finished in REUSE_RUN
+        id: reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "$REUSE_RUN" ] && gh run download "$REUSE_RUN" -R "$GITHUB_REPOSITORY" -n shard-${{ matrix.shard }} -D keep; then
+            echo "$REUSE_RUN" > keep/reused_from_run.txt
+            echo "reused=yes" >> "$GITHUB_OUTPUT"
+            echo "shard ${{ matrix.shard }} reused from run $REUSE_RUN" | tee -a $GITHUB_STEP_SUMMARY
+            (cd keep && sha256sum *) | tee -a $GITHUB_STEP_SUMMARY
+          else
+            rm -rf keep
+          fi
       - name: Download metadata files, each checked against its OpenNeuro id (sandboxed)
+        if: steps.reuse.outputs.reused != 'yes'
         run: |
           mkdir -p out && cp in/catalogue.tsv out/
           $MT/sandbox/run_sandboxed.sh net out -- python /code/fetch_meta.py /work/catalogue.tsv /work/mirror --shard ${{ matrix.shard }}/$SHARDS
       - name: Second pass for datasets that failed (sandboxed)
+        if: steps.reuse.outputs.reused != 'yes'
         run: |
           ids=$(sudo python3 -c "import json; l=json.load(open('out/mirror/fetch_log.json')); print(' '.join(d for d, r in l.items() if r.get('listing_failed') or r.get('failed')))")
           echo "retrying: ${ids:-none}"
@@ -83,8 +115,10 @@ jobs:
             $MT/sandbox/run_sandboxed.sh net out -- python /code/fetch_meta.py /work/catalogue.tsv /work/mirror $ids || true
           fi
       - name: Build this shard's table (no network)
+        if: steps.reuse.outputs.reused != 'yes'
         run: $MT/sandbox/run_sandboxed.sh nonet out -- python /code/build_table.py /work/mirror /work/meta-${{ matrix.shard }}.sqlite
       - name: Keep the logs and the table, not the mirror
+        if: steps.reuse.outputs.reused != 'yes'
         run: |
           mkdir -p keep
           sudo cp out/mirror/fetch_log.json keep/fetch_log-${{ matrix.shard }}.json
@@ -115,7 +149,7 @@ jobs:
           cp in/catalogue/catalogue.tsv in/catalogue/catalogue.tsv.broken release/
           sudo cp out/meta.sqlite release/
           sudo tar -C out -czf release/cards.tar.gz cards
-          tar -C in -czf release/logs.tar.gz $(cd in && ls -d shard-*/fetch_log-*.json shard-*/proxy-*.log shard-*/*.stats.json catalogue/proxy.log)
+          tar -C in -czf release/logs.tar.gz $(cd in && ls -d shard-*/fetch_log-*.json shard-*/proxy-*.log shard-*/*.stats.json catalogue/proxy.log; ls -d shard-*/reused_from_run.txt catalogue/reused_from_run.txt 2>/dev/null)
           sudo chown -R $USER release
           echo "### Outputs" >> $GITHUB_STEP_SUMMARY
           (cd release && sha256sum *) | tee -a $GITHUB_STEP_SUMMARY

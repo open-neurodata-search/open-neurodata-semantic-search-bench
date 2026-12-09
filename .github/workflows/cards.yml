@@ -28,21 +28,36 @@ env:
   # 48333015698: shard 15 ran out of memory in pybids on ds007070 (181,763 files).
   REUSE_RUNS: "48333015698"
   # Only these shards (space-separated); the cards are then not made. Empty: all shards.
-  ONLY_SHARDS: "15"
+  ONLY_SHARDS: "3"
+  # "yes": make cards from whatever shards there are and publish them as drafts marked DRY RUN.
+  DRY_RUN: "yes"
 
 jobs:
   catalogue:
     runs-on: ubuntu-24.04
     outputs:
       only: ${{ steps.reuse.outputs.only }}
+      dry: ${{ steps.reuse.outputs.dry }}
     steps:
       - uses: actions/checkout@v4
+      - name: Wait until every run in REUSE_RUNS has finished (at most 5 hours)
+        timeout-minutes: 300
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for r in $REUSE_RUNS; do
+            until [ "$(gh run view "$r" -R "$GITHUB_REPOSITORY" --json status --jq .status)" = completed ]; do
+              echo "waiting for run $r"; sleep 120
+            done
+            echo "run $r finished"
+          done
       - name: Reuse the catalogue of the first of REUSE_RUNS, so reused shards match it
         id: reuse
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           echo "only=$ONLY_SHARDS" >> "$GITHUB_OUTPUT"
+          echo "dry=$DRY_RUN" >> "$GITHUB_OUTPUT"
           first=${REUSE_RUNS%% *}
           if [ -n "$first" ]; then
             gh run download "$first" -R "$GITHUB_REPOSITORY" -n catalogue -D out
@@ -173,7 +188,7 @@ jobs:
 
   cards:
     needs: [catalogue, fetch]
-    if: needs.catalogue.outputs.only == ''
+    if: needs.catalogue.outputs.only == '' || needs.catalogue.outputs.dry == 'yes'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -181,6 +196,7 @@ jobs:
         with:
           path: in
       - name: Every shard is here, whole or as its three parts
+        if: env.DRY_RUN != 'yes'
         run: |
           for k in $(seq 0 $((SHARDS - 1))); do
             if [ -d in/shard-$k ]; then continue; fi
@@ -213,3 +229,41 @@ jobs:
           name: cards-release
           path: release/
           retention-days: 90
+
+  publish:
+    # Drafts only: a draft GitHub Release (not public, no tag, no Zenodo record yet) and a
+    # Zenodo draft. A person checks both and publishes them.
+    needs: cards
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: cards-release
+          path: release
+      - name: Licence notice per dataset (from the table, unchanged), gzip, checksums
+        run: |
+          python3 $MT/notice.py release/meta.sqlite release/NOTICE.tsv
+          cut -f2 release/NOTICE.tsv | tail -n +2 | sort | uniq -c | sort -rn | tee -a $GITHUB_STEP_SUMMARY
+          gzip release/meta.sqlite
+          (cd release && sha256sum * > SHA256SUMS && cat SHA256SUMS) | tee -a $GITHUB_STEP_SUMMARY
+      - name: Draft GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$DRY_RUN" = yes ]; then tag=cards-dryrun-$GITHUB_RUN_ID; title="DRY RUN, delete: cards $GITHUB_RUN_ID"
+          else tag=cards-$(date -u +%F); title="Cards $(date -u +%F)"; fi
+          gh release create "$tag" release/* --draft --target "$GITHUB_SHA" --title "$title" \
+            --notes "Catalogue, metadata table and cards of every public OpenNeuro dataset, built in public by run $GITHUB_RUN_ID ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) inside a sandbox; see evaluation/paper-reuse/METADATA_TABLE.md. Every file except meta.sqlite.gz, NOTICE.tsv and SHA256SUMS is attested by that run (gunzip meta.sqlite.gz before checking it): gh attestation verify FILE --repo $GITHUB_REPOSITORY. Each card and table row is under its dataset's licence, listed in NOTICE.tsv."
+          echo "draft release: $tag" | tee -a $GITHUB_STEP_SUMMARY
+      - name: Zenodo draft
+        env:
+          ZENODO_TOKEN: ${{ secrets.ZENODO_TOKEN }}
+        run: |
+          if [ "$DRY_RUN" = yes ]; then title="DRY RUN, delete: OpenNeuro cards $GITHUB_RUN_ID"
+          else title="Metadata table and cards of every public OpenNeuro dataset ($(date -u +%F))"; fi
+          url=$(python3 $MT/zenodo_draft.py "$title" "Catalogue, metadata table and cards of every public OpenNeuro dataset, built in public by GitHub Actions run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID inside a sandbox, from the files OpenNeuro serves, by fixed code with no language model. Each card and table row is under its dataset's licence, listed in NOTICE.tsv. Files are attested by that run (gh attestation verify FILE --repo $GITHUB_REPOSITORY)." release/*)
+          echo "Zenodo draft: $url" | tee -a $GITHUB_STEP_SUMMARY

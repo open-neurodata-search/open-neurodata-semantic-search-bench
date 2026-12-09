@@ -101,6 +101,7 @@ artifact attestation (Sigstore, in a public log).
 | 7 | Questions are collected | run log, proxy summary, attested encrypted output |
 | 8 | Labels are made | run log, attested encrypted output |
 | 9 | Human check; broken questions dropped | counts only, until step 13 |
+| 9b | Categories are made from the questions (see [Categories](#categories)) | category run log, attested |
 | 10 | **Digest 1**: hash of the set | `digest-1.txt` |
 | 11 | Engines and baselines run | run file hashes |
 | 12 | Second look: unlabelled engine finds are judged; **digest 2** | `digest-2.txt`, counts |
@@ -191,7 +192,9 @@ answer.
   snapshot. **(to review)** At most one question per known dataset; at most
   10 questions per modality; at least 15 EEG, MEG or iEEG questions, so the
   electrophysiology track has enough.
-- **Target:** 50 questions. Collection stops at 50 or when the papers run out.
+- **Target:** 150 questions **(to review)**, so that scores per category rest
+  on more than a handful of questions. Collection stops at 150 or when the
+  papers run out.
 
 ## Questions
 
@@ -207,19 +210,40 @@ Other fields:
 |---|---|
 | `sentence` | all engines |
 | `relevant_if`, `partially_if` | the judges only |
-| `type` | reporting scores per type |
-
-Types **(to review)**:
-
-- `known_study`: the data of one particular study
-- `topic`: data on a subject
-- `participants`: who was recorded (diagnosis, age, sex, group sizes)
-- `recording`: how it was recorded (modality, task, channels, sampling rate, events)
-- `combined`: two or more of the above
+| `categories` | reporting scores per category, added in step 9b |
 
 The collecting agent writes all fields from the paper, before any label
 exists. The quote it bases them on is checked word for word against the
 fetched full text by code, not by the agent.
+
+## Categories
+
+The categories are not fixed in advance. They come from the questions
+themselves, so that they show what researchers actually ask for, not what
+the builder expected. To keep them from being drawn around the scores, they
+are made **before any engine runs** and are part of digest 1.
+
+1. **An agent reads only the questions:** the sentences and rules. It sees no
+   labels, no papers and no engine results. Its prompt is written in step 4
+   with the others.
+2. **It builds facets, not one type per question.** A facet is one aspect a
+   question can constrain, for example who was recorded, how, during what
+   task, or how specific the need is. Each facet has a short list of values
+   with a definition each. A question can have several facets.
+3. **It tags every question** with its facet values, with a reason.
+4. **Run twice.** A second run tags the same questions with the first run's
+   facets. Agreement is published; facet values with low agreement are
+   merged or dropped by a fixed rule (below 0.6 kappa **(to review)**).
+5. **One measured facet, no agent:** the word distance between a question
+   and the cards of its relevant datasets (share of the question's content
+   words that appear in those cards). It shows where a question needs more
+   than matching words, which is where semantic search should help.
+
+Scores per facet value are reported with 95% bootstrap confidence intervals,
+and facet values with fewer than 10 questions are reported as counts only.
+
+Anything found after the scores are known, for example a new way of
+grouping the questions, may be published, but marked as exploratory.
 
 ## The catalogue
 
@@ -415,7 +439,7 @@ are known, without it showing.
 
 Totals per track: recall@100, P@10, nDCG@10, average precision. Recall is
 given twice: relevant only, and relevant plus partially relevant. Scores
-per question type are given too, since the set is public after the reveal.
+per facet value are given too (see [Categories](#categories)).
 
 After the reveal the set becomes a public `test` set. The next version of
 BIDS-Eye, or of any engine, needs a new round with new papers.

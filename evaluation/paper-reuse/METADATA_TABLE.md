@@ -45,6 +45,8 @@ dataset with a huge file tree falls back to reading the files directly
 instead of stopping the build; its error and peak memory are in the stats.
 A run can reuse the catalogue and the finished shards of an earlier run
 (`REUSE_RUN` in the workflow); the summary and `logs.tar.gz` say which.
+A shard that didn't finish there is downloaded again in three parts
+(every 48th dataset), so no job runs into GitHub's 6-hour limit.
 
 ## 1. Catalogue: `catalogue.tsv`
 

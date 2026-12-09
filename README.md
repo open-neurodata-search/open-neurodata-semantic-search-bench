@@ -48,7 +48,8 @@ pip install pyyaml
 python3 evaluation/score.py score my_run.jsonl --out results/my-engine
 ```
 
-It reports recall@100 (relevant, and relevant + partial), P@10, nDCG@10 and
+It reports recall@100 (relevant, and relevant + partial; capped, so a
+question with more than 100 right answers can still score 1), P@10, nDCG@10 and
 average precision per set. Datasets nobody judged, or outside the catalogue
 snapshot, count neither way and are reported separately. Details are in the
 docstring of [`evaluation/score.py`](evaluation/score.py). The run format and the

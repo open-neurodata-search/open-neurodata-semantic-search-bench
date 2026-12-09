@@ -36,8 +36,12 @@ reported per question as `unjudged`.
 
 Metrics per question, then the mean over questions:
 
-    recall@depth     share of the relevant datasets in the first `depth` results
+    recall@depth     relevant datasets in the first `depth` results, divided by
+                     the number relevant, capped at `depth` (as in BEIR): a full
+                     top `depth` scores 1 even when more datasets are relevant
     recall_lenient   the same for relevant + partially relevant
+    recall_uncapped  relevant datasets in the first `depth`, divided by all
+                     relevant ones (per question only, not in the summary)
     P@k              share of the first k results that are relevant or partially relevant
     nDCG@k           graded: relevant 2, partially relevant 1
     AP               average precision over the relevant datasets (whole condensed list)
@@ -206,6 +210,7 @@ class QuestionScore:
     found_outside: int
     recall: Optional[float]
     recall_lenient: Optional[float]
+    recall_uncapped: Optional[float]
     p_at_k: Optional[float]
     ndcg: Optional[float]
     ap: Optional[float]
@@ -238,20 +243,21 @@ def score_question(set_id: str, q: Question, catalogue: Set[str], ranking: List[
     kept, unjudged, outside_hits = condense(ranking, q, catalogue)
     gains = [GAIN.get(q.labels.get(d, "not_relevant"), 0) for d in kept]
     s = QuestionScore(set_id, q.id, len(rel), len(part), len(ranking), unjudged, outside_hits,
-                      None, None, None, None, None, None)
+                      None, None, None, None, None, None, None)
     if not rel and not part:
         s.empty_answer_ok = not kept
         return s
     top = kept[:depth]
     if rel:
-        s.recall = len(rel & set(top)) / len(rel)
+        s.recall = len(rel & set(top)) / min(len(rel), depth)
+        s.recall_uncapped = len(rel & set(top)) / len(rel)
         hits, precisions = 0, []
         for i, d in enumerate(kept, start=1):
             if d in rel:
                 hits += 1
                 precisions.append(hits / i)
         s.ap = sum(precisions) / len(rel)
-    s.recall_lenient = len((rel | part) & set(top)) / len(rel | part)
+    s.recall_lenient = len((rel | part) & set(top)) / min(len(rel | part), depth)
     s.p_at_k = sum(1 for g in gains[:k] if g > 0) / k
     ideal = sorted((GAIN["relevant"],) * len(rel) + (GAIN["partially_relevant"],) * len(part), reverse=True)
     s.ndcg = dcg(gains[:k]) / dcg(ideal[:k])

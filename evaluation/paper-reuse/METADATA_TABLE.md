@@ -30,6 +30,17 @@ python render_card.py meta.sqlite cards            # 4. one card per dataset
 
 `fetch_meta.py` also takes `--sample 20 --seed 1` or a list of dataset ids.
 
+## Where it runs
+
+In public, in GitHub Actions ([`cards.yml`](../../.github/workflows/cards.yml)),
+inside a sandbox ([`metadata_table/sandbox/`](metadata_table/sandbox/)):
+downloads leave only through a logging proxy that lets through the hosts in
+`allowlist.txt` (`openneuro.org`, `s3.amazonaws.com`) and refuses the rest;
+building the table and the cards runs with no network. The workflow checks
+both before it starts, publishes every output's sha256 in the job summary
+and attests the outputs. The download runs in 16 shards (every 16th
+dataset), each building its own table; `merge_tables.py` joins them.
+
 ## 1. Catalogue: `catalogue.tsv`
 
 One line per public OpenNeuro dataset, from OpenNeuro's GraphQL API
@@ -53,8 +64,12 @@ For each dataset, at its pinned tag:
 
 - **Downloaded:** files ending in `.json`, `.tsv` or `.tsv.gz`, and files
   named `README`, `README.md`, `README.txt`, `README.rst`, `CHANGES` or
-  `LICENSE`, each up to **1,000,000 bytes**. Larger ones are listed as
-  `over_limit` in `fetch_log.json`.
+  `LICENSE`, whole. Recordings stored as tables (`_physio`, `_stim`,
+  `_motion`, `_eyetrack`, `_timeseries`) are data, not descriptions, and
+  become placeholders (counted as `recordings_skipped`). A file over
+  500,000,000 bytes is listed as `over_limit` instead (a safety stop; the
+  1,000,000-byte limit of the dry run cut real metadata such as large
+  participant tables, so it was replaced on 2026-12-09).
 - **Placeholders:** every other file (images, recordings) becomes an empty
   file of the same name, so pybids sees the full file tree.
 - **Checked:** every download is compared with OpenNeuro's id for that file.

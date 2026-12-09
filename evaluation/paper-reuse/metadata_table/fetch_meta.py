@@ -4,9 +4,12 @@ Usage:
     fetch_meta.py catalogue.tsv out_dir --sample 20 --seed 1   # a random sample
     fetch_meta.py catalogue.tsv out_dir ds000001 ds003523      # named datasets
     fetch_meta.py catalogue.tsv out_dir --all
+    fetch_meta.py catalogue.tsv out_dir --shard 3/8           # every 8th dataset from the 4th
 
-Metadata files (.json, .tsv, .tsv.gz, README*, CHANGES, LICENSE) up to LIMIT bytes are
-downloaded; every other file becomes an empty placeholder, so pybids still sees the file tree.
+Metadata files (.json, .tsv, .tsv.gz, README*, CHANGES, LICENSE) are downloaded whole, except
+recordings stored as tables (RECORDINGS: physiology, stimulus, motion, eye tracking, time series),
+which are data, not descriptions. A file over HARD_CAP bytes is listed as over_limit instead.
+Every other file becomes an empty placeholder, so pybids still sees the file tree.
 Every download is checked against OpenNeuro's file id:
 - a plain file's id is its git blob hash (sha1 of "blob <size>\\0" + content);
 - an annexed file's id is a git-annex key such as MD5E-s1780--9ce4...d361e1.md (md5 of content).
@@ -16,7 +19,10 @@ import hashlib, json, os, random, re, sys, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 URL = "https://openneuro.org/crn/graphql"
-LIMIT = 1_000_000
+HARD_CAP = 500_000_000  # safety stop only; no metadata file of the dry run came near it
+RECORDINGS = ("_physio.tsv", "_physio.tsv.gz", "_stim.tsv", "_stim.tsv.gz", "_motion.tsv",
+              "_motion.tsv.gz", "_eyetrack.tsv", "_eyetrack.tsv.gz", "_timeseries.tsv",
+              "_timeseries.tsv.gz")
 META = (".json", ".tsv", ".tsv.gz")
 NAMES = ("README", "README.md", "README.txt", "README.rst", "CHANGES", "LICENSE")
 
@@ -59,6 +65,9 @@ def main():
         n, seed = int(rest[1]), int(rest[rest.index("--seed") + 1]) if "--seed" in rest else 1
         random.seed(seed)
         ids = random.sample(sorted(rows), n)  # sorted first, so the draw doesn't depend on file order
+    elif rest[:1] == ["--shard"]:
+        k, n = map(int, rest[1].split("/"))
+        ids = sorted(rows)[k::n]
     else:
         ids = rest
     log = {}
@@ -67,13 +76,15 @@ def main():
         d = gql('query($d:ID!,$t:String!){snapshot(datasetId:$d,tag:$t){files(recursive:true)'
                 '{id filename size directory urls}}}', {"d": ds, "t": tag})
         files = [f for f in d["data"]["snapshot"]["files"] if not f["directory"]]
-        jobs, big, placeholders = [], [], 0
+        jobs, big, recordings, placeholders = [], [], [], 0
         for f in files:
             p = os.path.join(out, ds, f["filename"])
             os.makedirs(os.path.dirname(p), exist_ok=True)
             base = os.path.basename(f["filename"])
-            if base.endswith(META) or base in NAMES:
-                if (f["size"] or 0) <= LIMIT and f["urls"]:
+            if base.endswith(RECORDINGS):
+                recordings.append(f["filename"])
+            elif base.endswith(META) or base in NAMES:
+                if (f["size"] or 0) <= HARD_CAP and f["urls"]:
                     jobs.append((p, f["id"], f["urls"][0]))
                     continue
                 big.append(f["filename"])
@@ -84,7 +95,8 @@ def main():
         log[ds] = {"tag": tag, "hexsha": rows[ds][2], "files": len(files),
                    "ok": sum(s == "ok" for s, _ in res),
                    "failed": [os.path.relpath(p, out) for s, p in res if s != "ok"],
-                   "over_limit": big, "placeholders": placeholders,
+                   "over_limit": big, "recordings_skipped": len(recordings),
+                   "placeholders": placeholders,
                    "secs": round(time.time() - t, 1)}
         print(ds, tag, {k: (len(v) if isinstance(v, list) else v) for k, v in log[ds].items()}, flush=True)
     json.dump(log, open(os.path.join(out, "fetch_log.json"), "w"), indent=1)

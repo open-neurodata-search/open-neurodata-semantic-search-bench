@@ -1,0 +1,123 @@
+# Builds the paper-reuse catalogue, metadata table and cards in public, inside a sandbox:
+# downloads go through a logging proxy that lets through only evaluation/paper-reuse/
+# metadata_table/sandbox/allowlist.txt; building the table and the cards has no network at all.
+# Every output is hashed in the job summary and attested (actions/attest-build-provenance).
+name: cards
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [cards-ci]
+    paths:
+      - evaluation/paper-reuse/metadata_table/**
+      - .github/workflows/cards.yml
+
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+
+concurrency: cards
+
+env:
+  MT: evaluation/paper-reuse/metadata_table
+  SHARDS: 16
+
+jobs:
+  catalogue:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pin every public OpenNeuro dataset (sandboxed)
+        run: $MT/sandbox/run_sandboxed.sh net out -- python /code/snapshot.py /work/catalogue.tsv
+      - name: Sandbox refuses other hosts
+        run: |
+          $MT/sandbox/run_sandboxed.sh net probe -- python -c "
+          import urllib.request
+          for u in ['https://github.com', 'https://bidseye.xyz', 'https://pypi.org']:
+              try:
+                  urllib.request.urlopen(u, timeout=20); raise SystemExit('reached ' + u)
+              except OSError as e:
+                  print('refused', u, e)"
+          $MT/sandbox/run_sandboxed.sh nonet probe -- python -c "
+          import urllib.request
+          try:
+              urllib.request.urlopen('https://openneuro.org', timeout=10); raise SystemExit('network in nonet')
+          except OSError as e:
+              print('no network:', e)"
+      - name: Hashes
+        run: |
+          (cd out && sha256sum catalogue.tsv catalogue.tsv.broken proxy.log) | tee -a $GITHUB_STEP_SUMMARY
+          wc -l out/catalogue.tsv out/catalogue.tsv.broken | tee -a $GITHUB_STEP_SUMMARY
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: out/catalogue.tsv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: catalogue
+          path: out/
+
+  fetch:
+    needs: catalogue
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: catalogue
+          path: in
+      - name: Download metadata files, each checked against its OpenNeuro id (sandboxed)
+        run: |
+          mkdir -p out && cp in/catalogue.tsv out/
+          $MT/sandbox/run_sandboxed.sh net out -- python /code/fetch_meta.py /work/catalogue.tsv /work/mirror --shard ${{ matrix.shard }}/$SHARDS
+      - name: Build this shard's table (no network)
+        run: $MT/sandbox/run_sandboxed.sh nonet out -- python /code/build_table.py /work/mirror /work/meta-${{ matrix.shard }}.sqlite
+      - name: Keep the logs and the table, not the mirror
+        run: |
+          mkdir -p keep
+          sudo cp out/mirror/fetch_log.json keep/fetch_log-${{ matrix.shard }}.json
+          sudo cp out/proxy.log keep/proxy-${{ matrix.shard }}.log
+          sudo cp out/meta-${{ matrix.shard }}.sqlite out/meta-${{ matrix.shard }}.sqlite.stats.json keep/
+          sudo chown -R $USER keep
+          (cd keep && sha256sum *) | tee -a $GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shard-${{ matrix.shard }}
+          path: keep/
+
+  cards:
+    needs: fetch
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: in
+      - name: Merge the tables and render the cards (no network)
+        run: |
+          mkdir -p out && cp in/shard-*/meta-*.sqlite out/
+          $MT/sandbox/run_sandboxed.sh nonet out -- sh -c 'python /code/merge_tables.py /work/meta.sqlite /work/meta-*.sqlite && python /code/render_card.py /work/meta.sqlite /work/cards'
+      - name: Package and hash
+        run: |
+          mkdir -p release
+          cp in/catalogue/catalogue.tsv in/catalogue/catalogue.tsv.broken release/
+          sudo cp out/meta.sqlite release/
+          sudo tar -C out -czf release/cards.tar.gz cards
+          tar -C in -czf release/logs.tar.gz $(cd in && ls -d shard-*/fetch_log-*.json shard-*/proxy-*.log shard-*/*.stats.json catalogue/proxy.log)
+          sudo chown -R $USER release
+          echo "### Outputs" >> $GITHUB_STEP_SUMMARY
+          (cd release && sha256sum *) | tee -a $GITHUB_STEP_SUMMARY
+          echo "cards: $(ls out/cards | wc -l)" | tee -a $GITHUB_STEP_SUMMARY
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: release/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cards-release
+          path: release/
+          retention-days: 90

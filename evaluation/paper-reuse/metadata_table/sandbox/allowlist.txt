@@ -1,0 +1,2 @@
+^openneuro\.org$
+^s3\.amazonaws\.com$

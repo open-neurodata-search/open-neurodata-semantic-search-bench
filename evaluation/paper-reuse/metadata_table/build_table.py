@@ -2,7 +2,8 @@
 
 Table `meta(dataset, source, path, field, value, n_files)`:
 - source 'pybids': entities and sidecar metadata as pybids indexes them (BIDSLayout, validate=False)
-- source 'json':   only when pybids fails on a dataset: top-level keys of every .json file
+- source 'json':   top-level keys of dataset_description.json (pybids skips them); when pybids
+                   fails on a dataset, of every .json file
 - source 'tsv':    every column of every .tsv file with its distinct values
 - source 'text':   README / CHANGES / LICENSE text, one row per file
 Values over MAX_CHARS characters (not README text) are cut and marked; see table cut_values.
@@ -68,6 +69,16 @@ def main():
                         rel = fold(os.path.relpath(p, root))
                         for k, v in d.items():
                             rows[("json", rel, k, val(v))] += 1
+        # pybids doesn't index dataset_description.json's own fields (name, authors, licence):
+        # copy its top-level keys as they are
+        dd = os.path.join(root, "dataset_description.json")
+        if err is None and os.path.exists(dd) and os.path.getsize(dd):
+            try:
+                d = json.load(open(dd, errors="replace"))
+                for k, v in (d.items() if isinstance(d, dict) else []):
+                    rows[("json", "dataset_description.json", k, val(v))] += 1
+            except Exception:
+                pass
         for dp, _, fns in os.walk(root):
             for fn in fns:
                 p = os.path.join(dp, fn)

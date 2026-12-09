@@ -98,7 +98,7 @@ Index on `field`.
 | `source` | Rows |
 |---|---|
 | `pybids` | for every file in the tree, its BIDS entities (`subject`, `task`, `datatype`, `suffix`, …) and every metadata field pybids attaches to it, with BIDS inheritance applied (`BIDSLayout(root, validate=False)`, `get_entities(metadata="all")`). Column descriptions from `participants.json` arrive here as the metadata of `participants.tsv`. |
-| `json` | only when pybids fails on a dataset: the top-level keys of every `.json` file, read directly |
+| `json` | the top-level keys of `dataset_description.json` (name, authors, licence, …), which pybids doesn't index; and, only when pybids fails on a dataset, the top-level keys of every `.json` file, read directly |
 | `tsv` | every column of every `.tsv` file with each of its distinct values |
 | `text` | the full text of README, CHANGES and LICENSE files, one row per file |
 

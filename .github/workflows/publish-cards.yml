@@ -1,0 +1,47 @@
+# Publishes the outputs of one finished `cards` run as a GitHub Release, unchanged.
+# The files keep the attestations made in that run: check any of them with
+#   gh attestation verify FILE --repo open-neurodata-search/open-neurodata-semantic-search-bench
+name: publish-cards
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: id of the successful `cards` run to publish
+        required: true
+      tag:
+        description: release tag, e.g. cards-2026-12-09
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: cards-release
+          path: release
+          run-id: ${{ inputs.run_id }}
+          github-token: ${{ github.token }}
+      - name: Check the files against the run's attestations
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for f in release/*; do gh attestation verify "$f" --repo ${{ github.repository }} >/dev/null && echo "attested: $f"; done
+      - name: Licence notice per dataset (from the table, unchanged)
+        run: |
+          python3 evaluation/paper-reuse/metadata_table/notice.py release/meta.sqlite release/NOTICE.tsv
+          gzip -k release/meta.sqlite && rm release/meta.sqlite
+          (cd release && sha256sum * > SHA256SUMS && cat SHA256SUMS) | tee -a $GITHUB_STEP_SUMMARY
+      - name: Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ inputs.tag }}" release/* --target "$GITHUB_SHA" \
+            --title "Cards ${{ inputs.tag }}" \
+            --notes "Catalogue, metadata table and cards of every public OpenNeuro dataset, built in public by run ${{ inputs.run_id }} (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ inputs.run_id }}) inside a sandbox; see evaluation/paper-reuse/METADATA_TABLE.md. meta.sqlite.gz is gzipped after attestation: gunzip it before verifying. Each card and table row is under its dataset's licence, listed in NOTICE.tsv."

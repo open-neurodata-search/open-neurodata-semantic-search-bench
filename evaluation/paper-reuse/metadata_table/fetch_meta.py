@@ -28,9 +28,17 @@ NAMES = ("README", "README.md", "README.txt", "README.rst", "CHANGES", "LICENSE"
 
 
 def gql(q, v):
+    """OpenNeuro's API answers 502/504 now and then: retry with growing waits before giving up."""
     b = json.dumps({"query": q, "variables": v}).encode()
-    req = urllib.request.Request(URL, b, {"content-type": "application/json"})
-    return json.load(urllib.request.urlopen(req, timeout=300))
+    for wait in (5, 15, 45, 120, 300, 0):
+        try:
+            req = urllib.request.Request(URL, b, {"content-type": "application/json"})
+            return json.load(urllib.request.urlopen(req, timeout=300))
+        except Exception as e:
+            if not wait:
+                raise
+            print(f"  retry in {wait}s: {type(e).__name__}: {e}", flush=True)
+            time.sleep(wait)
 
 
 def matches(fid, data):
@@ -43,11 +51,11 @@ def matches(fid, data):
 
 def get(job):
     path, fid, url = job
-    for _ in range(3):
+    for wait in (2, 10, 30, 90, 0):
         try:
             data = urllib.request.urlopen(url, timeout=120).read()
         except Exception:
-            time.sleep(2)
+            time.sleep(wait)
             continue
         if not matches(fid, data):
             return ("badhash", path)
@@ -70,12 +78,19 @@ def main():
         ids = sorted(rows)[k::n]
     else:
         ids = rest
-    log = {}
+    lp = os.path.join(out, "fetch_log.json")
+    log = json.load(open(lp)) if os.path.exists(lp) else {}  # a second pass adds to the first
     for ds in ids:
         tag, t = rows[ds][1], time.time()
-        d = gql('query($d:ID!,$t:String!){snapshot(datasetId:$d,tag:$t){files(recursive:true)'
-                '{id filename size directory urls}}}', {"d": ds, "t": tag})
-        files = [f for f in d["data"]["snapshot"]["files"] if not f["directory"]]
+        try:
+            d = gql('query($d:ID!,$t:String!){snapshot(datasetId:$d,tag:$t){files(recursive:true)'
+                    '{id filename size directory urls}}}', {"d": ds, "t": tag})
+            files = [f for f in d["data"]["snapshot"]["files"] if not f["directory"]]
+        except Exception as e:  # listed, not dropped: the summary counts these
+            log[ds] = {"tag": tag, "hexsha": rows[ds][2], "listing_failed": f"{type(e).__name__}: {e}"[:300]}
+            print(ds, tag, "LISTING FAILED", log[ds]["listing_failed"], flush=True)
+            json.dump(log, open(os.path.join(out, "fetch_log.json"), "w"), indent=1)
+            continue
         jobs, big, recordings, placeholders = [], [], [], 0
         for f in files:
             p = os.path.join(out, ds, f["filename"])
@@ -90,7 +105,7 @@ def main():
                 big.append(f["filename"])
             open(p, "wb").close()
             placeholders += 1
-        with ThreadPoolExecutor(16) as ex:
+        with ThreadPoolExecutor(8) as ex:
             res = list(ex.map(get, jobs))
         log[ds] = {"tag": tag, "hexsha": rows[ds][2], "files": len(files),
                    "ok": sum(s == "ok" for s, _ in res),
@@ -99,7 +114,9 @@ def main():
                    "placeholders": placeholders,
                    "secs": round(time.time() - t, 1)}
         print(ds, tag, {k: (len(v) if isinstance(v, list) else v) for k, v in log[ds].items()}, flush=True)
-    json.dump(log, open(os.path.join(out, "fetch_log.json"), "w"), indent=1)
+        json.dump(log, open(os.path.join(out, "fetch_log.json"), "w"), indent=1)
+    bad = [d for d, r in log.items() if r.get("listing_failed") or r.get("failed")]
+    print(f"{len(log)} datasets, {len(bad)} with failures: {bad[:20]}", flush=True)
 
 
 main()

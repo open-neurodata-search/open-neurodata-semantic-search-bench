@@ -75,6 +75,13 @@ jobs:
         run: |
           mkdir -p out && cp in/catalogue.tsv out/
           $MT/sandbox/run_sandboxed.sh net out -- python /code/fetch_meta.py /work/catalogue.tsv /work/mirror --shard ${{ matrix.shard }}/$SHARDS
+      - name: Second pass for datasets that failed (sandboxed)
+        run: |
+          ids=$(sudo python3 -c "import json; l=json.load(open('out/mirror/fetch_log.json')); print(' '.join(d for d, r in l.items() if r.get('listing_failed') or r.get('failed')))")
+          echo "retrying: ${ids:-none}"
+          if [ -n "$ids" ]; then
+            $MT/sandbox/run_sandboxed.sh net out -- python /code/fetch_meta.py /work/catalogue.tsv /work/mirror $ids || true
+          fi
       - name: Build this shard's table (no network)
         run: $MT/sandbox/run_sandboxed.sh nonet out -- python /code/build_table.py /work/mirror /work/meta-${{ matrix.shard }}.sqlite
       - name: Keep the logs and the table, not the mirror

@@ -93,7 +93,7 @@ artifact attestation (Sigstore, in a public log).
 | # | Step | Public record |
 |---|---|---|
 | 1 | Engines to be scored are frozen | BIDS-Eye: tag `bench-freeze-2026-12-08` (commit `9020962b`), attested by `attest-freeze.yml`. Other engines: a version id, attested the same way |
-| 2 | Engines declare their coverage (see [Tracks](#tracks)) | `coverage.yaml` |
+| 2 | Engines declare their coverage (see [Tracks](#tracks)) and the papers they were tuned on | `coverage.yaml`, `seen_papers.txt` |
 | 3 | This protocol and the task statement are merged | merge commit on `main` |
 | 4 | The instruction-writing agent runs twice (A and B) | run logs, transcripts, attested outputs |
 | 5 | A's output is merged unchanged | merge commit; its hash is the **random seed** |
@@ -178,15 +178,17 @@ answer.
 
 - **Search:** the Europe PMC REST API, for open-access papers whose full text
   names OpenNeuro, OpenfMRI or an OpenNeuro accession number (`ds00xxxx`).
-- **Excluded:**
-  - every paper the BIDS-Eye team may have read: those matching its 2026-11
-    harvest query (`("openneuro" OR "openfmri") AND OPEN_ACCESS:y`) with a
-    first publication date up to 2026-11-14, worked out by the workflow;
-  - every paper named in BIDS-Eye's benchmarks (`excluded_papers.txt`);
-  - papers whose authors made the dataset they name (a dataset description
-    is not a reuse).
-- **Draw:** the remaining papers are shuffled with the seed from step 5 and
-  read in that order. Nobody picks papers by hand.
+- **Excluded:** papers whose authors made the dataset they name. A paper
+  describing its own new dataset has no search need behind it.
+- **Not excluded, tagged:** papers that an engine was already tuned on. For
+  BIDS-Eye these are the papers named in its benchmarks at the frozen tag
+  (`seen_papers.txt`, 572 papers). A question from such a paper gets
+  `seen_by: [BIDS-Eye]`. Other engine teams add their own lists in step 2.
+  Papers that were only fetched, never turned into questions, count as
+  unseen.
+- **Draw:** all papers left are shuffled with the seed from step 5 and
+  read in that order. Nobody picks papers by hand, and seen papers are
+  neither preferred nor avoided.
 - **Kept:** a paper gives at most one question. A question is kept when the
   paper says why the dataset was chosen and the dataset is in the catalogue
   snapshot. **(to review)** At most one question per known dataset; at most
@@ -211,6 +213,7 @@ Other fields:
 | `sentence` | all engines |
 | `relevant_if`, `partially_if` | the judges only |
 | `categories` | reporting scores per category, added in step 9b |
+| `seen_by` | engines that were tuned on this question's paper; set by code from the lists, not by an agent |
 
 The collecting agent writes all fields from the paper, before any label
 exists. The quote it bases them on is checked word for word against the
@@ -406,7 +409,7 @@ environment `bench`.
 |---|---|
 | this protocol, the task statement, workflows | questions, rules, quotes, PMCIDs |
 | instruction runs A and B: inputs, transcripts, outputs | labels and judge reasons |
-| `allowlist.txt`, `excluded_papers.txt`, `coverage.yaml` | collecting and labelling transcripts, full proxy logs |
+| `allowlist.txt`, `seen_papers.txt`, `coverage.yaml` | collecting and labelling transcripts, full proxy logs |
 | catalogue ids, versions and file hashes | run files |
 | run logs, image digests, proxy summaries | |
 | attestations, run file hashes, both digests | |
@@ -436,6 +439,12 @@ So the set can't be swapped, and no label can be changed after the scores
 are known, without it showing.
 
 ## Scoring
+
+**Seen and unseen.** An engine's headline score uses only the questions it
+has not seen (no entry for it in `seen_by`), so it is compared with the
+other engines on equal terms. Its score on the questions it has seen is
+reported next to it. The gap between the two shows how much tuning on a
+benchmark raises a score.
 
 Totals per track: recall@100, P@10, nDCG@10, average precision. Recall is
 given twice: relevant only, and relevant plus partially relevant. Scores

@@ -1,5 +1,6 @@
 # Papers named in BIDS-Eye's benchmarks (github.com/paul188/BIDS-Eye, tag bench-freeze-2026-12-08),
-# plus the ephys set's source papers (commit 5c9b66ba). Excluded from the hidden set.
+# plus the ephys set's source papers (commit 5c9b66ba). BIDS-Eye was tuned on questions from
+# these papers. They are not excluded: a question drawn from one is tagged seen_by: BIDS-Eye.
 # One PMCID per line.
 PMC10006907
 PMC10011120

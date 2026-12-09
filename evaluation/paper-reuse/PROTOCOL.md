@@ -251,10 +251,23 @@ grouping the questions, may be published, but marked as exploratory.
 ## The catalogue
 
 The catalogue is every public OpenNeuro dataset on the snapshot date. Each
-dataset is pinned to its latest version (OpenNeuro snapshot tag) on that
-date, and the hash of every file the card builder reads is recorded. So
-judges and engines refer to the same files, and anyone can later check that
-a card was built from them.
+dataset is pinned to its latest version on that date: the snapshot tag and
+the snapshot's git commit hash (`hexsha`), both from OpenNeuro's public API.
+So judges and engines refer to the same files.
+
+Every file OpenNeuro serves has an id that is the git hash of its content.
+The card builder records the id of every file it reads, and anyone can check
+a downloaded file against it with `git hash-object`. So anyone can later
+check that a card was built from exactly the pinned files.
+
+Datasets whose snapshot OpenNeuro can't serve on the snapshot date are left
+out and listed by id, with the error. (In a dry run on 2026-12-09, 7 of 1,973
+failed this way; listing the rest took 24 seconds.)
+
+Some datasets hold very large metadata files, for example physiological
+recordings saved as `.tsv` (one sampled dataset had 938 MB of them). The card
+builder reads each file only up to a fixed size limit, and the limit is part
+of its reviewed code.
 
 **Cards.** The card builder makes one card per dataset from its public
 files, mechanically, with no language model:

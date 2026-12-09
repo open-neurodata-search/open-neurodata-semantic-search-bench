@@ -27,7 +27,8 @@ judges (Claude) with a review, or two blind judges and a deciding pass. No
 domain expert has checked these labels yet; reviews are welcome. BIDS-Eye was
 tuned on both sets, so its scores on them are not a fair comparison. The ephys
 set was first published as a test set and changed to development on 2026-12-08.
-A hidden test set, held by someone who doesn't work on BIDS-Eye, will follow.
+A new test set, made only after BIDS-Eye was frozen, will follow
+([protocol](evaluation/paper-reuse/PROTOCOL.md)).
 
 `data/raw/` keeps sets in the form they were contributed, with links to where
 they were built; see [`data/raw/README.md`](data/raw/README.md).

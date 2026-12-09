@@ -1,0 +1,458 @@
+# Paper-reuse bench: protocol for round 2026-12
+
+**Status: draft, open for review.** This protocol is fixed when it is merged
+into `main`. The merge commit and its time come before any agent run. After
+the merge the file is not edited: a change becomes a new version of the
+file, with the reason. A change after collection has started ends the round.
+
+**Open before merge**
+
+- [ ] Model access: an Anthropic API key in the GitHub environment `bench`, and who pays
+- [ ] The task statement for the instruction-writing agent (below), reviewed
+- [ ] Review of the choices marked **(to review)** below. They came from the builder, who works on BIDS-Eye.
+- [ ] At least 7 days open for objections, as [MAINTAINERS.md](../../MAINTAINERS.md) asks for changes that touch an engine the builder works on
+
+## One bench among several
+
+This repository will hold several benches. Each takes its questions from a
+different source, because each source shows a different kind of search:
+
+| Bench | Source of the questions | Status |
+|---|---|---|
+| **paper reuse** (this file) | papers that reused an OpenNeuro dataset | round 2026-12 |
+| forum requests | public posts asking for data, for example on NeuroStars | idea |
+| search logs | anonymised queries shared by engine teams | idea |
+| known item | a description of one dataset; the engine must find it | idea |
+
+Each bench has its own protocol, its own folder under `data/sets/` and its
+own scores. There is no combined score across benches.
+
+## Why this bench
+
+Both public sets were written by the BIDS-Eye team, and BIDS-Eye was tuned on
+both. Their scores show how BIDS-Eye does on questions it has seen. This
+bench makes new questions after BIDS-Eye was frozen, so that the frozen
+version meets them for the first time.
+
+There is no neutral party running this round. The builder (@paul188, works
+on BIDS-Eye) runs it. So the protocol is built so that each step can be
+checked by anyone afterwards, from public records, without trusting the
+builder. It has to rule out five things:
+
+1. **Tuning on the test.** An engine is changed after its authors have seen
+   the questions.
+2. **Labels that favour one engine.** Answers decided by looking at what one
+   engine returned, or through one engine's view of the data.
+3. **Instructions that favour one engine.** Prompts or tools that carry one
+   team's idea of what a search request is, its categories or its words.
+4. **Labels that miss what is deep in the metadata.** If the judges see less
+   than an engine can, the engine that finds more is marked wrong.
+5. **A set changed after the fact.** Questions or labels edited after scores
+   are known.
+
+It follows how shared test collections are usually built: questions fixed
+before systems run (TREC, bioCADDIE 2016), answers judged from the whole
+collection and from what all systems return (Zobel 1998; Buckley et al.
+2007; Voorhees et al. 2022), human checks of automatic labels (Soboroff
+2024; Clarke and Dietz 2024), and new rounds over time (TREC-COVID;
+LiveBench). References are at the end.
+
+## The main idea: freeze first, reveal once
+
+1. Every engine to be scored is **frozen before the questions exist**, with a
+   timestamp nobody in this project can change.
+2. Agents on GitHub write the instructions, collect the questions and label
+   them. Every run is public: its workflow file, inputs, model, transcript
+   and a signed record of its output.
+3. A **hash of the finished set** is published before any engine runs on it.
+4. The frozen engines run. The full set, all run files and all scores are
+   then published together, and anyone can check them against the hash.
+
+Nobody needs to keep a secret for long. The questions stay encrypted only
+for the few days between collection and the engine runs, so that they don't
+reach the web, other teams or language-model crawlers early.
+
+## Roles
+
+| Role | Who |
+|---|---|
+| **Builder**: writes this protocol and the workflows, starts the runs, does the human check | @paul188 (works on BIDS-Eye) |
+| **Reviewers**: comment on this protocol before merge, check the records after the reveal | anyone; engine teams especially welcome |
+| **Engine teams**: freeze a version, declare coverage, send a run | anyone, BIDS-Eye included |
+
+The builder can decrypt the set during the round. This is harmless for the
+score of a version frozen before the set existed. It is why no version of
+BIDS-Eye made after step 1 is scored in this round.
+
+## Order of events
+
+Each step leaves a public record with a time that nobody in this project can
+change afterwards: a merge commit on `main`, a GitHub Actions run, or an
+artifact attestation (Sigstore, in a public log).
+
+| # | Step | Public record |
+|---|---|---|
+| 1 | Engines to be scored are frozen | BIDS-Eye: tag `bench-freeze-2026-12-08` (commit `9020962b`), attested by `attest-freeze.yml`. Other engines: a version id, attested the same way |
+| 2 | Engines declare their coverage (see [Tracks](#tracks)) | `coverage.yaml` |
+| 3 | This protocol and the task statement are merged | merge commit on `main` |
+| 4 | The instruction-writing agent runs twice (A and B) | run logs, transcripts, attested outputs |
+| 5 | A's output is merged unchanged | merge commit; its hash is the **random seed** |
+| 6 | Catalogue snapshot: every dataset pinned to a version | `catalogue.txt`, attested |
+| 7 | Questions are collected | run log, proxy summary, attested encrypted output |
+| 8 | Labels are made | run log, attested encrypted output |
+| 9 | Human check; broken questions dropped | counts only, until step 13 |
+| 10 | **Digest 1**: hash of the set | `digest-1.txt` |
+| 11 | Engines and baselines run | run file hashes |
+| 12 | Second look: unlabelled engine finds are judged; **digest 2** | `digest-2.txt`, counts |
+| 13 | Reveal: set, run files, scores | everything, checked against both digests |
+
+An engine is scored in this round only in a version frozen before step 7.
+Engines that send a run after step 13 are scored too, marked "run after the
+set was public".
+
+## Independent instructions and tools
+
+The instructions for the agents, and the tools that show them the datasets,
+decide what counts as a search request and what the judges can see. If the
+builder wrote them, BIDS-Eye's view could enter the set. So an agent writes
+them, on GitHub, from published sources only.
+
+**What it writes:**
+
+- the prompt for collecting questions from papers,
+- the prompt for judging a dataset against a question,
+- the **card builder**, a script that turns a dataset's public files into a
+  text card (see [The catalogue](#the-catalogue)),
+- the **lookup tools** `list_files` and `read_file`, which let the judges
+  open any file of a dataset.
+
+**Its inputs,** downloaded by a separate job and recorded with their hashes:
+
+- the TREC relevance assessment guidelines and the bioCADDIE 2016 judging
+  criteria (Hersh et al. 2017),
+- the BIDS specification,
+- OpenNeuro's public API description and file layout,
+- this repository's file format (`question.yaml`, `answers.tsv`),
+- the task statement below.
+
+**Task statement,** the only text from the builder, fixed in step 3:
+
+> Write instructions for two tasks. (a) Read a research paper that reused an
+> open neuroscience dataset and write down, in the searcher's words, what
+> data the authors needed and why the dataset fit. (b) Decide for a dataset
+> whether it meets such a need: relevant, partially relevant, not relevant
+> or unsure, with a reason. Also write (c) a script that builds a text
+> summary of a dataset from its public files, and (d) two tools that list a
+> dataset's files and read one of them. Follow the guidelines and the BIDS
+> specification you are given. Write the output in the file format you are
+> given.
+
+**Rules:**
+
+1. **Short and generic.** The task, the label definitions and the output
+   format. No category lists, no examples from existing sets, nothing about
+   how any search engine works.
+2. **No engine code.** Neither BIDS-SQL (the database behind BIDS-Eye) nor
+   any other engine's code, index or derived data is used anywhere, not even
+   for convenience. Where parsing is needed, the official BIDS library
+   `pybids` is allowed.
+3. **No hand edits.** The builder may not change the agent's output. If it
+   doesn't work (a script fails its tests, a prompt is missing a part), the
+   builder may only reject the whole run, write down why in the pull
+   request, and run the agent again. Every run, rejected or not, stays
+   listed.
+4. **Two runs, A and B.** Run A's output is used. Run B's judging prompt is
+   used for the sensitivity check below. Both are published, so anyone can
+   see how much the output depends on the run.
+
+The judging prompts and cards of the public `openneuro-ephys-2026-12` set
+came from the BIDS-Eye team's pipeline and are **not** reused.
+
+## Where the questions come from
+
+**Papers that reused an OpenNeuro dataset.** Such a paper records a search
+that ended well: the authors needed some kind of data and chose this one.
+Its methods describe the need, and the dataset it used is a known right
+answer.
+
+- **Search:** the Europe PMC REST API, for open-access papers whose full text
+  names OpenNeuro, OpenfMRI or an OpenNeuro accession number (`ds00xxxx`).
+- **Excluded:**
+  - every paper the BIDS-Eye team may have read: those matching its 2026-11
+    harvest query (`("openneuro" OR "openfmri") AND OPEN_ACCESS:y`) with a
+    first publication date up to 2026-11-14, worked out by the workflow;
+  - every paper named in BIDS-Eye's benchmarks (`excluded_papers.txt`);
+  - papers whose authors made the dataset they name (a dataset description
+    is not a reuse).
+- **Draw:** the remaining papers are shuffled with the seed from step 5 and
+  read in that order. Nobody picks papers by hand.
+- **Kept:** a paper gives at most one question. A question is kept when the
+  paper says why the dataset was chosen and the dataset is in the catalogue
+  snapshot. **(to review)** At most one question per known dataset; at most
+  10 questions per modality; at least 15 EEG, MEG or iEEG questions, so the
+  electrophysiology track has enough.
+- **Target:** 50 questions. Collection stops at 50 or when the papers run out.
+
+## Questions
+
+Engines are semantic search engines, so every engine gets each question as
+**one natural-language sentence**, the way a researcher would describe what
+they need:
+
+> I need resting-state EEG from adults with depression and from healthy controls.
+
+Other fields:
+
+| Field | Used by |
+|---|---|
+| `sentence` | all engines |
+| `relevant_if`, `partially_if` | the judges only |
+| `type` | reporting scores per type |
+
+Types **(to review)**:
+
+- `known_study`: the data of one particular study
+- `topic`: data on a subject
+- `participants`: who was recorded (diagnosis, age, sex, group sizes)
+- `recording`: how it was recorded (modality, task, channels, sampling rate, events)
+- `combined`: two or more of the above
+
+The collecting agent writes all fields from the paper, before any label
+exists. The quote it bases them on is checked word for word against the
+fetched full text by code, not by the agent.
+
+## The catalogue
+
+The catalogue is every public OpenNeuro dataset on the snapshot date. Each
+dataset is pinned to its latest version (OpenNeuro snapshot tag) on that
+date, and the hash of every file the card builder reads is recorded. So
+judges and engines refer to the same files, and anyone can later check that
+a card was built from them.
+
+**Cards.** The card builder makes one card per dataset from its public
+files, mechanically, with no language model:
+
+- `dataset_description.json` and the README
+- OpenNeuro's own summary of the dataset (modalities, tasks, subjects,
+  sessions)
+- every sidecar JSON field with its distinct values
+- every `participants.tsv` column with its range or categories
+- trial types from `events.tsv`; `channels.tsv` summaries
+- the file tree, as counts per datatype and suffix
+
+Datasets published after the snapshot count neither for nor against an
+engine.
+
+## Tracks
+
+Engines cover different archives. One question pool is scored in tracks:
+
+| Track | Questions in it |
+|---|---|
+| `openneuro` | all |
+| `ephys` | questions about EEG, MEG or iEEG |
+
+Before any question exists (step 2), each engine team writes into
+`coverage.yaml` which archives and datasets its index holds and which tracks
+it enters. An engine is scored on the questions of its tracks. Right answers
+outside its declared index count neither way. **Coverage is reported
+separately**: how many of the right answers are in its index at all.
+
+## Baselines
+
+Reference points, not competitors. They show what a semantic engine adds.
+
+- **Keyword search:** BM25 from [Pyserini](https://github.com/castorini/pyserini)
+  with its default settings, over the cards, with the sentence unchanged as
+  the query.
+- **Embedding search:** an off-the-shelf embedding model with no tuning,
+  named by exact version, over the cards.
+- **OpenNeuro's own search,** as researchers use it today.
+
+Nothing is tuned. No engine team's own baseline code is used.
+
+## How the labels are made
+
+Run on GitHub, with run A's prompts and tools.
+
+1. **First reader:** reads every card against every question and flags
+   datasets that might answer it. No search engine or index picks the
+   candidates.
+2. **Two judges, blind:** two different models label each flagged pair. Each
+   sees the card and can open any file of the dataset with the lookup tools.
+   Neither sees the other's label.
+3. **Deciding pass:** a third call settles pairs where the judges disagree or
+   both said unsure. It sees both labels as A and B, in an order fixed by a
+   hash, and can use the lookup tools.
+4. **Known-item check:** the paper's own dataset must come out relevant or
+   partially relevant. If not, the question goes to the human check.
+5. **Sensitivity check:** run B's judging prompt labels a sample of 200
+   pairs. The agreement between A and B is published. Low agreement means
+   the wording steers the labels, and the round says so.
+
+Labels, each with a reason:
+
+| Label | Meaning | In scoring |
+|---|---|---|
+| `relevant` | meets the need: the authors could have done their work with it | full hit (gain 2 in nDCG) |
+| `partially_relevant` | the main data is there, one secondary part is missing | half hit (gain 1) |
+| `not_relevant` | doesn't meet the need | no hit |
+| `unsure` | the files don't say enough to decide | left out |
+
+No step sees any engine's results, except the second look. Pairs nobody
+flagged count as not relevant.
+
+**Human check (step 9),** before any engine runs. The builder reads every
+question and drops a question whose rule can't be decided from a dataset's
+files, writing down why. The builder labels 100 pairs, drawn by the seed
+across labels and questions, without seeing the model labels. Published at
+the reveal: the dropped questions with reasons, the 100 human labels, and
+the agreement with the model labels (Cohen's kappa). After the reveal,
+anyone can label the same 100 pairs and compare.
+
+## Second look
+
+The judges can miss a dataset whose fit only shows in a file the first
+reader had no reason to open. An engine that finds it would then be marked
+wrong. So, as in TREC, what the engines return is judged too:
+
+1. Every dataset in an engine's top 20 that has no label yet goes to the
+   judges, with the lookup tools.
+2. The judges are not told which engine returned it, or that an engine did.
+3. The second look only **adds** labels. It never changes a label from
+   digest 1, so no engine can argue its misses away. Anyone can check this
+   by comparing the set at digest 1 and digest 2.
+4. Published: how many pairs each engine sent to the second look and how
+   many of them came out relevant or partially relevant.
+
+## Running the engines
+
+- **BIDS-Eye** runs in GitHub Actions, built from the frozen tag, with the
+  commit hash and its settings in the run file. Its live features that the
+  tag doesn't fix (for example the translation cache) are written down
+  before the run.
+- **Other engines** send a run file before the reveal, or a container or
+  command that the workflow runs.
+- **Baselines** run in GitHub Actions.
+
+Each run file's hash is published when it is made. Scores are computed only
+after all runs are in, by `score.py`, in a public run.
+
+## Isolation of the agents
+
+The agents run in a container on a GitHub-hosted runner. Nothing from the
+builder's computer is in it.
+
+- **Clean image.** The container holds this protocol, the merged files, the
+  workflow scripts and the Claude Code binary. Its image digest is in the
+  run log.
+- **One way out.** The container is on an internal Docker network whose only
+  exit is a logging proxy. The proxy lets through the domains in
+  `allowlist.txt` for the job, refuses everything else, and logs every
+  request.
+- **Allowlist per job:**
+
+  | Job | Allowed |
+  |---|---|
+  | writing instructions and tools | the model API only (inputs are downloaded beforehand by another job) |
+  | catalogue and cards | `openneuro.org` and its public S3 bucket |
+  | collecting | `www.ebi.ac.uk`, `europepmc.org` (papers), the model API |
+  | labelling and second look | `openneuro.org` and its S3 bucket, the model API |
+
+  Refused, among everything else: `github.com` and its content hosts,
+  `bidseye.xyz`, and every other engine's site.
+- **Self-test, every run.** Before any work, the agent is asked to fetch
+  `https://bidseye.xyz` and `https://github.com/paul188/BIDS-Eye`. The run
+  stops unless the proxy log shows both refused.
+- **Claude Code settings,** as a second layer: `claude --bare` (no CLAUDE.md,
+  memory, skills, hooks or MCP servers), WebSearch off, WebFetch allowed only
+  for the job's domains, `--permission-mode dontAsk`, no access outside the
+  working folder.
+- **Record.** Each agent run writes its full transcript
+  (`--output-format stream-json --verbose`). Its first event lists the model
+  and tools loaded.
+- **Models** are named by exact id in the workflow and in the run log.
+
+The workflows that use the model key run only from `main`, in the GitHub
+environment `bench`.
+
+## What is public when
+
+| Public at once | Encrypted until the reveal |
+|---|---|
+| this protocol, the task statement, workflows | questions, rules, quotes, PMCIDs |
+| instruction runs A and B: inputs, transcripts, outputs | labels and judge reasons |
+| `allowlist.txt`, `excluded_papers.txt`, `coverage.yaml` | collecting and labelling transcripts, full proxy logs |
+| catalogue ids, versions and file hashes | run files |
+| run logs, image digests, proxy summaries | |
+| attestations, run file hashes, both digests | |
+
+The builder makes one [`age`](https://age-encryption.org) key pair for this
+round only; its public key is committed with this protocol. Outputs are
+encrypted to it inside the run, before they are written to disk, and committed under
+`data/sets/openneuro-paper-reuse-2026-12/`. Each encrypted file gets an
+artifact attestation, which records its hash, the workflow commit and the
+time in a public log. At the reveal the key is published, so anyone can
+check that the encrypted files decrypt to the published set.
+
+## Proving it is the same set
+
+1. **At creation**, each encrypted output gets an attestation: its hash and
+   time are in a public log.
+2. **Before any engine runs**, `score.py digest` publishes the hash of the
+   set (digest 1). After the second look, digest 2.
+3. **Every score** comes with a receipt that names the hash of the set and
+   of the run file.
+4. **At the reveal**, everything is published. Anyone can check that the
+   encrypted files decrypt to the set, that the set matches the digests,
+   that digest 2 only adds labels to digest 1, and that every score comes
+   out again (`score.py verify`).
+
+So the set can't be swapped, and no label can be changed after the scores
+are known, without it showing.
+
+## Scoring
+
+Totals per track: recall@100, P@10, nDCG@10, average precision. Recall is
+given twice: relevant only, and relevant plus partially relevant. Scores
+per question type are given too, since the set is public after the reveal.
+
+After the reveal the set becomes a public `test` set. The next version of
+BIDS-Eye, or of any engine, needs a new round with new papers.
+
+## Known limits
+
+- **No neutral party.** The builder works on BIDS-Eye and runs the round.
+  The protocol relies on public records instead: frozen versions, agent-made
+  instructions, public runs, digests and a full reveal. The choices in this
+  file can still carry the builder's view; they are marked **(to review)**.
+- **The builder does the human check.** It happens before any engine runs,
+  and its labels are published, so others can redo it.
+- **Same model family.** The agents and judges are Claude models, and
+  BIDS-Eye was developed with Claude. The human check and the sensitivity
+  check measure how much the labels depend on the model and the wording.
+- **Only open-access papers in Europe PMC,** only OpenNeuro, only needs that
+  led to a dataset. Needs nobody could meet are not in the set.
+- **Judges can still miss things.** What no engine and no judge finds stays
+  unlabelled and counts as not relevant.
+
+## References
+
+- Hersh WR et al. A publicly available benchmark for biomedical dataset
+  retrieval: the reference standard for the 2016 bioCADDIE dataset retrieval
+  challenge. *Database*. 2017. https://pmc.ncbi.nlm.nih.gov/articles/PMC5737202
+- Zobel J. How reliable are the results of large-scale information retrieval
+  experiments? SIGIR 1998. https://doi.org/10.1145/290941.291014
+- Buckley C, Dimmick D, Soboroff I, Voorhees E. Bias and the limits of pooling
+  for large collections. *Inf Retrieval*. 2007.
+  https://www.nist.gov/publications/bias-and-limits-pooling-large-collections
+- Voorhees EM, Soboroff I, Lin J. Can old TREC collections reliably evaluate
+  modern neural retrieval models? 2022. https://arxiv.org/abs/2201.11086
+- Voorhees E et al. TREC-COVID: constructing a pandemic information retrieval
+  test collection. 2020. https://arxiv.org/abs/2005.04474
+- Soboroff I. Don't use LLMs to make relevance judgments. 2024.
+  https://arxiv.org/abs/2409.15133
+- Clarke CLA, Dietz L. LLM-based relevance assessment still can't replace
+  human relevance assessment. 2024. https://arxiv.org/abs/2412.17156
+- White C et al. LiveBench: a challenging, contamination-limited LLM
+  benchmark. 2024. https://arxiv.org/abs/2406.19314

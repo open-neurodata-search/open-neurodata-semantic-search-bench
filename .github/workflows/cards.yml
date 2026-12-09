@@ -18,31 +18,37 @@ permissions:
   id-token: write
   attestations: write
 
-concurrency: cards
+concurrency: cards-${{ github.run_id }}  # runs may overlap: each reads only finished runs
 
 env:
   MT: evaluation/paper-reuse/metadata_table
   SHARDS: 16
-  # A run of this workflow whose catalogue and finished shards are reused, so a shard that
-  # failed there is the only one done again. Empty: everything is built new.
+  # Earlier runs of this workflow whose finished shards and parts are reused (the catalogue
+  # comes from the first), so only what didn't finish there is done again. Empty: all new.
   # 48333015698: shard 15 ran out of memory in pybids on ds007070 (181,763 files).
-  REUSE_RUN: "48333015698"
+  REUSE_RUNS: "48333015698"
+  # Only these shards (space-separated); the cards are then not made. Empty: all shards.
+  ONLY_SHARDS: "15"
 
 jobs:
   catalogue:
     runs-on: ubuntu-24.04
+    outputs:
+      only: ${{ steps.reuse.outputs.only }}
     steps:
       - uses: actions/checkout@v4
-      - name: Reuse the catalogue of REUSE_RUN, so reused shards match it
+      - name: Reuse the catalogue of the first of REUSE_RUNS, so reused shards match it
         id: reuse
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ -n "$REUSE_RUN" ]; then
-            gh run download "$REUSE_RUN" -R "$GITHUB_REPOSITORY" -n catalogue -D out
-            echo "$REUSE_RUN" > out/reused_from_run.txt
+          echo "only=$ONLY_SHARDS" >> "$GITHUB_OUTPUT"
+          first=${REUSE_RUNS%% *}
+          if [ -n "$first" ]; then
+            gh run download "$first" -R "$GITHUB_REPOSITORY" -n catalogue -D out
+            echo "$first" > out/reused_from_run.txt
             echo "reused=yes" >> "$GITHUB_OUTPUT"
-            echo "catalogue reused from run $REUSE_RUN" | tee -a $GITHUB_STEP_SUMMARY
+            echo "catalogue reused from run $first" | tee -a $GITHUB_STEP_SUMMARY
           fi
       - name: Pin every public OpenNeuro dataset (sandboxed)
         if: steps.reuse.outputs.reused != 'yes'
@@ -76,7 +82,7 @@ jobs:
 
   fetch:
     # 48 parts: part p holds every 48th dataset from the (p+1)th, a third of shard p mod 16.
-    # A shard that finished in REUSE_RUN is reused whole (by its part p < 16, the others skip);
+    # A shard that finished in one of REUSE_RUNS is reused whole (by its part p < 16, the others skip);
     # any other shard is downloaded again as its three parts, so no job carries a whole shard.
     needs: catalogue
     runs-on: ubuntu-24.04
@@ -96,34 +102,43 @@ jobs:
         with:
           name: catalogue
           path: in
-      - name: Reuse what finished in REUSE_RUN
+      - name: Reuse what finished in REUSE_RUNS
         id: reuse
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           shard=$((PART % SHARDS))
-          done=""
-          if [ -n "$REUSE_RUN" ]; then
-            done=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$REUSE_RUN/artifacts?per_page=100" --jq '.artifacts[].name' | grep -x -E "shard-$shard|part-$PART" || true)
+          if [ -n "$ONLY_SHARDS" ] && ! echo " $ONLY_SHARDS " | grep -q " $shard "; then
+            echo "skip=yes" >> "$GITHUB_OUTPUT"
+            echo "part $PART: shard $shard is not in ONLY_SHARDS"
+            exit 0
           fi
-          if echo "$done" | grep -qx "part-$PART"; then
-            gh run download "$REUSE_RUN" -R "$GITHUB_REPOSITORY" -n "part-$PART" -D keep
+          part_run=""; shard_run=""
+          for r in $REUSE_RUNS; do
+            names=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$r/artifacts?per_page=100" --jq '.artifacts[].name')
+            if [ -z "$part_run" ] && echo "$names" | grep -qx "part-$PART"; then part_run=$r; fi
+            if [ -z "$shard_run" ] && echo "$names" | grep -qx "shard-$shard"; then shard_run=$r; fi
+          done
+          if [ -n "$part_run" ]; then
+            run=$part_run
+            gh run download "$run" -R "$GITHUB_REPOSITORY" -n "part-$PART" -D keep
             echo "name=part-$PART" >> "$GITHUB_OUTPUT"
-          elif echo "$done" | grep -qx "shard-$shard"; then
+          elif [ -n "$shard_run" ]; then
             if [ "$PART" -ge "$SHARDS" ]; then
               echo "skip=yes" >> "$GITHUB_OUTPUT"
               echo "part $PART: in shard $shard, reused by part $shard"
               exit 0
             fi
-            gh run download "$REUSE_RUN" -R "$GITHUB_REPOSITORY" -n "shard-$shard" -D keep
+            run=$shard_run
+            gh run download "$run" -R "$GITHUB_REPOSITORY" -n "shard-$shard" -D keep
             echo "name=shard-$shard" >> "$GITHUB_OUTPUT"
           else
             echo "name=part-$PART" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          echo "$REUSE_RUN" > keep/reused_from_run.txt
+          echo "$run" > keep/reused_from_run.txt
           echo "reused=yes" >> "$GITHUB_OUTPUT"
-          echo "part $PART: $(ls keep | grep -o -m1 -E 'meta-[^.]+') reused from run $REUSE_RUN" | tee -a $GITHUB_STEP_SUMMARY
+          echo "part $PART: $(ls keep | grep -o -m1 -E 'meta-[^.]+') reused from run $run" | tee -a $GITHUB_STEP_SUMMARY
           (cd keep && sha256sum *) | tee -a $GITHUB_STEP_SUMMARY
       - name: Download metadata files, each checked against its OpenNeuro id (sandboxed)
         if: steps.reuse.outputs.reused != 'yes' && steps.reuse.outputs.skip != 'yes'
@@ -157,7 +172,8 @@ jobs:
           path: keep/
 
   cards:
-    needs: fetch
+    needs: [catalogue, fetch]
+    if: needs.catalogue.outputs.only == ''
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

@@ -44,7 +44,7 @@ pybids runs on each dataset in a child process limited to 8 GB, so one
 dataset with a huge file tree falls back to reading the files directly
 instead of stopping the build; its error and peak memory are in the stats.
 A run can reuse the catalogue and the finished shards of an earlier run
-(`REUSE_RUN` in the workflow); the summary and `logs.tar.gz` say which.
+(`REUSE_RUNS` in the workflow; `ONLY_SHARDS` limits a run to some shards); the summary and `logs.tar.gz` say which.
 A shard that didn't finish there is downloaded again in three parts
 (every 48th dataset), so no job runs into GitHub's 6-hour limit.
 

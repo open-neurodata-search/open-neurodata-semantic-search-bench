@@ -113,19 +113,22 @@ set was public".
 
 ## Independent instructions and tools
 
-The instructions for the agents, and the tools that show them the datasets,
-decide what counts as a search request and what the judges can see. If the
-builder wrote them, BIDS-Eye's view could enter the set. So an agent writes
-them, on GitHub, from published sources only.
+The instructions for the agents decide what counts as a search request and
+how a dataset is judged. If the builder wrote them, BIDS-Eye's view could
+enter the set. So an agent writes them, on GitHub, from published sources
+only.
 
 **What it writes:**
 
 - the prompt for collecting questions from papers,
 - the prompt for judging a dataset against a question,
-- the **card builder**, a script that turns a dataset's public files into a
-  text card (see [The catalogue](#the-catalogue)),
-- the **lookup tools** `list_files` and `read_file`, which let the judges
-  open any file of a dataset.
+- the prompt for the first reader, which flags possible matches.
+
+What the agents *see* of the datasets (cards, the metadata table, the raw
+files and the lookup tools) is not written by an agent. It is fixed code that
+copies what is in the files without interpreting it, specified in
+[METADATA_TABLE.md](METADATA_TABLE.md) and reviewed with this protocol. See
+[The catalogue](#the-catalogue).
 
 **Its inputs,** downloaded by a separate job and recorded with their hashes:
 
@@ -134,6 +137,8 @@ them, on GitHub, from published sources only.
 - the BIDS specification,
 - OpenNeuro's public API description and file layout,
 - this repository's file format (`question.yaml`, `answers.tsv`),
+- [METADATA_TABLE.md](METADATA_TABLE.md), which describes the cards, the
+  table and the lookup tools,
 - the task statement below.
 
 **Task statement,** the only text from the builder, fixed in step 3:
@@ -142,11 +147,12 @@ them, on GitHub, from published sources only.
 > open neuroscience dataset and write down, in the searcher's words, what
 > data the authors needed and why the dataset fit. (b) Decide for a dataset
 > whether it meets such a need: relevant, partially relevant, not relevant
-> or unsure, with a reason. Also write (c) a script that builds a text
-> summary of a dataset from its public files, and (d) two tools that list a
-> dataset's files and read one of them. Follow the guidelines and the BIDS
-> specification you are given. Write the output in the file format you are
-> given.
+> or unsure, with a reason. Also write (c) instructions for a first pass
+> that reads a dataset's summary and marks which of many such needs it might
+> meet. The judge and the first pass see a dataset as described in the file
+> on dataset summaries and lookup tools you are given. Follow the guidelines
+> and the BIDS specification you are given. Write the output in the file
+> format you are given.
 
 **Rules:**
 
@@ -158,7 +164,7 @@ them, on GitHub, from published sources only.
    for convenience. Where parsing is needed, the official BIDS library
    `pybids` is allowed.
 3. **No hand edits.** The builder may not change the agent's output. If it
-   doesn't work (a script fails its tests, a prompt is missing a part), the
+   doesn't work (a prompt is missing a part or breaks the output format), the
    builder may only reject the whole run, write down why in the pull
    request, and run the agent again. Every run, rejected or not, stays
    listed.
@@ -255,30 +261,36 @@ dataset is pinned to its latest version on that date: the snapshot tag and
 the snapshot's git commit hash (`hexsha`), both from OpenNeuro's public API.
 So judges and engines refer to the same files.
 
-Every file OpenNeuro serves has an id that is the git hash of its content.
-The card builder records the id of every file it reads, and anyone can check
-a downloaded file against it with `git hash-object`. So anyone can later
-check that a card was built from exactly the pinned files.
+**What the judges see** has three layers, all built by fixed code from the
+pinned files, with no language model and no interpretation (exact structure
+and rules: [METADATA_TABLE.md](METADATA_TABLE.md)):
+
+1. **Card:** a text summary of one dataset, rendered from the table: README
+   and changes text, then every file path (folded across subjects) with
+   every field and up to 20 of its values.
+2. **Metadata table:** one SQLite table, `meta(dataset, source, path, field,
+   value, n_files)`, with every key and value of every metadata file: BIDS
+   entities and sidecar fields as `pybids` indexes them, every `.tsv` column
+   with its distinct values, and README text. Numeric columns become ranges;
+   values are capped at 500 per field and 2,000 characters each, and every
+   cap is logged.
+3. **Raw files:** any file of the dataset at its pinned version.
+
+The judges reach layers 2 and 3 with three lookup tools: `query_table`
+(read-only SQL), `list_files` and `read_file`.
+
+**Pinning.** Every file OpenNeuro serves has an id: the git hash of its
+content, or for files in git-annex a key that holds its MD5. Every download
+is checked against it, so anyone can rebuild the table and cards and check
+that they come from exactly the pinned files.
 
 Datasets whose snapshot OpenNeuro can't serve on the snapshot date are left
-out and listed by id, with the error. (In a dry run on 2026-12-09, 7 of 1,973
-failed this way; listing the rest took 24 seconds.)
+out and listed by id, with the error. Metadata files over 1 MB (for example
+physiological recordings saved as `.tsv`) are not read into the table but
+stay readable with `read_file`; they are listed per dataset.
 
-Some datasets hold very large metadata files, for example physiological
-recordings saved as `.tsv` (one sampled dataset had 938 MB of them). The card
-builder reads each file only up to a fixed size limit, and the limit is part
-of its reviewed code.
-
-**Cards.** The card builder makes one card per dataset from its public
-files, mechanically, with no language model:
-
-- `dataset_description.json` and the README
-- OpenNeuro's own summary of the dataset (modalities, tasks, subjects,
-  sessions)
-- every sidecar JSON field with its distinct values
-- every `participants.tsv` column with its range or categories
-- trial types from `events.tsv`; `channels.tsv` summaries
-- the file tree, as counts per datatype and suffix
+The dry run on 2026-12-09 (20 datasets) is described in
+[METADATA_TABLE.md](METADATA_TABLE.md#dry-run-2026-12-09).
 
 Datasets published after the snapshot count neither for nor against an
 engine.
@@ -315,18 +327,23 @@ Nothing is tuned. No engine team's own baseline code is used.
 
 Run on GitHub, with run A's prompts and tools.
 
-1. **First reader:** reads every card against every question and flags
-   datasets that might answer it. No search engine or index picks the
-   candidates.
+1. **First reader:** reads every card, one dataset at a time against all
+   questions, and flags datasets that might answer a question. No search
+   engine or index picks the candidates. Two different models do this
+   independently, and a pair flagged by either goes on.
 2. **Two judges, blind:** two different models label each flagged pair. Each
-   sees the card and can open any file of the dataset with the lookup tools.
-   Neither sees the other's label.
+   sees the card and can query the metadata table and open any file of the
+   dataset with the lookup tools. Neither sees the other's label.
 3. **Deciding pass:** a third call settles pairs where the judges disagree or
    both said unsure. It sees both labels as A and B, in an order fixed by a
    hash, and can use the lookup tools.
 4. **Known-item check:** the paper's own dataset must come out relevant or
    partially relevant. If not, the question goes to the human check.
-5. **Sensitivity check:** run B's judging prompt labels a sample of 200
+5. **Audit of unflagged pairs:** a random sample of 500 pairs **(to review)**
+   that no first reader flagged is judged in full. The share that comes out
+   relevant estimates how many right answers the first pass missed, and is
+   published with its confidence interval next to the scores.
+6. **Sensitivity check:** run B's judging prompt labels a sample of 200
    pairs. The agreement between A and B is published. Low agreement means
    the wording steers the labels, and the round says so.
 
@@ -395,7 +412,7 @@ builder's computer is in it.
   | Job | Allowed |
   |---|---|
   | writing instructions and tools | the model API only (inputs are downloaded beforehand by another job) |
-  | catalogue and cards | `openneuro.org` and its public S3 bucket |
+  | catalogue, table and cards | `openneuro.org` and its public S3 bucket |
   | collecting | `www.ebi.ac.uk`, `europepmc.org` (papers), the model API |
   | labelling and second look | `openneuro.org` and its S3 bucket, the model API |
 
@@ -423,7 +440,7 @@ environment `bench`.
 | this protocol, the task statement, workflows | questions, rules, quotes, PMCIDs |
 | instruction runs A and B: inputs, transcripts, outputs | labels and judge reasons |
 | `allowlist.txt`, `seen_papers.txt`, `coverage.yaml` | collecting and labelling transcripts, full proxy logs |
-| catalogue ids, versions and file hashes | run files |
+| catalogue ids, versions and file hashes; the metadata table and cards (as attested release files) | run files |
 | run logs, image digests, proxy summaries | |
 | attestations, run file hashes, both digests | |
 
@@ -472,6 +489,11 @@ BIDS-Eye, or of any engine, needs a new round with new papers.
   The protocol relies on public records instead: frozen versions, agent-made
   instructions, public runs, digests and a full reveal. The choices in this
   file can still carry the builder's view; they are marked **(to review)**.
+- **The builder wrote the code for the table, cards and lookup tools.** It
+  copies what is in the files and has no interpretation in it, and it is
+  public and reviewed before the round. Its caps (file size, values per field,
+  characters per value) can still hide something; every cap is logged per
+  dataset, and the judges can always open the raw file.
 - **The builder does the human check.** It happens before any engine runs,
   and its labels are published, so others can redo it.
 - **Same model family.** The agents and judges are Claude models, and

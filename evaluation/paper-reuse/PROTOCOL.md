@@ -285,9 +285,16 @@ is checked against it, so anyone can rebuild the table and cards and check
 that they come from exactly the pinned files.
 
 Datasets whose snapshot OpenNeuro can't serve on the snapshot date are left
-out and listed by id, with the error. Metadata files over 1 MB (for example
-physiological recordings saved as `.tsv`) are not read into the table but
-stay readable with `read_file`; they are listed per dataset.
+out and listed by id, with the error. Recordings saved as tables
+(`_physio`, `_stim`, `_motion`, `_eyetrack`, `_timeseries`) are not read into
+the table but stay readable with `read_file`; every other metadata file is
+read whole. Both are listed per dataset.
+
+The catalogue, table and cards are built in public, in GitHub Actions
+([`cards.yml`](../../.github/workflows/cards.yml)), in a sandbox whose only
+way out is a logging proxy to OpenNeuro, and published as a release with
+the sha256 of every file
+([METADATA_TABLE.md](METADATA_TABLE.md#where-it-runs)).
 
 The dry run on 2026-12-09 (20 datasets) is described in
 [METADATA_TABLE.md](METADATA_TABLE.md#dry-run-2026-12-09).
@@ -316,10 +323,14 @@ Reference points, not competitors. They show what a semantic engine adds.
 
 - **Keyword search:** BM25 from [Pyserini](https://github.com/castorini/pyserini)
   with its default settings, over the cards, with the sentence unchanged as
-  the query.
+  the query. **(to review)**
 - **Embedding search:** an off-the-shelf embedding model with no tuning,
   named by exact version, over the cards.
-- **OpenNeuro's own search,** as researchers use it today.
+
+Keyword search engines, such as OpenNeuro's own search, are not scored: a
+question in plain language has no fair keyword form, and any way of making
+one could be argued with. Engines that mix keyword and semantic search (for
+example NEMAR) are scored.
 
 Nothing is tuned. No engine team's own baseline code is used.
 
@@ -373,7 +384,7 @@ The judges can miss a dataset whose fit only shows in a file the first
 reader had no reason to open. An engine that finds it would then be marked
 wrong. So, as in TREC, what the engines return is judged too:
 
-1. Every dataset in an engine's top 20 that has no label yet goes to the
+1. Every dataset in an engine's top 100 that has no label yet goes to the
    judges, with the lookup tools.
 2. The judges are not told which engine returned it, or that an engine did.
 3. The second look only **adds** labels. It never changes a label from
@@ -391,6 +402,12 @@ wrong. So, as in TREC, what the engines return is judged too:
 - **Other engines** send a run file before the reveal, or a container or
   command that the workflow runs.
 - **Baselines** run in GitHub Actions.
+
+Each question goes to each engine version **once**, as the sentence
+unchanged. The full response is stored with the time it was sent; a send
+that failed is sent again, nothing else is. The run file keeps the engine's
+top 100 in its own order (fewer if the engine returns fewer); everything
+below 100 is ignored.
 
 Each run file's hash is published when it is made. Scores are computed only
 after all runs are in, by `score.py`, in a public run.
@@ -477,7 +494,10 @@ reported next to it. The gap between the two shows how much tuning on a
 benchmark raises a score.
 
 Totals per track: recall@100, P@10, nDCG@10, average precision. Recall is
-given twice: relevant only, and relevant plus partially relevant. Scores
+given twice: relevant only, and relevant plus partially relevant. Recall@100
+is capped as in BEIR: relevant datasets in the top 100, divided by the number
+relevant or 100, whichever is smaller, so a question with more than 100
+relevant datasets can still reach 1. Scores
 per facet value are given too (see [Categories](#categories)).
 
 After the reveal the set becomes a public `test` set. The next version of

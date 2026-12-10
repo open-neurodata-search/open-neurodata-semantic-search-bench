@@ -52,15 +52,32 @@ def _pybids_child(root, result):
         pickle.dump(out, fh)
 
 
+def rss(pid):
+    """Resident memory of a process in bytes (0 once it is gone)."""
+    try:
+        for line in open(f"/proc/{pid}/status"):
+            if line.startswith("VmRSS:"):
+                return int(line.split()[1]) * 1024
+    except OSError:
+        pass
+    return 0
+
+
 def pybids_rows(root):
     """pybids's rows for one dataset, in a child process with a memory limit, so one
     dataset with a huge file tree can't take the whole build down. (rows, None) or (None, error)."""
     with tempfile.NamedTemporaryFile(suffix=".pkl") as tmp:
         p = multiprocessing.get_context("fork").Process(target=_pybids_child, args=(root, tmp.name))
         p.start()
-        p.join()
+        peak = 0
+        while p.is_alive():  # RLIMIT_DATA alone doesn't hold pybids, so watch the real memory too
+            peak = max(peak, rss(p.pid))
+            if peak > PYBIDS_MEMORY:
+                p.kill()
+            p.join(0.5)
         if p.exitcode != 0 or not os.path.getsize(tmp.name):
-            return None, f"pybids process ended with exit code {p.exitcode} (memory limit {PYBIDS_MEMORY // 1024**3} GB)"
+            return None, (f"pybids process ended with exit code {p.exitcode} "
+                          f"(peak {peak // 1024**2} MB, limit {PYBIDS_MEMORY // 1024**2} MB)")
         rows, err = pickle.load(open(tmp.name, "rb"))
     return (defaultdict(int, rows) if rows is not None else None), err
 

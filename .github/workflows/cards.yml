@@ -27,7 +27,9 @@ env:
   # comes from the first), so only what didn't finish there is done again. Empty: all new.
   # 48333015698: shard 15 ran out of memory in pybids on ds007070 (181,763 files).
   # 48390671633: shard 15 again, in three parts.
-  REUSE_RUNS: "48333015698 48390671633"
+  # 48508044880: shards 0 1 5 6 12 in parts; part 16 out of memory (ds006642), part 38 crashed on a
+  # dataset with no files (ds000158). Both fixed; this run redoes whatever is still missing.
+  REUSE_RUNS: "48333015698 48390671633 48508044880"
   # Only these shards (space-separated); the cards are then not made. Empty: all shards.
   ONLY_SHARDS: "0 1 5 6 12"
   # "yes": make cards from whatever shards there are and publish them as drafts marked DRY RUN.

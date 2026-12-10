@@ -78,6 +78,7 @@ def main():
         ids = sorted(rows)[k::n]
     else:
         ids = rest
+    os.makedirs(out, exist_ok=True)  # a part can start with a dataset that has no files
     lp = os.path.join(out, "fetch_log.json")
     log = json.load(open(lp)) if os.path.exists(lp) else {}  # a second pass adds to the first
     for ds in ids:

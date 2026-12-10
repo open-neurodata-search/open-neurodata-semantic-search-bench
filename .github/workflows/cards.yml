@@ -26,11 +26,12 @@ env:
   # Earlier runs of this workflow whose finished shards and parts are reused (the catalogue
   # comes from the first), so only what didn't finish there is done again. Empty: all new.
   # 48333015698: shard 15 ran out of memory in pybids on ds007070 (181,763 files).
-  REUSE_RUNS: "48333015698"
+  # 48390671633: shard 15 again, in three parts.
+  REUSE_RUNS: "48333015698 48390671633"
   # Only these shards (space-separated); the cards are then not made. Empty: all shards.
-  ONLY_SHARDS: "3"
+  ONLY_SHARDS: "0 1 5 6 12"
   # "yes": make cards from whatever shards there are and publish them as drafts marked DRY RUN.
-  DRY_RUN: "yes"
+  DRY_RUN: ""
 
 jobs:
   catalogue:
@@ -192,6 +193,10 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Free disk space (the whole table is tens of GB)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache
+          df -h / | tee -a $GITHUB_STEP_SUMMARY
       - uses: actions/download-artifact@v4
         with:
           path: in
@@ -207,14 +212,15 @@ jobs:
           echo "all $SHARDS shards present" | tee -a $GITHUB_STEP_SUMMARY
       - name: Merge the tables and render the cards (no network)
         run: |
-          mkdir -p out && cp in/shard-*/meta-*.sqlite in/part-*/meta-*.sqlite out/ 2>/dev/null || true
+          mkdir -p out && mv in/shard-*/meta-*.sqlite in/part-*/meta-*.sqlite out/ 2>/dev/null || true
           ls out/meta-*.sqlite | tee -a $GITHUB_STEP_SUMMARY
-          $MT/sandbox/run_sandboxed.sh nonet out -- sh -c 'python /code/merge_tables.py /work/meta.sqlite /work/meta-*.sqlite && python /code/render_card.py /work/meta.sqlite /work/cards'
+          $MT/sandbox/run_sandboxed.sh nonet out -- sh -c 'SQLITE_TMPDIR=/work python /code/merge_tables.py --remove-inputs /work/meta.sqlite /work/meta-*.sqlite && python /code/render_card.py /work/meta.sqlite /work/cards'
       - name: Package and hash
         run: |
           mkdir -p release
           cp in/catalogue/catalogue.tsv in/catalogue/catalogue.tsv.broken release/
-          sudo cp out/meta.sqlite release/
+          sudo mv out/meta.sqlite release/
+          df -h / | tee -a $GITHUB_STEP_SUMMARY
           sudo tar -C out -czf release/cards.tar.gz cards
           tar -C in -czf release/logs.tar.gz $(cd in && ls -d shard-*/fetch_log-*.json shard-*/proxy-*.log shard-*/*.stats.json part-*/fetch_log-*.json part-*/proxy-*.log part-*/*.stats.json shard-*/reused_from_run.txt part-*/reused_from_run.txt catalogue/proxy.log catalogue/reused_from_run.txt 2>/dev/null)
           sudo chown -R $USER release
@@ -240,6 +246,10 @@ jobs:
       actions: read
     steps:
       - uses: actions/checkout@v4
+      - name: Free disk space (the whole table is tens of GB)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache
+          df -h / | tee -a $GITHUB_STEP_SUMMARY
       - uses: actions/download-artifact@v4
         with:
           name: cards-release
@@ -256,8 +266,15 @@ jobs:
         run: |
           if [ "$DRY_RUN" = yes ]; then tag=cards-dryrun-$GITHUB_RUN_ID; title="DRY RUN, delete: cards $GITHUB_RUN_ID"
           else tag=cards-$(date -u +%F); title="Cards $(date -u +%F)"; fi
-          gh release create "$tag" release/* --draft --target "$GITHUB_SHA" --title "$title" \
-            --notes "Catalogue, metadata table and cards of every public OpenNeuro dataset, built in public by run $GITHUB_RUN_ID ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) inside a sandbox; see evaluation/paper-reuse/METADATA_TABLE.md. Every file except meta.sqlite.gz, NOTICE.tsv and SHA256SUMS is attested by that run (gunzip meta.sqlite.gz before checking it): gh attestation verify FILE --repo $GITHUB_REPOSITORY. Each card and table row is under its dataset's licence, listed in NOTICE.tsv."
+          # GitHub takes at most 2 GiB per file: larger files go up in pieces, Zenodo gets them whole
+          mkdir gh
+          for f in release/*; do
+            if [ "$(stat -c %s "$f")" -gt $((1900 * 1024 * 1024)) ]; then split -b 1900M -d "$f" "gh/$(basename "$f").part-"
+            else ln "$f" gh/; fi
+          done
+          ls -l gh | tee -a $GITHUB_STEP_SUMMARY
+          gh release create "$tag" gh/* --draft --target "$GITHUB_SHA" --title "$title" \
+            --notes "Catalogue, metadata table and cards of every public OpenNeuro dataset, built in public by run $GITHUB_RUN_ID ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) inside a sandbox; see evaluation/paper-reuse/METADATA_TABLE.md. Files over 1.9 GB come in pieces here (join them with cat FILE.part-* > FILE) and whole on Zenodo; SHA256SUMS lists the whole files. Every file except meta.sqlite.gz, NOTICE.tsv and SHA256SUMS is attested by that run (gunzip meta.sqlite.gz before checking it): gh attestation verify FILE --repo $GITHUB_REPOSITORY. Each card and table row is under its dataset's licence, listed in NOTICE.tsv."
           echo "draft release: $tag" | tee -a $GITHUB_STEP_SUMMARY
       - name: Zenodo draft
         env:

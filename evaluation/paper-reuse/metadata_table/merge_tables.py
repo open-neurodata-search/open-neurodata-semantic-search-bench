@@ -1,11 +1,16 @@
 """Merge the per-shard tables built by build_table.py into one, unchanged.
 
-Usage: merge_tables.py meta.sqlite shard1.sqlite shard2.sqlite ...
+Usage: merge_tables.py [--remove-inputs] meta.sqlite shard1.sqlite shard2.sqlite ...
+--remove-inputs deletes each shard once its rows are in, so the disk holds one copy.
 Copies every row of meta, truncated and cut_values; fails if a dataset appears in two shards.
 """
 import os, sqlite3, sys
 
-out, shards = sys.argv[1], sys.argv[2:]
+args = sys.argv[1:]
+remove = args[0] == "--remove-inputs"
+if remove:
+    args = args[1:]
+out, shards = args[0], args[1:]
 if os.path.exists(out):
     os.remove(out)
 db = sqlite3.connect(out)
@@ -23,8 +28,9 @@ for s in sorted(shards):
         db.execute(f"insert into {t} select * from s.{t}")
     db.commit()
     db.execute("detach s")
+    if remove:
+        os.remove(s)
     print(s, len(ds), "datasets", flush=True)
 db.execute("create index i_field on meta(field)")
-db.commit()
-db.execute("vacuum")
+db.commit()  # no vacuum: rows were only added, and it would need a second copy on disk
 print(len(seen), "datasets in", out)

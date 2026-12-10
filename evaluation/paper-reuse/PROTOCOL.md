@@ -151,7 +151,8 @@ copies what is in the files without interpreting it, specified in
 > [DATASET-2] and so on, the names of their authors by [AUTHORS] and the
 > institutions that recorded them by [INSTITUTION]. For each need, say which
 > placeholders stand for data the authors actually analysed for it, and
-> quote the passage that shows this. A dataset the paper only mentions,
+> quote two passages: one that names the placeholder and one that shows
+> the analysis (one passage may do both). A dataset the paper only mentions,
 > cites or compares with does not count, nor one the authors made
 > themselves. Write the need as the authors
 > would have put it before they found the dataset: from what the paper says
@@ -159,10 +160,15 @@ copies what is in the files without interpreting it, specified in
 > without. It may include what they needed before the search, such as a
 > minimum number of participants or a standard protocol, but not details
 > that only describe the dataset they ended up with. A number or threshold
-> goes in only if the paper states it as a requirement; where the paper
+> goes in only if the paper states it as a criterion for choosing the
+> data, not one worked out for data already chosen; where the paper
 > only says "large" or "many", the need says so too. If the paper gives no
 > reason and its analysis implies none, or no dataset was analysed, write
-> no question and say why. Write one question for each distinct need the paper shows, at most three. (b) Decide for a dataset
+> no question and say why. If nearly any dataset of that kind would have
+> served, for example as demonstration data for a tool, also write no
+> question and say why. If the authors needed one particular dataset, for
+> example to reproduce a published result on the same data, write no
+> question and say why. Write one question for each distinct need the paper shows, at most three. (b) Decide for a dataset
 > whether it meets such a need: relevant, partially relevant, not relevant
 > or unsure, with a reason. Also write (c) instructions for a first pass
 > that reads a dataset's summary and marks which of many such needs it might
@@ -171,8 +177,9 @@ copies what is in the files without interpreting it, specified in
 > instructions for attacking a paper after that replacement: try to work
 > out which dataset it reused, and quote exactly every passage that gives
 > it away, such as another name for it, a link, a citation, its authors or
-> the institution that recorded it. Passages that only describe the data
-> the authors needed are not listed. Follow the guidelines
+> the institution that recorded it, each with the placeholder it gives
+> away, if one. Passages that only describe the data the authors needed,
+> and the name of the archive, are not listed. Follow the guidelines
 > and the BIDS specification you are given. Write the output in the file
 > format you are given.
 
@@ -316,8 +323,13 @@ Other fields:
 
 The collecting agent writes all fields from the paper, before any label
 exists. It gets the paper's blanked text and nothing about the dataset: no
-card, no files, no lookup tools. The quote it bases them on is checked word
-for word against the blanked text by code, not by the agent.
+card, no files, no lookup tools. The quotes it bases them on are checked word
+for word against the blanked text by code, not by the agent
+(`blanking/check_quotes.py`). Before comparing, code applies Unicode NFKC,
+unifies quote marks and dashes, and collapses whitespace, so a thin space or a
+curly quote does not fail a true quote. A placeholder stays in `used` only if a
+quote that was found names it; a question with a quote that is not found, or
+with no placeholder left, is dropped.
 
 ## Blanking
 
@@ -381,10 +393,14 @@ by an agent.
    passages that still name or point to a reused dataset: another name, a
    cohort or study name, a link the code missed, a citation of the paper
    that described the dataset, an author or institution in another
-   spelling.
+   spelling. With each passage it gives the placeholder the passage points
+   to, if it can tell. The archive's name ("OpenNeuro", "OpenfMRI") is not
+   listed: every paper in the pool names it.
 3. **Code** ([`blanking/apply_check.py`](blanking/apply_check.py)) takes
    the union of both lists, checks that each passage occurs in the blanked
-   text and replaces it with `[DATASET]`. A passage that doesn't occur is ignored and
+   text and replaces it with its placeholder, `[DATASET-n]`, or with
+   `[DATASET]` where no placeholder was given or the two lists disagree, so
+   the text stays readable. A passage that doesn't occur is ignored and
    counted. The agent never edits the text itself.
 
 4. **Recall check.** For 10 papers **(to review)**, drawn by the seed, the
@@ -428,6 +444,21 @@ region, an ethics number); clear misses were a data paper on the dataset's
 annotations and the bare acronym "PIOP". Markers and checker were the same
 model family, so the 94% is likely optimistic; this is why the round uses
 two checking models and human marks.
+
+**Dry run of the whole chain** on 10 other papers from `seen_papers.txt`,
+drawn at random (seed 20261210, 2026-12-10): code, two checking agents
+(Claude Opus and Claude Sonnet, prompt (d) as task text), then the
+question writer (Claude Opus, task (a) as task text) and the quote check.
+The two checkers listed 47 distinct passages and agreed on 15; in 8 of the
+10 papers one listed passages the other missed (a study acronym, recording
+sites, a grant number, a study name), so both are needed. Every paper gave
+one question; all 28 quotes were found and `used` matched the dataset the
+authors analysed in all 10. Two questions broke rules that were then added
+to the task statement: one asked for "the original" study's data, which the
+authors needed to reproduce a result, and one put a sample size from a
+power analysis into its conditions. One checker filed its lists under the
+wrong papers when given five at once; the quote check caught it, and in
+the round each agent call gets one paper.
 
 ## Categories
 

@@ -1,24 +1,47 @@
-"""Apply the checking agent's list to a blanked paper. The agent never edits the text itself.
+"""Apply the checking agents' lists to a blanked paper. The agents never edit the text themselves.
 
-Usage: apply_check.py PMCID.blanked.txt passages.json out.txt
+Usage: apply_check.py PMCID.blanked.txt out.txt passages.json [passages.json ...]
 
-passages.json is the agent's output: a JSON list of passages, each quoted word for word from
-the blanked text. Every occurrence of a passage found in the text becomes [DATASET]; a passage
-that doesn't occur is ignored. Prints a JSON log line: each passage, how often it was replaced,
-and the sha256 of the text before and after.
+Each passages.json is one agent's output: a JSON list whose items are either a passage
+(a string quoted word for word from the blanked text) or {"text": passage, "placeholder":
+"[DATASET-n]" or null}. The lists are merged. Every occurrence of a passage becomes its
+placeholder; it becomes [DATASET] where no placeholder was given, the given one is not of
+the form [DATASET-n], or the lists disagree. Longest passages are replaced first; a passage
+that doesn't occur is ignored and counted. Prints a JSON log line: each passage, its
+replacement, how often it was replaced, and the sha256 of the text before and after.
 """
-import hashlib, json, sys
+import hashlib
+import json
+import re
+import sys
 
-src, passages, out = sys.argv[1:4]
-text = open(src).read()
+PLACEHOLDER = re.compile(r"\[DATASET-\d+\]")
+
+if len(sys.argv) < 4:
+    sys.exit(__doc__)
+src, out, lists = sys.argv[1], sys.argv[2], sys.argv[3:]
+text = open(src, encoding="utf-8").read()
 before = hashlib.sha256(text.encode()).hexdigest()
+
+given = {}  # passage -> set of placeholders the agents gave (None for none)
+for path in lists:
+    for item in json.load(open(path, encoding="utf-8")):
+        passage, ph = (item, None) if isinstance(item, str) else (item.get("text", ""), item.get("placeholder"))
+        if not isinstance(ph, str) or not PLACEHOLDER.fullmatch(ph):
+            ph = None
+        given.setdefault(passage, set()).add(ph)
+
 log = []
-for p in sorted(set(json.load(open(passages))), key=len, reverse=True):  # longest first
-    n = text.count(p) if p.strip() else 0
+for passage in sorted(given, key=len, reverse=True):  # longest first
+    phs = given[passage]
+    token = next(iter(phs)) if len(phs) == 1 and None not in phs else "[DATASET]"
+    n = text.count(passage) if passage.strip() else 0
     if n:
-        text = text.replace(p, "[DATASET]")
-    log.append({"passage": p, "replaced": n})
-open(out, "w").write(text)
+        text = text.replace(passage, token)
+    log.append({"passage": passage, "replacement": token, "replaced": n})
+
+open(out, "w", encoding="utf-8").write(text)
 print(json.dumps({"source": src, "sha256_before": before,
                   "sha256_after": hashlib.sha256(text.encode()).hexdigest(),
-                  "passages": log, "not_found": sum(1 for x in log if not x["replaced"])}))
+                  "passages": log, "not_found": sum(1 for x in log if not x["replaced"])},
+                 ensure_ascii=False))

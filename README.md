@@ -48,9 +48,15 @@ pip install pyyaml
 python3 evaluation/score.py score my_run.jsonl --out results/my-engine
 ```
 
-It reports recall@100 (relevant, and relevant + partial; capped, so a
-question with more than 100 right answers can still score 1), P@10, nDCG@10 and
-average precision per set. Datasets nobody judged, or outside the catalogue
+It reports, per set and with 95% bootstrap intervals, metrics that answer
+different questions, as precision and recall do: nDCG@10 (are the first
+results right?), recall@100 (are the right answers found? relevant, and
+relevant + partial; capped, so a question with more than 100 right answers can
+still score 1), Q-measure (both over the whole list), rank-biased precision
+with its residual (how much datasets without a label could still change the
+score) and, for questions from papers, whether a dataset the authors used is
+in the top 10. `score.py compare A.jsonl B.jsonl` gives paired differences
+between two runs with intervals and p-values. Datasets nobody judged, or outside the catalogue
 snapshot, count neither way and are reported separately. Details are in the
 docstring of [`evaluation/score.py`](evaluation/score.py). The run format and the
 scorer are a first proposal, open for change.

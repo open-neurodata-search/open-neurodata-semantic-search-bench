@@ -3,26 +3,62 @@
  "sets": {
   "openneuro-demand-2026-11": {
    "questions": 69,
-   "recall": [
-    0.7351,
-    66
-   ],
-   "recall_lenient": [
-    0.6119,
-    68
-   ],
-   "p_at_k": [
-    0.6676,
-    68
-   ],
-   "ndcg": [
-    0.7558,
-    68
-   ],
-   "ap": [
-    0.6317,
-    66
-   ],
+   "ndcg": {
+    "mean": 0.7558,
+    "n": 68,
+    "ci95": [
+     0.678,
+     0.826
+    ]
+   },
+   "recall": {
+    "mean": 0.7351,
+    "n": 66,
+    "ci95": [
+     0.647,
+     0.8141
+    ]
+   },
+   "recall_lenient": {
+    "mean": 0.6119,
+    "n": 68,
+    "ci95": [
+     0.5266,
+     0.6952
+    ]
+   },
+   "q": {
+    "mean": 0.5459,
+    "n": 68,
+    "ci95": [
+     0.4603,
+     0.6297
+    ]
+   },
+   "rbp": {
+    "mean": 0.6101,
+    "n": 68,
+    "ci95": [
+     0.5361,
+     0.6814
+    ]
+   },
+   "rbp_residual": {
+    "mean": 0.2515,
+    "n": 68,
+    "ci95": [
+     0.1907,
+     0.3173
+    ]
+   },
+   "used_at_k": {
+    "mean": null,
+    "n": 0,
+    "ci95": [
+     null,
+     null
+    ]
+   },
    "empty_answer_correct": [
     1,
     1
@@ -33,7 +69,7 @@
  },
  "receipt": {
   "run_sha256": "a8e5ffba4e1957f50db50c1b6939308e2d6b4e138bc88063cbf0773cd7520c12",
-  "scorer_sha256": "a1ad328d1a017f5c823db385db384d5d429f8cdb923d53f408d2882448df80e2",
+  "scorer_sha256": "d553fdc625f97d007f27c47931ab296f728bceb1a0c9aa3dad322bbc6d79e729",
   "sets_sha256": {
    "openneuro-demand-2026-11": "b90e67fa15e6b53440a79398de2df667d97fb1c40a0df45bef09a32649c437dc"
   },

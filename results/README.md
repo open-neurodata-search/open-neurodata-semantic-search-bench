@@ -19,6 +19,12 @@ The summaries below were rescored with the capped scorer (BIDS-Eye
 P@10, nDCG@10 and AP did not change). The uncapped value stays in the per-question table as
 `recall_uncapped`.
 
-| Engine | Set | recall@100 | P@10 | nDCG@10 | Note |
-|---|---|---|---|---|---|
-| BIDS-Eye 5221a86 (2026-12-04) | openneuro-demand-2026-11 | 0.735 | 0.668 | 0.756 | development set: BIDS-Eye was tuned on it, so this is not a fair comparison |
+Since 2026-12-10 the scorer reports nDCG@10, recall@100, Q-measure,
+rank-biased precision with its residual and `used`@10, each with a 95%
+bootstrap interval; P@10 and average precision were dropped
+([protocol](../evaluation/paper-reuse/PROTOCOL.md#scoring)). The summary below
+was rescored; nDCG@10 and recall did not change.
+
+| Engine | Set | nDCG@10 | recall@100 | Q | RBP (+ residual) | Note |
+|---|---|---|---|---|---|---|
+| BIDS-Eye 5221a86 (2026-12-04) | openneuro-demand-2026-11 | 0.756 [0.68–0.83] | 0.735 [0.65–0.81] | 0.546 [0.46–0.63] | 0.610 (+0.252) | development set: BIDS-Eye was tuned on it, so this is not a fair comparison |

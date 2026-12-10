@@ -279,7 +279,8 @@ reused.
   Every question has the same chance to come early. Nobody picks
   questions, and seen papers are neither preferred nor avoided.
 - **Sample:** labelling goes down this order, as far as the budget for
-  labels allows **(to review: 150 questions to start)**. If more budget
+  labels allows, and at least as far as the number that topic set size
+  design gives (see [Scoring](#scoring)). If more budget
   comes later, labelling continues down the same order, so the sample
   stays a random one.
 - **No caps.** There is no limit per dataset, per modality or per kind of
@@ -795,12 +796,54 @@ other engines on equal terms. Its score on the questions it has seen is
 reported next to it. The gap between the two shows how much tuning on a
 benchmark raises a score.
 
-Totals per track: recall@100, P@10, nDCG@10, average precision. Recall is
-given twice: relevant only, and relevant plus partially relevant. Recall@100
-is capped as in BEIR: relevant datasets in the top 100, divided by the number
-relevant or 100, whichever is smaller, so a question with more than 100
-relevant datasets can still reach 1. Scores
-per facet value are given too (see [Categories](#categories)).
+**Metrics** ([`score.py`](../score.py)), per track. They come in pairs that
+answer different questions, as precision and recall do, so that no single
+number hides what an engine is bad at:
+
+| Question it answers | Metric | Role |
+|---|---|---|
+| Are the first results right? | nDCG@10 on the condensed list (nDCG′): graded, relevant 2, partially relevant 1 | headline |
+| Does it find the right answers? | recall@100, capped as in BEIR (relevant found in the top 100, divided by the number relevant or 100, whichever is smaller); given for relevant only and for relevant plus partial | headline |
+| Both together, over the whole list | Q-measure (Sakai), graded, on the condensed list: like average precision but graded, weighing early hits and how many are found, as F1 weighs precision and recall | secondary |
+| How sure are these scores? | rank-biased precision (persistence 0.8) with its residual (Moffat and Zobel 2008): what the score could still gain if every returned dataset without a label were relevant | reported as a range, base to base plus residual, next to the headline |
+| Does the dataset the authors used come up? | `used`@10: a `used` dataset in the first 10 results as returned | cross-check that needs no label; it favours engines that match the paper's words (see the wording check) |
+
+Condensed lists (Sakai 2007) leave out datasets nobody judged instead of
+counting them wrong; nDCG′ and Q′ stay the most discriminative metrics when
+judgments are incomplete, which they are here beyond what the judges and the
+second look covered. P@10 and average precision are not used: P@10 adds
+little next to nDCG@10 and cannot exceed 0.1 on a question with one right
+answer, and average precision depends most on the number of right answers,
+which is the least certain part of the labels.
+
+On the BIDS-Eye development run (69 questions, demand set), nDCG′@10 and
+recall@100 ranked the questions with a Spearman correlation of 0.53, so they
+measure different things; Q′ correlated 0.75 and 0.72 with them, as a
+combination of both should; RBP followed nDCG′@10 (0.72), which is why it is
+used for its residual, not as a further quality score.
+
+**Intervals and comparisons.** Every mean comes with a 95% interval from a
+bootstrap over questions (10,000 resamples, fixed seed). Two engines are
+compared on the questions both are scored on: the mean difference, a paired
+bootstrap interval and the p-value of a paired randomisation test, per
+metric (`score.py compare`). A difference whose interval includes 0 is
+reported as no difference.
+
+**How many questions.** The sample size is set by topic set size design
+(Sakai 2016) rather than fixed: from the per-question variance of the
+nDCG′@10 difference between engines, measured in the judge dry run and a
+pilot with the baselines, the number of questions that detects a difference
+of 0.05 with α = 0.05 and power 0.8 **(to review)**. The number replaces the
+150 under [Pool and sample](#pool-and-sample) and is published with its
+inputs before the draw.
+
+**Judges and engines that use language models.** Language-model judges have
+been found to favour engines that rank with language models (Balog et al.
+2025; Clarke and Dietz 2024). The human check therefore reports its
+agreement with the model labels separately for datasets that engines using a
+language model returned and for the others.
+
+Scores per facet value are given too (see [Categories](#categories)).
 
 After the reveal the set becomes a public `test` set. The next version of
 BIDS-Eye, or of any engine, needs a new round with new papers.
@@ -852,5 +895,16 @@ BIDS-Eye, or of any engine, needs a new round with new papers.
   https://arxiv.org/abs/2409.15133
 - Clarke CLA, Dietz L. LLM-based relevance assessment still can't replace
   human relevance assessment. 2024. https://arxiv.org/abs/2412.17156
+- Moffat A, Zobel J. Rank-biased precision for measurement of retrieval
+  effectiveness. *ACM Trans Inf Syst*. 2008;27(1). https://doi.org/10.1145/1416950.1416952
+- Sakai T. Alternatives to bpref. SIGIR 2007. https://doi.org/10.1145/1277741.1277756
+- Sakai T. On the reliability of information retrieval metrics based on
+  graded relevance. *Inf Process Manag*. 2007;43(2):531–548.
+  https://doi.org/10.1016/j.ipm.2006.07.020
+- Sakai T. Topic set size design. *Inf Retrieval J*. 2016;19:256–283.
+  https://doi.org/10.1007/s10791-015-9273-z
+- Balog K, Metzler D, Qin Z. Rankers, judges, and assistants: towards
+  understanding the interplay of LLMs in information retrieval evaluation.
+  2025. https://arxiv.org/abs/2503.19092
 - White C et al. LiveBench: a challenging, contamination-limited LLM
   benchmark. 2024. https://arxiv.org/abs/2406.19314

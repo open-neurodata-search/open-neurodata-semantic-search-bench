@@ -29,7 +29,9 @@ env:
   # 48390671633: shard 15 again, in three parts.
   # 48508044880: shards 0 1 5 6 12 in parts; part 16 out of memory (ds006642), part 38 crashed on a
   # dataset with no files (ds000158). Both fixed; this run redoes whatever is still missing.
-  REUSE_RUNS: "48333015698 48390671633 48508044880"
+  # 48520787894: part 38 done; part 16 out of memory again (physio logs in ds006642, now skipped);
+  # parts 12 32 33 37 slow on files S3 no longer holds (404s now give up after a second try).
+  REUSE_RUNS: "48333015698 48390671633 48508044880 48520787894"
   # Only these shards (space-separated); the cards are then not made. Empty: all shards.
   ONLY_SHARDS: "0 1 5 6 12"
   # "yes": make cards from whatever shards there are and publish them as drafts marked DRY RUN.

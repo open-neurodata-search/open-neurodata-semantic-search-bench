@@ -154,7 +154,8 @@ copies what is in the files without interpreting it, specified in
 > without. It may include what they needed before the search, such as a
 > minimum number of participants or a standard protocol, but not details
 > that only describe the dataset they ended up with. If the paper gives no
-> reason and its analysis implies none, write no question and say why. (b) Decide for a dataset
+> reason and its analysis implies none, write no question and say why.
+> Write one question for each distinct need the paper shows, at most three. (b) Decide for a dataset
 > whether it meets such a need: relevant, partially relevant, not relevant
 > or unsure, with a reason. Also write (c) instructions for a first pass
 > that reads a dataset's summary and marks which of many such needs it might
@@ -211,7 +212,8 @@ answer.
   neither preferred nor avoided.
 - **Blanking:** see [Blanking](#blanking). The agent writing a question
   reads only the blanked text.
-- **Kept:** a paper gives at most one question. A question is kept when the
+- **Kept:** a paper gives at most one evaluated question (see
+  [Backlog](#backlog)). A question is kept when the
   paper says why the dataset was chosen, or its analysis shows what data it
   needed, and the dataset is in the catalogue snapshot. Papers that give
   neither are counted and published with the agent's reason. **(to review)** At most one question per known dataset; at most
@@ -220,6 +222,30 @@ answer.
 - **Target:** 150 questions **(to review)**, so that scores per category rest
   on more than a handful of questions. Collection stops at 150 or when the
   papers run out.
+
+### Backlog
+
+The writer may give up to three questions per paper, one per distinct need
+**(to review)**. Writing them costs one model call per paper; labelling is
+what costs, so only some are labelled.
+
+- **One is evaluated.** Code draws it with the seed from step 5. Nobody
+  chooses, so no one's view of which need is the "real" one enters the set.
+  The paper's caps (one per known dataset, per modality) apply to the drawn
+  question only.
+- **The rest are the backlog.** They are encrypted with the set and
+  published at the reveal, marked `development`. Anyone may tune on them,
+  BIDS-Eye included.
+- **Never test data later.** The builder can read the backlog during the
+  round, so it can't be a fair test in a later round. Later rounds draw
+  papers published after their own freeze, and every paper used here,
+  backlog included, counts as seen.
+- **Stability sample.** For 20 papers with more than one question
+  **(to review)**, drawn by the seed, one backlog question is labelled too,
+  the same way as the evaluated ones. Published: how much their relevant
+  datasets overlap, and, after the engines run, whether engines rank the
+  same on both. A large difference means the scores depend on which need
+  the writer put first, not only on the paper.
 
 ## Questions
 
@@ -251,27 +277,39 @@ and favours engines that match its words. So before any agent reads a
 paper, the datasets it reused are blanked out, first by code, then checked
 by an agent.
 
-1. **Code** replaces with `[DATASET]`, for every OpenNeuro dataset the paper
-   names:
+1. **Code** ([`blanking/blank.py`](blanking/blank.py)) renders the paper as
+   plain text: title, abstract, body and back matter. It leaves out the
+   byline and affiliations, which say who reused the data, not which data,
+   and the reference list, which names data papers and lab authors and
+   isn't needed to write a need. Then, for every OpenNeuro dataset the
+   paper names, it replaces with `[DATASET]`:
    - accession numbers (`ds` and six digits), with or without a version,
-   - OpenNeuro and OpenfMRI links,
-   - the dataset's DOIs (`10.18112/openneuro.ds…`),
-   - its `Name` from `dataset_description.json` in the catalogue snapshot,
-     matched as a whole phrase, case ignored. **(to review)** Names of
-     one or two common words (for example "Resting state") are not
-     blanked, since that would remove the need itself,
-   - entries in the reference list that carry one of those DOIs or links,
-     and the in-text citations that point to them,
+   - OpenNeuro and OpenfMRI dataset links,
+   - the dataset's DOIs (`10.18112/openneuro.ds…`) and the DOIs in its
+     `dataset_description.json` (`DatasetDOI`, `ReferencesAndLinks`,
+     `HowToAcknowledge`),
+   - in-text citations of a reference that carries one of those ids,
+     links or DOIs,
+   - its `Name`, also without a leading "The" or a trailing "dataset" or
+     "study", and the acronym the name gives in parentheses, wherever the
+     paper uses them as a name: every word of four or more letters
+     capitalised, or a digit, an inner capital or an underscore in the
+     match. **(to review)** So "Forrest Gump" and "MyConnectome" are
+     blanked, but "visual object recognition" in running text is not, since
+     that would remove the need itself,
+   - an acronym the paper puts in parentheses right after a blanked
+     dataset ("[DATASET] (LEMON)"), everywhere in the paper,
+
+   and replaces
    - with `[AUTHORS]`: the names in its `Authors` field, as full names
-     ("Jane Smith", "J. Smith") or in citation form ("Smith et al.",
-     "Smith and Jones"). A bare surname is left, since it can belong to
-     someone else,
+     ("Jane Smith", "J. Smith", "Smith J") or in citation form ("Smith et
+     al.", "Smith and Jones"). A bare surname is left, since it can belong
+     to someone else,
    - with `[INSTITUTION]`: every `InstitutionName` value in its sidecars,
      matched as a whole phrase, case ignored.
 
-   The names and institutions come from the metadata table at the catalogue
-   snapshot. The citing paper's own byline and affiliations are not
-   blanked: they say who reused the data, not which data.
+   The names, DOIs and institutions come from the metadata table at the
+   catalogue snapshot.
 
    A paper reusing a public dataset names its authors and institution
    because it cites the dataset, not because the authors searched for data
@@ -285,8 +323,9 @@ by an agent.
    cohort or study name, a link the code missed, a citation of the paper
    that described the dataset, an author or institution in another
    spelling.
-3. **Code** checks that each listed passage occurs in the blanked text and
-   replaces it with `[DATASET]`. A passage that doesn't occur is ignored and
+3. **Code** ([`blanking/apply_check.py`](blanking/apply_check.py)) checks
+   that each listed passage occurs in the blanked text and replaces it with
+   `[DATASET]`. A passage that doesn't occur is ignored and
    counted. The agent never edits the text itself.
 
 Paraphrases of the dataset's description stay in. They can't be removed
@@ -296,6 +335,16 @@ measures how much of the source's wording reaches the questions.
 Published at the reveal: the blanking code, each paper's original and
 blanked text with their hashes, the checking agent's lists and which
 passages were applied.
+
+**Dry run** on 18 papers from `seen_papers.txt` (2026-12-10). The code left
+no accession number, dataset link or OpenNeuro DOI. It blanked names used
+as names ("Forrest Gump", "Midnight Scan Club", "MSC"), acronyms
+("LEMON") and dataset authors in citations. What it left, as expected, is
+for the checking agent: study names written differently from `Name`
+("Leipzig study for mind–body–emotion interactions"), cohort names
+("Udall cohort"), handles ("PID 21.11101/…") and institutions that are not
+in the sidecars. Many `InstitutionName` values are scanner strings ("CBIC")
+that never appear in a paper.
 
 ## Categories
 
@@ -535,7 +584,7 @@ environment `bench`.
 
 | Public at once | Encrypted until the reveal |
 |---|---|
-| this protocol, the task statement, workflows | questions, rules, quotes, PMCIDs |
+| this protocol, the task statement, workflows | questions (backlog included), rules, quotes, PMCIDs |
 | instruction runs A and B: inputs, transcripts, outputs | labels and judge reasons |
 | `allowlist.txt`, `seen_papers.txt`, `coverage.yaml` | collecting and labelling transcripts, full proxy logs |
 | the blanking code | blanked texts and the checking agent's lists |

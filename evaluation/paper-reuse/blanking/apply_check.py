@@ -2,11 +2,12 @@
 
 Usage: apply_check.py PMCID.blanked.txt out.txt passages.json [passages.json ...]
 
-Each passages.json is one agent's output: a JSON list whose items are either a passage
-(a string quoted word for word from the blanked text) or {"text": passage, "placeholder":
-"[DATASET-n]" or null}. The lists are merged. Every occurrence of a passage becomes its
-placeholder; it becomes [DATASET] where no placeholder was given, the given one is not of
-the form [DATASET-n], or the lists disagree. Longest passages are replaced first; a passage
+Each passages.json is one agent's output: {"guesses": {...}, "passages": [...]}, or the
+list alone. Each item is either a passage (a string quoted word for word from the blanked
+text) or {"text": passage, "placeholder": "[DATASET-n]", "[AUTHORS]", "[INSTITUTION]" or
+null}. The lists are merged. Every occurrence of a passage becomes its placeholder; it
+becomes [DATASET] where no placeholder was given, the given one is not of those forms, or
+the lists disagree. Longest passages are replaced first; a passage
 that doesn't occur is ignored and counted. Prints a JSON log line: each passage, its
 replacement, how often it was replaced, and the sha256 of the text before and after.
 """
@@ -15,7 +16,7 @@ import json
 import re
 import sys
 
-PLACEHOLDER = re.compile(r"\[DATASET-\d+\]")
+PLACEHOLDER = re.compile(r"\[DATASET-\d+\]|\[AUTHORS\]|\[INSTITUTION\]")
 
 if len(sys.argv) < 4:
     sys.exit(__doc__)
@@ -25,7 +26,10 @@ before = hashlib.sha256(text.encode()).hexdigest()
 
 given = {}  # passage -> set of placeholders the agents gave (None for none)
 for path in lists:
-    for item in json.load(open(path, encoding="utf-8")):
+    data = json.load(open(path, encoding="utf-8"))
+    if isinstance(data, dict):
+        data = data.get("passages") or []
+    for item in data:
         passage, ph = (item, None) if isinstance(item, str) else (item.get("text", ""), item.get("placeholder"))
         if not isinstance(ph, str) or not PLACEHOLDER.fullmatch(ph):
             ph = None

@@ -460,6 +460,14 @@ power analysis into its conditions. One checker filed its lists under the
 wrong papers when given five at once; the quote check caught it, and in
 the round each agent call gets one paper.
 
+The two papers were run again through the whole chain with the added rules,
+one paper per agent call: the first now gives no question (the authors
+needed that one dataset to reproduce a result), the second the same
+question without the sample size. In the first, the dataset's name is also
+the name of the method the paper is about, so blanking it removed every
+mention of the method too; such names are handled like stimulus names
+**(to review)**.
+
 ## Categories
 
 The categories are not fixed in advance. They come from the questions

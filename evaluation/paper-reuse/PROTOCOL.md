@@ -205,7 +205,20 @@ for each question which datasets were analysed, with a quote, and only
 those are known right answers (`used`, below).
 
 - **Search:** the Europe PMC REST API, for open-access papers whose full text
-  names OpenNeuro, OpenfMRI or an OpenNeuro accession number (`ds00xxxx`).
+  names OpenNeuro, OpenfMRI or an OpenNeuro DOI
+  ([`blanking/search_papers.py`](blanking/search_papers.py); on 2026-12-10
+  this found 1,863 papers, 1,773 with a PMCID). The list of PMCIDs, with
+  the query, the hit count and the date, is attested before the draw.
+- **Full text:** the JATS XML of each paper, latest version, from the PMC
+  open-access bucket that NCBI publishes on Amazon S3 (`pmc-oa-opendata`);
+  from Europe PMC only for a paper that isn't in the bucket
+  ([`blanking/fetch_papers.py`](blanking/fetch_papers.py)). The source and
+  the hash of every file are recorded. In the dry run, Europe PMC took up
+  to a minute per paper and refused connections now and then, which a
+  GitHub run limited to 6 hours can't absorb; the bucket answered in about
+  a second. Both give the same article text: on three papers compared,
+  blanking replaced the same names, and Europe PMC only added headings and
+  a repeat of the data availability statement.
 - **Excluded:** papers whose authors made the dataset they name. A paper
   describing its own new dataset has no search need behind it. The writer
   says so when it sees it, and such a dataset is never in `used`.
@@ -602,7 +615,7 @@ builder's computer is in it.
   |---|---|
   | writing instructions and tools | the model API only (inputs are downloaded beforehand by another job) |
   | catalogue, table and cards | `openneuro.org` and its public S3 bucket |
-  | collecting | `www.ebi.ac.uk`, `europepmc.org` (papers), the model API |
+  | collecting | `www.ebi.ac.uk`, `europepmc.org` (paper search, fallback full text), `pmc-oa-opendata.s3.amazonaws.com` (full text), the model API |
   | labelling and second look | `openneuro.org` and its S3 bucket, the model API |
 
   Refused, among everything else: `github.com` and its content hosts,
@@ -692,7 +705,9 @@ BIDS-Eye, or of any engine, needs a new round with new papers.
 - **Same model family.** The agents and judges are Claude models, and
   BIDS-Eye was developed with Claude. The human check and the sensitivity
   check measure how much the labels depend on the model and the wording.
-- **Only open-access papers in Europe PMC,** only OpenNeuro, only needs that
+- **Only open-access papers in Europe PMC** that name OpenNeuro or
+  OpenfMRI in words or by DOI (a paper giving only an accession number is
+  missed), only OpenNeuro, only needs that
   led to a dataset. Needs nobody could meet are not in the set.
 - **No searches by author or lab.** Blanking removes them on purpose. Real
   searchers do ask for "datasets from lab X"; other benches (search logs,

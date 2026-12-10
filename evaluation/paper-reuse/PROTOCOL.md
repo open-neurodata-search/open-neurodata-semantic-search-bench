@@ -98,7 +98,7 @@ artifact attestation (Sigstore, in a public log).
 | 4 | The instruction-writing agent runs twice (A and B) | run logs, transcripts, attested outputs |
 | 5 | A's output is merged unchanged | merge commit; its hash is the **random seed** |
 | 6 | Catalogue snapshot: every dataset pinned to a version | `catalogue.txt`, attested |
-| 7 | Questions are collected | run log, proxy summary, attested encrypted output |
+| 7 | Papers are blanked and checked; questions are collected | run log, proxy summary, attested encrypted output, including the blanked texts and the check's lists |
 | 8 | Labels are made | run log, attested encrypted output |
 | 9 | Human check; broken questions dropped | counts only, until step 13 |
 | 9b | Categories are made from the questions (see [Categories](#categories)) | category run log, attested |
@@ -122,7 +122,8 @@ only.
 
 - the prompt for collecting questions from papers,
 - the prompt for judging a dataset against a question,
-- the prompt for the first reader, which flags possible matches.
+- the prompt for the first reader, which flags possible matches,
+- the prompt for the blanking check (see [Blanking](#blanking)).
 
 What the agents *see* of the datasets (cards, the metadata table, the raw
 files and the lookup tools) is not written by an agent. It is fixed code that
@@ -143,14 +144,27 @@ copies what is in the files without interpreting it, specified in
 
 **Task statement,** the only text from the builder, fixed in step 3:
 
-> Write instructions for two tasks. (a) Read a research paper that reused an
-> open neuroscience dataset and write down, in the searcher's words, what
-> data the authors needed and why the dataset fit. (b) Decide for a dataset
+> Write instructions for three tasks. (a) Read a research paper that reused
+> an open neuroscience dataset and write down, in the searcher's words, what
+> data the authors needed. In the paper, the names and identifiers of the
+> datasets it reused are replaced by [DATASET], the names of their authors
+> by [AUTHORS] and the institutions that recorded them by [INSTITUTION]. Write the need as the authors
+> would have put it before they found the dataset: from what the paper says
+> about its choice, or from what its analysis could not have been done
+> without. It may include what they needed before the search, such as a
+> minimum number of participants or a standard protocol, but not details
+> that only describe the dataset they ended up with. If the paper gives no
+> reason and its analysis implies none, write no question and say why. (b) Decide for a dataset
 > whether it meets such a need: relevant, partially relevant, not relevant
 > or unsure, with a reason. Also write (c) instructions for a first pass
 > that reads a dataset's summary and marks which of many such needs it might
 > meet. The judge and the first pass see a dataset as described in the file
-> on dataset summaries and lookup tools you are given. Follow the guidelines
+> on dataset summaries and lookup tools you are given. Also write (d)
+> instructions for checking a paper after that replacement: quote exactly
+> every passage that still names or points to a reused dataset, such as
+> another name for it, a link, a citation, its authors or the institution
+> that recorded it. Passages that only describe
+> the data are not listed. Follow the guidelines
 > and the BIDS specification you are given. Write the output in the file
 > format you are given.
 
@@ -195,9 +209,12 @@ answer.
 - **Draw:** all papers left are shuffled with the seed from step 5 and
   read in that order. Nobody picks papers by hand, and seen papers are
   neither preferred nor avoided.
+- **Blanking:** see [Blanking](#blanking). The agent writing a question
+  reads only the blanked text.
 - **Kept:** a paper gives at most one question. A question is kept when the
-  paper says why the dataset was chosen and the dataset is in the catalogue
-  snapshot. **(to review)** At most one question per known dataset; at most
+  paper says why the dataset was chosen, or its analysis shows what data it
+  needed, and the dataset is in the catalogue snapshot. Papers that give
+  neither are counted and published with the agent's reason. **(to review)** At most one question per known dataset; at most
   10 questions per modality; at least 15 EEG, MEG or iEEG questions, so the
   electrophysiology track has enough.
 - **Target:** 150 questions **(to review)**, so that scores per category rest
@@ -222,8 +239,63 @@ Other fields:
 | `seen_by` | engines that were tuned on this question's paper; set by code from the lists, not by an agent |
 
 The collecting agent writes all fields from the paper, before any label
-exists. The quote it bases them on is checked word for word against the
-fetched full text by code, not by the agent.
+exists. It gets the paper's blanked text and nothing about the dataset: no
+card, no files, no lookup tools. The quote it bases them on is checked word
+for word against the blanked text by code, not by the agent.
+
+## Blanking
+
+A paper names the dataset it reused and often paraphrases its description.
+If the question writer copies these, the question points at one dataset
+and favours engines that match its words. So before any agent reads a
+paper, the datasets it reused are blanked out, first by code, then checked
+by an agent.
+
+1. **Code** replaces with `[DATASET]`, for every OpenNeuro dataset the paper
+   names:
+   - accession numbers (`ds` and six digits), with or without a version,
+   - OpenNeuro and OpenfMRI links,
+   - the dataset's DOIs (`10.18112/openneuro.ds…`),
+   - its `Name` from `dataset_description.json` in the catalogue snapshot,
+     matched as a whole phrase, case ignored. **(to review)** Names of
+     one or two common words (for example "Resting state") are not
+     blanked, since that would remove the need itself,
+   - entries in the reference list that carry one of those DOIs or links,
+     and the in-text citations that point to them,
+   - with `[AUTHORS]`: the names in its `Authors` field, as full names
+     ("Jane Smith", "J. Smith") or in citation form ("Smith et al.",
+     "Smith and Jones"). A bare surname is left, since it can belong to
+     someone else,
+   - with `[INSTITUTION]`: every `InstitutionName` value in its sidecars,
+     matched as a whole phrase, case ignored.
+
+   The names and institutions come from the metadata table at the catalogue
+   snapshot. The citing paper's own byline and affiliations are not
+   blanked: they say who reused the data, not which data.
+
+   A paper reusing a public dataset names its authors and institution
+   because it cites the dataset, not because the authors searched for data
+   from that lab. So these names identify the dataset without being part of
+   the need. A need that really is for one lab's data is a known-item
+   search, and belongs to the known-item bench.
+2. **A checking agent** (prompt (d) from run A) reads the blanked text. It
+   is given the accession numbers, names, authors and institutions that were
+   blanked, and nothing else about the datasets. It lists, word for word,
+   passages that still name or point to a reused dataset: another name, a
+   cohort or study name, a link the code missed, a citation of the paper
+   that described the dataset, an author or institution in another
+   spelling.
+3. **Code** checks that each listed passage occurs in the blanked text and
+   replaces it with `[DATASET]`. A passage that doesn't occur is ignored and
+   counted. The agent never edits the text itself.
+
+Paraphrases of the dataset's description stay in. They can't be removed
+without removing the need, and the [wording check](#how-the-labels-are-made)
+measures how much of the source's wording reaches the questions.
+
+Published at the reveal: the blanking code, each paper's original and
+blanked text with their hashes, the checking agent's lists and which
+passages were applied.
 
 ## Categories
 
@@ -357,6 +429,15 @@ Run on GitHub, with run A's prompts and tools.
 6. **Sensitivity check:** run B's judging prompt labels a sample of 200
    pairs. The agreement between A and B is published. Low agreement means
    the wording steers the labels, and the round says so.
+7. **Wording check:** papers often paraphrase their dataset's description,
+   so its words can reach the question through the paper. For each
+   question with more than one relevant dataset, BM25 (as in the baseline)
+   ranks the relevant datasets by their cards, with the sentence as the
+   query. Published: how often the paper's own dataset comes first,
+   next to what chance would give (one over the number of relevant
+   datasets). A share far above chance means the questions carry their
+   source's wording, and favour engines that match words. Nothing is
+   dropped because of this check.
 
 Labels, each with a reason:
 
@@ -457,6 +538,7 @@ environment `bench`.
 | this protocol, the task statement, workflows | questions, rules, quotes, PMCIDs |
 | instruction runs A and B: inputs, transcripts, outputs | labels and judge reasons |
 | `allowlist.txt`, `seen_papers.txt`, `coverage.yaml` | collecting and labelling transcripts, full proxy logs |
+| the blanking code | blanked texts and the checking agent's lists |
 | catalogue ids, versions and file hashes; the metadata table and cards (as attested release files) | run files |
 | run logs, image digests, proxy summaries | |
 | attestations, run file hashes, both digests | |
@@ -521,6 +603,9 @@ BIDS-Eye, or of any engine, needs a new round with new papers.
   check measure how much the labels depend on the model and the wording.
 - **Only open-access papers in Europe PMC,** only OpenNeuro, only needs that
   led to a dataset. Needs nobody could meet are not in the set.
+- **No searches by author or lab.** Blanking removes them on purpose. Real
+  searchers do ask for "datasets from lab X"; other benches (search logs,
+  forum requests, known item) cover that.
 - **Judges can still miss things.** What no engine and no judge finds stays
   unlabelled and counts as not relevant.
 

@@ -98,8 +98,8 @@ artifact attestation (Sigstore, in a public log).
 | 4 | The instruction-writing agent runs twice (A and B) | run logs, transcripts, attested outputs |
 | 5 | A's output is merged unchanged | merge commit; its hash is the **random seed** |
 | 6 | Catalogue snapshot: every dataset pinned to a version | `catalogue.txt`, attested |
-| 7 | Papers are blanked and checked; questions are collected | run log, proxy summary, attested encrypted output, including the blanked texts and the check's lists |
-| 8 | Labels are made | run log, attested encrypted output |
+| 7 | Every paper is blanked and checked; questions are written for the whole pool; the seed orders the pool | run log, proxy summary, attested encrypted output, including the blanked texts and the check's lists |
+| 8 | Labels are made for the sample, down the order | run log, attested encrypted output |
 | 9 | Human check; broken questions dropped; blanking recall check | counts only, until step 13 |
 | 9b | Categories are made from the questions (see [Categories](#categories)) | category run log, attested |
 | 10 | **Digest 1**: hash of the set | `digest-1.txt` |
@@ -228,45 +228,56 @@ those are known right answers (`used`, below).
   `seen_by: [BIDS-Eye]`. Other engine teams add their own lists in step 2.
   Papers that were only fetched, never turned into questions, count as
   unseen.
-- **Draw:** all papers left are shuffled with the seed from step 5 and
-  read in that order. Nobody picks papers by hand, and seen papers are
-  neither preferred nor avoided.
-- **Blanking:** see [Blanking](#blanking). The agent writing a question
-  reads only the blanked text.
-- **Kept:** a paper gives at most one evaluated question (see
-  [Backlog](#backlog)). A question is kept when the
-  paper says why the dataset was chosen, or its analysis shows what data it
-  needed, and the dataset is in the catalogue snapshot. Papers that give
-  neither are counted and published with the agent's reason. **(to review)** At most one question per known dataset; at most
-  10 questions per modality; at least 15 EEG, MEG or iEEG questions, so the
-  electrophysiology track has enough.
-- **Target:** 150 questions **(to review)**, so that scores per category rest
-  on more than a handful of questions. Collection stops at 150 or when the
-  papers run out.
+- **Blanking:** see [Blanking](#blanking). Every paper in the list is
+  blanked and checked. The agent writing a question reads only the
+  blanked text.
+- **Kept:** a question is kept when the paper says why the dataset was
+  chosen, or its analysis shows what data it needed, and at least one
+  dataset in `used` is in the catalogue snapshot. Papers that give neither
+  are counted and published with the agent's reason.
 
-### Backlog
+### Pool and sample
 
-The writer may give up to three questions per paper, one per distinct need
-**(to review)**. Writing them costs one model call per paper; labelling is
-what costs, so only some are labelled.
+Writing a question costs a model call; labelling it costs a full pass of
+the first readers over the catalogue and two judges per flagged pair. So
+questions are written for the whole pool, and only a random sample of
+them is labelled. The sample is meant to be **representative of the
+pool**: a kind of need that papers show often appears often in the
+sample, and a dataset that many papers reused appears as often as it was
+reused.
 
-- **One is evaluated.** Code draws it with the seed from step 5. Nobody
-  chooses, so no one's view of which need is the "real" one enters the set.
-  The paper's caps (one per known dataset, per modality) apply to the drawn
-  question only.
-- **The rest are the backlog.** They are encrypted with the set and
-  published at the reveal, marked `development`. Anyone may tune on them,
-  BIDS-Eye included.
-- **Never test data later.** The builder can read the backlog during the
-  round, so it can't be a fair test in a later round. Later rounds draw
-  papers published after their own freeze, and every paper used here,
-  backlog included, counts as seen.
-- **Stability sample.** For 20 papers with more than one question
-  **(to review)**, drawn by the seed, one backlog question is labelled too,
-  the same way as the evaluated ones. Published: how much their relevant
-  datasets overlap, and, after the engines run, whether engines rank the
-  same on both. A large difference means the scores depend on which need
-  the writer put first, not only on the paper.
+- **Pool:** every question the writer gives, for every paper in the list:
+  one per distinct need the paper shows, at most three **(to review)**.
+- **Order:** code shuffles the whole pool once, with the seed from step 5.
+  Every question has the same chance to come early. Nobody picks
+  questions, and seen papers are neither preferred nor avoided.
+- **Sample:** labelling goes down this order, as far as the budget for
+  labels allows **(to review: 150 questions to start)**. If more budget
+  comes later, labelling continues down the same order, so the sample
+  stays a random one.
+- **No caps.** There is no limit per dataset, per modality or per kind of
+  task: each would make the sample less like the pool. What the sample
+  contains is reported, not steered: published are the shares of each
+  modality, each category (step 9b), the seen papers and the most reused
+  datasets, in the pool and in the sample, side by side.
+- **Tracks:** a track's score uses the sample's questions of that track.
+  If a track has too few for a useful score, its labelling may continue
+  further down the same order for that track only; the overall score
+  still uses the sample alone.
+- **The rest of the pool** is encrypted with the set and published at the
+  reveal, marked `development`. Anyone may tune on it, BIDS-Eye included.
+- **Never test data later.** The builder can read the pool during the
+  round, so no part of it can be a fair test in a later round. Later rounds
+  use papers published after their own freeze, and every paper in this
+  pool counts as seen.
+- **Stability check:** for 20 sampled questions **(to review)** whose paper
+  gave another question, that other question is labelled too, the same
+  way. Published: how much their relevant datasets overlap, and, after the
+  engines run, whether engines rank the same on both. A large difference
+  means scores depend on which of a paper's needs was drawn.
+
+The pool is representative of what open-access papers reused from
+OpenNeuro, not of every search people run; see [Known limits](#known-limits).
 
 ## Questions
 
@@ -408,7 +419,9 @@ themselves, so that they show what researchers actually ask for, not what
 the builder expected. To keep them from being drawn around the scores, they
 are made **before any engine runs** and are part of digest 1.
 
-1. **An agent reads only the questions:** the sentences and rules. It sees no
+1. **An agent reads only the questions** of the whole pool, so the
+   categories describe what papers need, not only the sample: the
+   sentences and rules. It sees no
    labels, no papers and no engine results. Its prompt is written in step 4
    with the others.
 2. **It builds facets, not one type per question.** A facet is one aspect a
@@ -639,7 +652,7 @@ environment `bench`.
 
 | Public at once | Encrypted until the reveal |
 |---|---|
-| this protocol, the task statement, workflows | questions (backlog included), rules, quotes, PMCIDs |
+| this protocol, the task statement, workflows | questions (the whole pool), rules, quotes, PMCIDs |
 | instruction runs A and B: inputs, transcripts, outputs | labels and judge reasons |
 | `allowlist.txt`, `seen_papers.txt`, `coverage.yaml` | collecting and labelling transcripts, full proxy logs |
 | the blanking code | blanked texts and the checking agent's lists |

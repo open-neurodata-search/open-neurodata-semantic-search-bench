@@ -64,6 +64,12 @@ CI runs the scorer tests, validates every set and checks that the gold answers
 score 1 and an empty run scores 0 ([`checks.yml`](.github/workflows/checks.yml)).
 Results so far: [`results/`](results/).
 
+## Protocol
+
+Rules every set and result follows (wording, independence, labels, engine
+runs, scoring): [PROTOCOL.md](PROTOCOL.md). A bench can add its own, such as
+[paper reuse](evaluation/paper-reuse/PROTOCOL.md).
+
 ## Contributing and maintainers
 
 New questions and sets, for any archive, and corrections of existing labels

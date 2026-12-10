@@ -15,7 +15,7 @@ Every download is checked against OpenNeuro's file id:
 - an annexed file's id is a git-annex key such as MD5E-s1780--9ce4...d361e1.md (md5 of content).
 Writes out_dir/fetch_log.json: per dataset the tag, file counts, over-limit files and failures.
 """
-import hashlib, json, os, random, re, sys, time, urllib.request
+import hashlib, json, os, random, re, sys, time, urllib.error, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
 URL = "https://openneuro.org/crn/graphql"
@@ -54,9 +54,16 @@ def matches(fid, data):
 
 def get(job):
     path, fid, url = job
-    for wait in (2, 10, 30, 90, 0):
+    for i, wait in enumerate((2, 10, 30, 90, 0)):
         try:
             data = urllib.request.urlopen(url, timeout=120).read()
+        except urllib.error.HTTPError as e:
+            # a pinned version that S3 no longer holds stays gone (ds003676, ds008951: hundreds of
+            # files); waiting 132 s on each ran parts over the job time limit, so stop after the second try
+            if e.code in (403, 404) and i >= 1:
+                return ("fail", path)
+            time.sleep(wait)
+            continue
         except Exception:
             time.sleep(wait)
             continue

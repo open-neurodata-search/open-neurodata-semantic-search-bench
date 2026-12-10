@@ -100,7 +100,7 @@ artifact attestation (Sigstore, in a public log).
 | 6 | Catalogue snapshot: every dataset pinned to a version | `catalogue.txt`, attested |
 | 7 | Papers are blanked and checked; questions are collected | run log, proxy summary, attested encrypted output, including the blanked texts and the check's lists |
 | 8 | Labels are made | run log, attested encrypted output |
-| 9 | Human check; broken questions dropped | counts only, until step 13 |
+| 9 | Human check; broken questions dropped; blanking recall check | counts only, until step 13 |
 | 9b | Categories are made from the questions (see [Categories](#categories)) | category run log, attested |
 | 10 | **Digest 1**: hash of the set | `digest-1.txt` |
 | 11 | Engines and baselines run | run file hashes |
@@ -161,11 +161,11 @@ copies what is in the files without interpreting it, specified in
 > that reads a dataset's summary and marks which of many such needs it might
 > meet. The judge and the first pass see a dataset as described in the file
 > on dataset summaries and lookup tools you are given. Also write (d)
-> instructions for checking a paper after that replacement: quote exactly
-> every passage that still names or points to a reused dataset, such as
-> another name for it, a link, a citation, its authors or the institution
-> that recorded it. Passages that only describe
-> the data are not listed. Follow the guidelines
+> instructions for attacking a paper after that replacement: try to work
+> out which dataset it reused, and quote exactly every passage that gives
+> it away, such as another name for it, a link, a citation, its authors or
+> the institution that recorded it. Passages that only describe the data
+> the authors needed are not listed. Follow the guidelines
 > and the BIDS specification you are given. Write the output in the file
 > format you are given.
 
@@ -316,7 +316,8 @@ by an agent.
    from that lab. So these names identify the dataset without being part of
    the need. A need that really is for one lab's data is a known-item
    search, and belongs to the known-item bench.
-2. **A checking agent** (prompt (d) from run A) reads the blanked text. It
+2. **A checking agent** (prompt (d) from run A) reads the blanked text as
+   an attacker: it tries to work out which dataset the paper reused. It
    is given the accession numbers, names, authors and institutions that were
    blanked, and nothing else about the datasets. It lists, word for word,
    passages that still name or point to a reused dataset: another name, a
@@ -327,6 +328,21 @@ by an agent.
    that each listed passage occurs in the blanked text and replaces it with
    `[DATASET]`. A passage that doesn't occur is ignored and
    counted. The agent never edits the text itself.
+
+4. **Recall check.** For 10 papers **(to review)**, drawn by the seed, the
+   builder marks by hand, in the unblanked text and without seeing the
+   code's or the agent's output, every passage that identifies a reused
+   dataset other than by describing the data. Published: the share of
+   marked passages that the code alone blanked, the share code and agent
+   together blanked, and the blanked spans nobody marked (over-blanking).
+   The marks are published at the reveal, so anyone can redo them. This
+   measures the blanking, as the LLM-Anonymizer study measured its
+   anonymiser against annotated letters (Wiest et al. 2024); it changes no
+   text.
+
+   A separate agent that guesses the dataset from the blanked text is not
+   used: the need alone often identifies a dataset, which is intended, so
+   its hit rate would mix leaks with the need.
 
 Paraphrases of the dataset's description stay in. They can't be removed
 without removing the need, and the [wording check](#how-the-labels-are-made)
@@ -663,6 +679,9 @@ BIDS-Eye, or of any engine, needs a new round with new papers.
 - Hersh WR et al. A publicly available benchmark for biomedical dataset
   retrieval: the reference standard for the 2016 bioCADDIE dataset retrieval
   challenge. *Database*. 2017. https://pmc.ncbi.nlm.nih.gov/articles/PMC5737202
+- Wiest IC, Leßmann M-E et al. Anonymizing medical documents with local,
+  privacy preserving large language models: the LLM-Anonymizer. *medRxiv*
+  (preprint). 2024. https://doi.org/10.1101/2024.06.11.24308355
 - Zobel J. How reliable are the results of large-scale information retrieval
   experiments? SIGIR 1998. https://doi.org/10.1145/290941.291014
 - Buckley C, Dimmick D, Soboroff I, Voorhees E. Bias and the limits of pooling

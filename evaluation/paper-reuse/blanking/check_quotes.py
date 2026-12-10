@@ -18,7 +18,11 @@ Unicode NFKC, one form for quote marks and dashes, whitespace collapsed. An
 ellipsis ("...") in a quote splits it into parts that must occur in order.
 A placeholder stays in `used` only if a found quote names it; a question with
 an unfound quote or with no placeholder left is dropped. Kept questions get
-`used_accessions` from the blank log. Prints a JSON report to stdout.
+`used_accessions` from the blank log. A placeholder the checking agents added
+(a dataset with no accession number in the paper, see apply_check.py) is kept
+and listed in `used_without_accession`; it takes no part in the known-item check.
+Prints a JSON report to stdout; a dropped question's reasons go back to the
+writer once (PROTOCOL.md, Questions).
 """
 import json
 import re
@@ -70,13 +74,14 @@ def main(blanked_path, questions_path, log_path, out_path):
         named = {p for x in quotes if x not in missing for p in PLACEHOLDER.findall(x)}
         used = [p for p in q.get("used") or [] if p in named]
         dropped_used = [p for p in q.get("used") or [] if p not in named]
-        unknown = [p for p in used if p not in placeholders]
+        unknown = [p for p in used if p not in placeholders and p not in text]
         ok = bool(quotes) and not missing and bool(used) and not unknown
         report.append({"question": i, "kept": ok, "quotes": len(quotes),
                        "quotes_not_found": missing, "used_without_quote": dropped_used,
                        "unknown_placeholders": unknown})
         if ok:
-            q = dict(q, used=used, used_accessions=[placeholders[p] for p in used])
+            q = dict(q, used=used, used_accessions=[placeholders[p] for p in used if p in placeholders],
+                     used_without_accession=[p for p in used if p not in placeholders])
             kept.append(q)
     out = {"pmcid": pmcid, "questions": kept}
     if doc.get("no_question"):

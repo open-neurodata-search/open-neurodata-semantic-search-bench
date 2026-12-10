@@ -159,7 +159,10 @@ copies what is in the files without interpreting it, specified in
 > about its choice, or from what its analysis could not have been done
 > without. It may include what they needed before the search, such as a
 > minimum number of participants or a standard protocol, but not details
-> that only describe the dataset they ended up with. A number or threshold
+> that only describe the dataset they ended up with. The same holds for
+> the conditions a dataset must meet: they hold only what the need
+> requires; how the chosen dataset happens to be (instruments, settings,
+> ranges, exact ages, lists taken from the results) stays out. A number or threshold
 > goes in only if the paper states it as a criterion for choosing the
 > data, not one worked out for data already chosen; where the paper
 > only says "large" or "many", the need says so too. If the paper gives no
@@ -178,7 +181,8 @@ copies what is in the files without interpreting it, specified in
 > out which dataset it reused, and quote exactly every passage that gives
 > it away, such as another name for it, a link, a citation, its authors or
 > the institution that recorded it, each with the placeholder it gives
-> away, if one. Passages that only describe the data the authors needed,
+> away, if one; a reused dataset that has no placeholder gets a new label
+> of its own. Passages that only describe the data the authors needed,
 > and the name of the archive, are not listed. Follow the guidelines
 > and the BIDS specification you are given. Write the output in the file
 > format you are given.
@@ -237,6 +241,10 @@ those are known right answers (`used`, below).
 - **Excluded:** papers whose authors made the dataset they name. A paper
   describing its own new dataset has no search need behind it. The writer
   says so when it sees it, and such a dataset is never in `used`.
+- **Excluded:** papers outside `seen_papers.txt` that were read in a dry
+  run (`dry_run_papers.txt`, marked `pool`; 26 papers). The builder has
+  seen their questions. They were drawn at random, so leaving them out
+  does not shift what the pool asks for.
 - **Not excluded, tagged:** papers that an engine was already tuned on. For
   BIDS-Eye these are the papers named in its benchmarks at the frozen tag
   (`seen_papers.txt`, 572 papers). A question from such a paper gets
@@ -309,7 +317,8 @@ they need:
 The sentence is short, as a searcher would type it. The details a judge
 needs to decide a dataset (trial-level files, required scans, sample
 limits the paper states) go into `relevant_if` and `partially_if`, not
-into the sentence.
+into the sentence. These conditions hold only what the need requires, not
+how the dataset the authors found happens to be.
 
 Other fields:
 
@@ -329,7 +338,9 @@ for word against the blanked text by code, not by the agent
 unifies quote marks and dashes, and collapses whitespace, so a thin space or a
 curly quote does not fail a true quote. A placeholder stays in `used` only if a
 quote that was found names it; a question with a quote that is not found, or
-with no placeholder left, is dropped.
+with no placeholder left, goes back to the writer once with the reason, and
+is dropped if it fails again. In a dry run this lost a good question from
+one paper in 45, whose quotes showed the analysis but not the placeholder.
 
 ## Blanking
 
@@ -394,13 +405,18 @@ by an agent.
    cohort or study name, a link the code missed, a citation of the paper
    that described the dataset, an author or institution in another
    spelling. With each passage it gives the placeholder the passage points
-   to, if it can tell. The archive's name ("OpenNeuro", "OpenfMRI") is not
+   to, if it can tell. A reused dataset the code did not number, because
+   the paper gives no accession number for it, gets a label of its own
+   (`NEW-1`, `NEW-2`). The archive's name ("OpenNeuro", "OpenfMRI") is not
    listed: every paper in the pool names it.
 3. **Code** ([`blanking/apply_check.py`](blanking/apply_check.py)) takes
    the union of both lists, checks that each passage occurs in the blanked
    text and replaces it with its placeholder, `[DATASET-n]`, or with
    `[DATASET]` where no placeholder was given or the two lists disagree, so
-   the text stays readable. A passage that doesn't occur is ignored and
+   the text stays readable. Each dataset labelled `NEW` gets the next free
+   number; labels of the two agents that share a passage count as one
+   dataset. The writer can then name it in `used`; with no accession number
+   it takes no part in the known-item check. A passage that doesn't occur is ignored and
    counted. The agent never edits the text itself.
 
 4. **Recall check.** For 10 papers **(to review)**, drawn by the seed, the
@@ -467,6 +483,37 @@ question without the sample size. In the first, the dataset's name is also
 the name of the method the paper is about, so blanking it removed every
 mention of the method too; such names are handled like stimulus names
 **(to review)**.
+
+**Two checks of question writing on 45 papers each** (2026-12-10; seeds
+20261211 and 20261213; each 32 papers from `seen_papers.txt` and 13 drawn
+from the papers found only by link or accession number, in proportion to
+the pool; no paper in both). Each paper went through the whole chain, the
+writer ran twice independently, and a reviewer agent (Claude Opus, told
+to be strict) judged every question against the paper without being told
+the datasets. The second check added the rule that the conditions hold
+only what the need requires. With 95% intervals:
+
+| | first check | second check |
+|---|---|---|
+| questions written, kept by the quote check | 83/85 | 89/94 |
+| need real / partly / not shown by the paper | 91% / 9% / 0 | 93% / 7% / 0 |
+| sentence short | 98% | 99% |
+| `used` right | 98% | 100% |
+| invented detail in sentence or conditions | 67% (57–76%) | 52% (42–62%) |
+| detail that points to one dataset | 28% (20–39%) | 14% (8–22%) |
+| no flag at all | 20% (13–30%) | 38% (29–48%) |
+| both runs gave the same need | 44/45 | 44/45 |
+
+Most remaining flags are in the conditions and are mild ("adults" where
+the paper never chose by age, a T1 scan used only for preprocessing). The
+reviewer agreed with the writer on which papers give no question in 87 of
+90 cases. Papers found only by link or accession number more often give
+no question (5 of 13 in each check, against 3 of 32), mostly because the
+dataset they link is the authors' own.
+Two failures led to the retry after the quote check and to `NEW` labels
+for datasets without an accession number; both were rerun on the papers
+where they failed and then passed. A human rating of 15 questions drawn
+by seed, to calibrate the reviewer, is open **(to do)**.
 
 ## Categories
 

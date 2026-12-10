@@ -260,7 +260,10 @@ def blank_paper(xml, db):
     out = paper_text(root, blanked)
     counts = Counter()
     counts["citation"] = len(blanked)
-    by_id = lambda m: tok(ds_of(m.group(0)))
+    def by_id(m):
+        # an id that only forms when the text is rendered (e.g. "DS0508<break/>28") is left alone
+        ds = ds_of(m.group(0))
+        return tok(ds) if ds in num else m.group(0)
     out = sub(LINK, by_id, out, counts, "link")
     out = sub(NEURO_DOI, by_id, out, counts, "doi")
     for d in sorted(doi_ds, key=len, reverse=True):

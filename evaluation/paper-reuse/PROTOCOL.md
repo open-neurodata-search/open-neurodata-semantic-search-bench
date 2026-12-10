@@ -229,8 +229,12 @@ those are known right answers (`used`, below).
   Papers that were only fetched, never turned into questions, count as
   unseen.
 - **Blanking:** see [Blanking](#blanking). Every paper in the list is
-  blanked and checked. The agent writing a question reads only the
-  blanked text.
+  blanked by code. A paper in which the code finds no OpenNeuro dataset
+  (no accession number, dataset link or dataset DOI) can't give a dataset
+  for `used`, so it stops here: it is counted and listed, and no agent
+  reads it. In the dry run that was 445 of 1,773 papers, about a quarter
+  of the agents' cost. Every other paper is checked, and the agent writing
+  a question reads only the blanked text.
 - **Kept:** a question is kept when the paper says why the dataset was
   chosen, or its analysis shows what data it needed, and at least one
   dataset in `used` is in the catalogue snapshot. Papers that give neither

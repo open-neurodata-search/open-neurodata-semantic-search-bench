@@ -73,7 +73,11 @@ For each dataset, at its pinned tag:
   named `README`, `README.md`, `README.txt`, `README.rst`, `CHANGES` or
   `LICENSE`, whole. Recordings stored as tables (`_physio`, `_stim`,
   `_motion`, `_eyetrack`, `_timeseries`) are data, not descriptions, and
-  become placeholders (counted as `recordings_skipped`). A file over
+  become placeholders (counted as `recordings_skipped`). So do files named
+  `_physio` plus letters, such as `_physioPULS.tsv`: scanner physiology logs
+  under BIDS-like names, added on 2026-12-10 after ds006642's 2.9 GB of them
+  ran the table build out of memory. Datasets in parts that had already
+  finished keep such files in the table. A file over
   500,000,000 bytes is listed as `over_limit` instead (a safety stop; the
   1,000,000-byte limit of the dry run cut real metadata such as large
   participant tables, so it was replaced on 2026-12-09).
@@ -120,6 +124,11 @@ Index on `field`.
   of their own. Text columns keep every distinct value.
 - **At most 500 distinct values** per `(dataset, source, path, field)`, the
   most frequent first. Fields that hit the limit are listed in `truncated`.
+  The cap is applied after a whole dataset has been read, so every distinct
+  value is held in memory until then, and values with the same count are
+  kept in an order that can differ between builds. From the next round on,
+  it is applied per file while reading: the first 500 distinct values in
+  file order, with the exact count recorded.
 - **At most 2,000 characters per value** (not for `text` rows). Longer
   values are cut and end in `[cut, <n> characters]`. Listed in `cut_values`.
 

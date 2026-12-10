@@ -7,8 +7,8 @@ Usage:
     fetch_meta.py catalogue.tsv out_dir --shard 3/8           # every 8th dataset from the 4th
 
 Metadata files (.json, .tsv, .tsv.gz, README*, CHANGES, LICENSE) are downloaded whole, except
-recordings stored as tables (RECORDINGS: physiology, stimulus, motion, eye tracking, time series),
-which are data, not descriptions. A file over HARD_CAP bytes is listed as over_limit instead.
+recordings stored as tables (RECORDINGS: physiology, stimulus, motion, eye tracking, time series;
+PHYSIO_LIKE: _physio plus letters, such as _physioPULS.tsv), which are data, not descriptions. A file over HARD_CAP bytes is listed as over_limit instead.
 Every other file becomes an empty placeholder, so pybids still sees the file tree.
 Every download is checked against OpenNeuro's file id:
 - a plain file's id is its git blob hash (sha1 of "blob <size>\\0" + content);
@@ -23,6 +23,9 @@ HARD_CAP = 500_000_000  # safety stop only; no metadata file of the dry run came
 RECORDINGS = ("_physio.tsv", "_physio.tsv.gz", "_stim.tsv", "_stim.tsv.gz", "_motion.tsv",
               "_motion.tsv.gz", "_eyetrack.tsv", "_eyetrack.tsv.gz", "_timeseries.tsv",
               "_timeseries.tsv.gz")
+# Scanner physiology logs saved under BIDS-like names (ds006642: sub-*_physioPULS.tsv, 15 MB each,
+# not tab-separated) are recordings too.
+PHYSIO_LIKE = re.compile(r"_physio[A-Za-z]+\.tsv(\.gz)?$")
 META = (".json", ".tsv", ".tsv.gz")
 NAMES = ("README", "README.md", "README.txt", "README.rst", "CHANGES", "LICENSE")
 
@@ -97,7 +100,7 @@ def main():
             p = os.path.join(out, ds, f["filename"])
             os.makedirs(os.path.dirname(p), exist_ok=True)
             base = os.path.basename(f["filename"])
-            if base.endswith(RECORDINGS):
+            if base.endswith(RECORDINGS) or PHYSIO_LIKE.search(base):
                 recordings.append(f["filename"])
             elif base.endswith(META) or base in NAMES:
                 if (f["size"] or 0) <= HARD_CAP and f["urls"]:

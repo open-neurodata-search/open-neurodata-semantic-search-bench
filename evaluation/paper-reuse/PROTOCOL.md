@@ -524,9 +524,9 @@ Run on GitHub, with run A's prompts and tools.
    so its words can reach the question through the paper. For each
    question with more than one relevant dataset, BM25 (as in the baseline)
    ranks the relevant datasets by their cards, with the sentence as the
-   query. Published: how often the paper's own dataset comes first,
-   next to what chance would give (one over the number of relevant
-   datasets). A share far above chance means the questions carry their
+   query. Published: how often a dataset in `used` comes first, next to
+   what chance would give (the number in `used` over the number of
+   relevant datasets). A share far above chance means the questions carry their
    source's wording, and favour engines that match words. Nothing is
    dropped because of this check.
 

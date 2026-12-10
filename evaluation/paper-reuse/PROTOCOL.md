@@ -146,16 +146,21 @@ copies what is in the files without interpreting it, specified in
 
 > Write instructions for three tasks. (a) Read a research paper that reused
 > an open neuroscience dataset and write down, in the searcher's words, what
-> data the authors needed. In the paper, the names and identifiers of the
-> datasets it reused are replaced by [DATASET], the names of their authors
-> by [AUTHORS] and the institutions that recorded them by [INSTITUTION]. Write the need as the authors
+> data the authors needed. In the paper, the names and identifiers of each
+> dataset it names are replaced by its own placeholder, [DATASET-1],
+> [DATASET-2] and so on, the names of their authors by [AUTHORS] and the
+> institutions that recorded them by [INSTITUTION]. For each need, say which
+> placeholders stand for data the authors actually analysed for it, and
+> quote the passage that shows this. A dataset the paper only mentions,
+> cites or compares with does not count, nor one the authors made
+> themselves. Write the need as the authors
 > would have put it before they found the dataset: from what the paper says
 > about its choice, or from what its analysis could not have been done
 > without. It may include what they needed before the search, such as a
 > minimum number of participants or a standard protocol, but not details
 > that only describe the dataset they ended up with. If the paper gives no
-> reason and its analysis implies none, write no question and say why.
-> Write one question for each distinct need the paper shows, at most three. (b) Decide for a dataset
+> reason and its analysis implies none, or no dataset was analysed, write
+> no question and say why. Write one question for each distinct need the paper shows, at most three. (b) Decide for a dataset
 > whether it meets such a need: relevant, partially relevant, not relevant
 > or unsure, with a reason. Also write (c) instructions for a first pass
 > that reads a dataset's summary and marks which of many such needs it might
@@ -194,13 +199,16 @@ came from the BIDS-Eye team's pipeline and are **not** reused.
 
 **Papers that reused an OpenNeuro dataset.** Such a paper records a search
 that ended well: the authors needed some kind of data and chose this one.
-Its methods describe the need, and the dataset it used is a known right
-answer.
+Its methods describe the need, and the dataset it analysed is a known right
+answer. A dataset the paper only mentions or cites is not: the writer says
+for each question which datasets were analysed, with a quote, and only
+those are known right answers (`used`, below).
 
 - **Search:** the Europe PMC REST API, for open-access papers whose full text
   names OpenNeuro, OpenfMRI or an OpenNeuro accession number (`ds00xxxx`).
 - **Excluded:** papers whose authors made the dataset they name. A paper
-  describing its own new dataset has no search need behind it.
+  describing its own new dataset has no search need behind it. The writer
+  says so when it sees it, and such a dataset is never in `used`.
 - **Not excluded, tagged:** papers that an engine was already tuned on. For
   BIDS-Eye these are the papers named in its benchmarks at the frozen tag
   (`seen_papers.txt`, 572 papers). A question from such a paper gets
@@ -262,6 +270,7 @@ Other fields:
 | `sentence` | all engines |
 | `relevant_if`, `partially_if` | the judges only |
 | `categories` | reporting scores per category, added in step 9b |
+| `used` | the accession numbers of the datasets the authors analysed for this need: the writer names placeholders with a quote, and code turns them into accession numbers. Known right answers for the known-item check |
 | `seen_by` | engines that were tuned on this question's paper; set by code from the lists, not by an agent |
 
 The collecting agent writes all fields from the paper, before any label
@@ -282,7 +291,11 @@ by an agent.
    byline and affiliations, which say who reused the data, not which data,
    and the reference list, which names data papers and lab authors and
    isn't needed to write a need. Then, for every OpenNeuro dataset the
-   paper names, it replaces with `[DATASET]`:
+   paper names, it replaces with that dataset's own placeholder,
+   `[DATASET-1]`, `[DATASET-2]` and so on, numbered in the order the paper
+   first names them. Code keeps which number is which dataset; the writer
+   uses the numbers to say which datasets were analysed (`used`). It
+   replaces:
    - accession numbers (`ds` and six digits), with or without a version,
    - OpenNeuro and OpenfMRI dataset links,
    - the dataset's DOIs (`10.18112/openneuro.ds…`) and the DOIs in its
@@ -296,9 +309,12 @@ by an agent.
      capitalised, or a digit, an inner capital or an underscore in the
      match. **(to review)** So "Forrest Gump" and "MyConnectome" are
      blanked, but "visual object recognition" in running text is not, since
-     that would remove the need itself,
+     that would remove the need itself. **(to review)** A name that is also
+     the stimulus, such as a film title, is blanked too: the paper's
+     description of the stimulus ("a full-length feature film") is left and
+     carries the need,
    - an acronym the paper puts in parentheses right after a blanked
-     dataset ("[DATASET] (LEMON)"), everywhere in the paper,
+     dataset ("[DATASET-1] (LEMON)"), everywhere in the paper,
 
    and replaces
    - with `[AUTHORS]`: the names in its `Authors` field, as full names
@@ -316,25 +332,26 @@ by an agent.
    from that lab. So these names identify the dataset without being part of
    the need. A need that really is for one lab's data is a known-item
    search, and belongs to the known-item bench.
-2. **A checking agent** (prompt (d) from run A) reads the blanked text as
-   an attacker: it tries to work out which dataset the paper reused. It
+2. **Two checking agents** (prompt (d) from run A), on two different
+   models and independently of each other, read the blanked text as
+   attackers: each tries to work out which dataset the paper reused. Each
    is given the accession numbers, names, authors and institutions that were
    blanked, and nothing else about the datasets. It lists, word for word,
    passages that still name or point to a reused dataset: another name, a
    cohort or study name, a link the code missed, a citation of the paper
    that described the dataset, an author or institution in another
    spelling.
-3. **Code** ([`blanking/apply_check.py`](blanking/apply_check.py)) checks
-   that each listed passage occurs in the blanked text and replaces it with
-   `[DATASET]`. A passage that doesn't occur is ignored and
+3. **Code** ([`blanking/apply_check.py`](blanking/apply_check.py)) takes
+   the union of both lists, checks that each passage occurs in the blanked
+   text and replaces it with `[DATASET]`. A passage that doesn't occur is ignored and
    counted. The agent never edits the text itself.
 
 4. **Recall check.** For 10 papers **(to review)**, drawn by the seed, the
    builder marks by hand, in the unblanked text and without seeing the
    code's or the agent's output, every passage that identifies a reused
    dataset other than by describing the data. Published: the share of
-   marked passages that the code alone blanked, the share code and agent
-   together blanked, and the blanked spans nobody marked (over-blanking).
+   marked passages that the code alone blanked, the share code and each
+   checking agent blanked, the share code and both together blanked, and the blanked spans nobody marked (over-blanking).
    The marks are published at the reveal, so anyone can redo them. This
    measures the blanking, as the LLM-Anonymizer study measured its
    anonymiser against annotated letters (Wiest et al. 2024); it changes no
@@ -361,6 +378,15 @@ for the checking agent: study names written differently from `Name`
 ("Udall cohort"), handles ("PID 21.11101/…") and institutions that are not
 in the sidecars. Many `InstitutionName` values are scanner strings ("CBIC")
 that never appear in a paper.
+
+A rehearsal of the recall check on 10 of these papers, with AI agents
+standing in for the hand marks and for prompt (d), found 96 identifying
+passages: the code alone blanked 46 (48%), code and one checking agent 90
+(94%). What both missed was mostly borderline (a funder, a recruitment
+region, an ethics number); clear misses were a data paper on the dataset's
+annotations and the bare acronym "PIOP". Markers and checker were the same
+model family, so the 94% is likely optimistic; this is why the round uses
+two checking models and human marks.
 
 ## Categories
 
@@ -485,7 +511,7 @@ Run on GitHub, with run A's prompts and tools.
 3. **Deciding pass:** a third call settles pairs where the judges disagree or
    both said unsure. It sees both labels as A and B, in an order fixed by a
    hash, and can use the lookup tools.
-4. **Known-item check:** the paper's own dataset must come out relevant or
+4. **Known-item check:** every dataset in `used` must come out relevant or
    partially relevant. If not, the question goes to the human check.
 5. **Audit of unflagged pairs:** a random sample of 500 pairs **(to review)**
    that no first reader flagged is judged in full. The share that comes out

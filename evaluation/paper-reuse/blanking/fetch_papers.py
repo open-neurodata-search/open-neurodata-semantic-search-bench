@@ -24,7 +24,7 @@ def get(pmcid):
                 return "no full text", b""
         except Exception:
             pass
-        time.sleep(2 * (i + 1))
+        time.sleep(10 * (i + 1))  # Europe PMC refuses connections now and then
     return "failed", b""
 
 
@@ -53,6 +53,9 @@ def main():
                     open(path, "wb").write(data)
             log.write(f"{pmcid}\t{status}\t{len(data)}\t{hashlib.sha256(data).hexdigest() if data else ''}\n")
             print(pmcid, status, len(data), flush=True)
+            log.flush()
+            if not status.endswith("earlier"):
+                time.sleep(0.5)  # be gentle with the server
 
 
 main()

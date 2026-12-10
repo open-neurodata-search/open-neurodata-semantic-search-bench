@@ -13,19 +13,23 @@ The text is the title, abstract, body and back matter. The byline and affiliatio
 out: they say who reused the data, not which data. The blanked text also leaves out the
 reference list: it names data papers and lab authors and isn't needed to write the need.
 
+Each reused dataset gets its own placeholder, [DATASET-1], [DATASET-2], ..., numbered in the
+order the paper first names them; blank_log.jsonl keeps which number is which dataset, so the
+question writer can say which dataset it means without seeing it.
+
 Rules, in this order (PROTOCOL.md, Blanking):
 - citation: an in-text citation of a reference that carries an accession number, an OpenNeuro
   or OpenfMRI link, an OpenNeuro DOI or a DOI from the dataset's own description becomes
-  [DATASET].
+  [DATASET-n].
 - link, doi, accession: OpenNeuro/OpenfMRI dataset links, OpenNeuro DOIs, the DOIs from the
-  dataset's description, and accession numbers with or without a version, become [DATASET].
+  dataset's description, and accession numbers with or without a version, become [DATASET-n].
 - name: the dataset's Name, also without a leading "The" or a trailing "dataset"/"study", and
-  the acronym it gives in parentheses, become [DATASET] where the paper uses them as a name:
+  the acronym it gives in parentheses, become [DATASET-n] where the paper uses them as a name:
   every word of four or more letters capitalised, or a digit, an inner capital or an
   underscore in the match. "Forrest Gump" and "MyConnectome" go; "visual object recognition"
   in running text stays.
 - acronym: an acronym the paper puts in parentheses right after a blanked dataset
-  ("[DATASET] (LEMON)") becomes [DATASET] everywhere.
+  ("[DATASET-1] (LEMON)") becomes [DATASET-n] everywhere.
 - institution: every InstitutionName value in the dataset's files, as a whole phrase,
   becomes [INSTITUTION].
 - authors: each name in the dataset's Authors, as a full name ("Jane Smith", "J. Smith",
@@ -169,9 +173,11 @@ def flat_ws(s):
 
 
 def render(el, blanked, out):
+    """blanked: None for the plain text, else {reference id: placeholder} for the blanked text."""
     tag = local(el.tag)
-    if tag == "xref" and el.get("ref-type") == "bibr" and blanked and blanked & set((el.get("rid") or "").split()):
-        out.append("[DATASET]")
+    rids = [r for r in (el.get("rid") or "").split() if blanked and r in blanked]
+    if tag == "xref" and el.get("ref-type") == "bibr" and rids:
+        out.append(", ".join(dict.fromkeys(blanked[r] for r in rids)))
     elif tag == "ref-list" and blanked is not None:
         pass  # the blanked text leaves the reference list out
     else:
@@ -223,50 +229,67 @@ def sub(rx, token, text, counts, rule, flags=re.I):
 def blank_paper(xml, db):
     root = ET.fromstring(xml)
     raw = xml.decode("utf-8", "replace")
-    found = sorted({"ds" + m for m in ID_IN.findall(raw)})
+    first = {}
+    for m in ID_IN.finditer(raw):
+        first.setdefault("ds" + m.group(1), m.start())
+    found = sorted(first, key=first.get)  # numbered in order of first appearance
+    num = {ds: i + 1 for i, ds in enumerate(found)}
+    tok = lambda ds: f"[DATASET-{num[ds]}]"
     facts = {ds: dataset_facts(db, ds) for ds in found}
-    dois = {d for f in facts.values() for d in f["dois"]}
+    doi_ds = {d: ds for ds, f in facts.items() for d in f["dois"]}
 
-    # reference entries that point to a reused dataset
-    blanked = set()
+    def ds_of(t):
+        """The dataset a piece of text points to: its accession number, else a description DOI."""
+        m = ID_IN.search(t)
+        if m:
+            return "ds" + m.group(1)
+        for d in DOI_IN.findall(t):
+            if clean_doi(d) in doi_ds:
+                return doi_ds[clean_doi(d)]
+        return None
+
+    # reference entries that point to a reused dataset: their in-text citations are blanked
+    blanked = {}
     for ref in root.iter():
-        if local(ref.tag) != "ref" or not ref.get("id"):
-            continue
-        t = flat(ref)
-        if ACC.search(t) or LINK.search(t) or NEURO_DOI.search(t) or \
-                any(clean_doi(d) in dois for d in DOI_IN.findall(t)):
-            blanked.add(ref.get("id"))
+        if local(ref.tag) == "ref" and ref.get("id"):
+            ds = ds_of(flat(ref))
+            if ds in num:
+                blanked[ref.get("id")] = tok(ds)
 
     text = paper_text(root, None)
     out = paper_text(root, blanked)
     counts = Counter()
     counts["citation"] = len(blanked)
-    out = sub(LINK, "[DATASET]", out, counts, "link")
-    out = sub(NEURO_DOI, "[DATASET]", out, counts, "doi")
-    for d in sorted(dois, key=len, reverse=True):
-        out = sub(r"(?:(?:https?://)?(?:dx\.)?doi\.org/|doi:\s*)?" + re.escape(d), "[DATASET]",
+    by_id = lambda m: tok(ds_of(m.group(0)))
+    out = sub(LINK, by_id, out, counts, "link")
+    out = sub(NEURO_DOI, by_id, out, counts, "doi")
+    for d in sorted(doi_ds, key=len, reverse=True):
+        out = sub(r"(?:(?:https?://)?(?:dx\.)?doi\.org/|doi:\s*)?" + re.escape(d), tok(doi_ds[d]),
                   out, counts, "doi")
-    out = sub(ACC, "[DATASET]", out, counts, "accession")
+    out = sub(ACC, by_id, out, counts, "accession")
 
     skipped = []
-    names = sorted({v for f in facts.values() if f["name"] for v in name_variants(f["name"])},
-                   key=len, reverse=True)
-    for name in names:
+    names = sorted({(v, ds) for ds, f in facts.items() if f["name"] for v in name_variants(f["name"])},
+                   key=lambda x: (-len(x[0]), x))
+    for name, ds in names:
         kept = Counter()
-        def repl(m):
+        def repl(m, t=tok(ds)):
             if used_as_name(m.group(0)):
                 counts["name"] += 1
-                return "[DATASET]"
+                return t
             kept[m.group(0)] += 1
             return m.group(0)
         out = re.sub(phrase(name), repl, out, flags=re.I)
         for k, n in kept.items():
             skipped.append({"rule": "name", "value": k, "times": n, "why": "not used as a name"})
 
-    # an acronym the paper gives right after a blanked dataset: "[DATASET] (LEMON)"
-    for acr in sorted(set(re.findall(r"\[DATASET\]\)?\s*\(([A-Z][A-Za-z0-9-]*[A-Z0-9][A-Za-z0-9-]*)\)", out))):
+    # an acronym the paper gives right after a blanked dataset: "[DATASET-1] (LEMON)"
+    acrs = {}
+    for n, acr in re.findall(r"\[DATASET-(\d+)\]\)?\s*\(([A-Z][A-Za-z0-9-]*[A-Z0-9][A-Za-z0-9-]*)\)", out):
         if sum(ch.isupper() for ch in acr) >= 2:
-            out = sub(r"(?<!\w)" + re.escape(acr) + r"(?!\w)", "[DATASET]", out, counts, "acronym", flags=0)
+            acrs.setdefault(acr, n)
+    for acr, n in sorted(acrs.items()):
+        out = sub(r"(?<!\w)" + re.escape(acr) + r"(?!\w)", f"[DATASET-{n}]", out, counts, "acronym", flags=0)
 
     insts = sorted({i for f in facts.values() for i in f["institutions"]}, key=len, reverse=True)
     for inst in insts:
@@ -286,6 +309,7 @@ def blank_paper(xml, db):
 
     return text, out, {
         "datasets": found,
+        "placeholders": {tok(ds): ds for ds in found},
         "not_in_table": [ds for ds in found if not facts[ds]["in_table"]],
         "replaced": dict(counts),
         "skipped": skipped,

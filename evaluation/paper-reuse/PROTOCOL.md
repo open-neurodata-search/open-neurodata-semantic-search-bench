@@ -158,7 +158,9 @@ copies what is in the files without interpreting it, specified in
 > about its choice, or from what its analysis could not have been done
 > without. It may include what they needed before the search, such as a
 > minimum number of participants or a standard protocol, but not details
-> that only describe the dataset they ended up with. If the paper gives no
+> that only describe the dataset they ended up with. A number or threshold
+> goes in only if the paper states it as a requirement; where the paper
+> only says "large" or "many", the need says so too. If the paper gives no
 > reason and its analysis implies none, or no dataset was analysed, write
 > no question and say why. Write one question for each distinct need the paper shows, at most three. (b) Decide for a dataset
 > whether it meets such a need: relevant, partially relevant, not relevant
@@ -204,11 +206,17 @@ answer. A dataset the paper only mentions or cites is not: the writer says
 for each question which datasets were analysed, with a quote, and only
 those are known right answers (`used`, below).
 
-- **Search:** the Europe PMC REST API, for open-access papers whose full text
-  names OpenNeuro, OpenfMRI or an OpenNeuro DOI
-  ([`blanking/search_papers.py`](blanking/search_papers.py); on 2026-12-10
-  this found 1,863 papers, 1,773 with a PMCID). The list of PMCIDs, with
-  the query, the hit count and the date, is attested before the draw.
+- **Search:** every paper that meets the criteria is taken; there is no
+  sampling of papers, so nothing is chosen. The Europe PMC REST API lists
+  open-access papers whose full text names OpenNeuro, OpenfMRI or an
+  OpenNeuro DOI, or holds a token starting with `ds0`
+  ([`blanking/search_papers.py`](blanking/search_papers.py)). The second
+  part is needed because Europe PMC doesn't search inside link targets:
+  in a sample of 30 papers matching only `ds0*`, 18 reused an OpenNeuro
+  dataset and named it only in a link. The wide query also catches other
+  "DS0…" strings; code drops those papers, since a paper without a
+  catalogue dataset stops after blanking. The list of PMCIDs, with the
+  query, the hit count and the date, is attested before the draw.
 - **Full text:** the JATS XML of each paper, latest version, from the PMC
   open-access bucket that NCBI publishes on Amazon S3 (`pmc-oa-opendata`);
   from Europe PMC only for a paper that isn't in the bucket
@@ -290,6 +298,11 @@ Engines are semantic search engines, so every engine gets each question as
 they need:
 
 > I need resting-state EEG from adults with depression and from healthy controls.
+
+The sentence is short, as a searcher would type it. The details a judge
+needs to decide a dataset (trial-level files, required scans, sample
+limits the paper states) go into `relevant_if` and `partially_if`, not
+into the sentence.
 
 Other fields:
 
@@ -722,9 +735,9 @@ BIDS-Eye, or of any engine, needs a new round with new papers.
 - **Same model family.** The agents and judges are Claude models, and
   BIDS-Eye was developed with Claude. The human check and the sensitivity
   check measure how much the labels depend on the model and the wording.
-- **Only open-access papers in Europe PMC** that name OpenNeuro or
-  OpenfMRI in words or by DOI (a paper giving only an accession number is
-  missed), only OpenNeuro, only needs that
+- **Only open-access papers in Europe PMC with a PMCID.** Papers that are
+  not open access (about a fifth of those naming OpenNeuro) and preprints
+  without a PMCID are missed. Only OpenNeuro, only needs that
   led to a dataset. Needs nobody could meet are not in the set.
 - **No searches by author or lab.** Blanking removes them on purpose. Real
   searchers do ask for "datasets from lab X"; other benches (search logs,

@@ -1,4 +1,10 @@
-"""List open-access papers in Europe PMC whose full text names OpenNeuro or OpenfMRI.
+"""List open-access papers in Europe PMC whose full text names OpenNeuro or OpenfMRI, or holds a
+token starting with "ds0" (an accession number such as ds000030).
+
+The second part matters: Europe PMC's text search doesn't look inside link targets, and many
+papers name OpenNeuro only in a link (openneuro.org/datasets/ds003061). In a sample of 30 papers
+that matched only "ds0*", 18 reused an OpenNeuro dataset. The rest match other "DS0..." strings;
+code drops them later, as a paper without a catalogue dataset stops after blanking.
 
 Usage: search_papers.py out.txt
 Writes one PMCID per line, sorted, with the query and the hit count as '#' comments.
@@ -6,7 +12,7 @@ Writes one PMCID per line, sorted, with the query and the hit count as '#' comme
 import json, sys, time, urllib.parse, urllib.request
 
 URL = "https://www.ebi.ac.uk/europepmc/webservices/rest/search"
-QUERY = '("openneuro" OR "openfmri" OR "10.18112/openneuro") AND OPEN_ACCESS:y AND IN_EPMC:y'
+QUERY = '("openneuro" OR "openfmri" OR "10.18112/openneuro" OR ds0*) AND OPEN_ACCESS:y AND IN_EPMC:y'
 
 
 def page(cursor):

@@ -165,6 +165,18 @@ Feeds: (1) headline score as mean over a fixed variant set; (2) whether the roun
 | 2026-12-11 | conditions matching the evaluative pattern in final | 13 conditions | 0 | rulestest4/*/final.yaml |
 | 2026-12-11 | cost | 7 calls | $2.11 | rulestest4/run.py |
 
+## v4 regeneration, second run (rulestest4b/: bare magnitude secondary, no named datasets, positive kinds, level_ok)
+
+| date | what | n | value | report |
+|---|---|---|---|---|
+| 2026-12-11 | retry A hits: per-person / name-like token / bare magnitude in core | 2 papers | 1 / 0 / 0 | rulestest4b/*/fails_A.json |
+| 2026-12-11 | checker verdicts: keep / generalise / delete | 24 conditions | 21 / 3 / 0 | rulestest4b/*/check_c1.raw |
+| 2026-12-11 | checker level_ok other than yes | 24 conditions | 2 | rulestest4b/*/check_c1.raw |
+| 2026-12-11 | questions dropped by checker too_broad | 3 questions | 1 | rulestest4b/*/final.yaml |
+| 2026-12-11 | final questions; core / secondary conditions | 2 questions | 11 / 6 | rulestest4b/*/final.yaml |
+| 2026-12-11 | name check on v2 and v3 questions (false positives, all one disease abbreviation) | 336 texts | 4 | rulestest4/run.py |
+| 2026-12-11 | cost | 6 calls | $2.28 | rulestest4/run.py |
+
 ## Hard pairs, part 1: cross pairs (judge3/, used datasets of the 23 v3 questions, first readers Opus + Sonnet medium)
 
 | date | what | n | value | report |
@@ -191,3 +203,4 @@ Feeds: (1) headline score as mean over a fixed variant set; (2) whether the roun
 | 2026-12-11 | phrase/ comparison v2, three arms | 165 | $4.67 |
 | 2026-12-11 | judge3/ cross-pair first readers | 50 | $5.09 |
 | 2026-12-11 | rulestest4/ v4 regeneration, 2 papers | 7 | $2.11 |
+| 2026-12-11 | rulestest4b/ v4 regeneration, second run, 2 papers | 6 | $2.28 |

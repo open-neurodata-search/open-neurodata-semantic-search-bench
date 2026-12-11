@@ -4,7 +4,11 @@ before (big2/<p>/<p>.checked.txt). Flow as rulestest2, with these v4 changes:
   - field checks add in_sentence (yes/no; a secondary condition may not be in the sentence).
   - code marks a question with a single core condition for the checker ("code_mark"); it never drops it.
   - the writer's no_question note goes to the checker ("writer_note"), which may answer too_broad from it.
-  - one checker call (c1), acted on; too_broad=yes or own_data=yes drops the question.
+  - one checker call (c1), acted on; too_broad=yes or own_data=yes drops the question; level_ok changes go to retry B.
+  - bare magnitude ("large", "many", no number) in a core condition: retry A, then code moves it to secondary.
+  - a token that looks like a dataset name (capitals or letters with digits, not a listed technical term) in a
+    sentence or condition: retry A, then code drops the condition (the question, if in the sentence). Logged.
+OUTDIR selects the output folder (default rulestest4).
 Writer: Opus medium. Checker: CHECK_MODEL (fable), CHECK_EFFORT (high). Never overwrites.
 Usage: python3 run.py [PMC...] | --plan
 """
@@ -14,7 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 import yaml
 
 RUNS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-OUT = f"{RUNS}/rulestest4"
+OUT = f"{RUNS}/" + os.environ.get("OUTDIR", "rulestest4")
 BLANK = "/home/paul_johannssen/Desktop/open-neurodata-semantic-search-bench/evaluation/paper-reuse/blanking"
 TASK = open(f"{RUNS}/qgen/task_a_rules_v4.txt").read()
 CHECK = open(f"{RUNS}/qgen/check_rules_v4.txt").read()
@@ -109,10 +113,17 @@ def render(d, run, checked, src=None, dest=None, drop_q=()):
     for qi, q in enumerate(kept.get("questions") or [], 1):
         if qi in drop_q:
             dropped.append({"question_dropped": q.get("sentence"), "reason": drop_q[qi]}); continue
+        if name_like(q.get("sentence")):
+            dropped.append({"question_dropped": q.get("sentence"), "reason": "sentence names " + ", ".join(name_like(q.get("sentence")))})
+            continue
         conds = []
         for c in q.get("conditions") or []:
             if not isinstance(c, dict):
                 dropped.append(c); continue
+            if name_like(c.get("text")):
+                dropped.append(dict(c, reason="names " + ", ".join(name_like(c.get("text"))))); continue
+            if bare(c):
+                c = dict(c, level="secondary", demoted_by_code="bare magnitude")
             ok = (c.get("quote") and cq.found(c["quote"], text) and c.get("test") in ("stated", "necessary")
                   and c.get("level") in ("core", "secondary") and (c.get("test") != "necessary" or c.get("step")))
             (conds if ok else dropped).append(c)
@@ -164,6 +175,31 @@ assert len(PATS) == len(PROBLEM)
 PAT = [re.compile(p, re.I) for p in PATS]
 
 
+BARE = re.compile(r"\b(large|larger|largest|large-scale|big|biggish|many|numerous|small|small-scale|smaller|few)\b", re.I)
+MAGN = re.compile(r"\d|\b(dozens?|hundreds?|thousands?|millions?)\b", re.I)
+TECH = set("""fMRI MRI EEG MEG iEEG ECoG sEEG BOLD DWI DTI HARDI PET SPECT fNIRS NIRS EMG ECG EKG EOG LFP MUA
+T1 T2 T1w T2w T2star PD FLAIR SWI ASL CBF EPI MPRAGE MP2RAGE TR TE TI 1.5T 3T 7T 9.4T ADHD ASD MDD PTSD OCD
+BPD MCI AD PD MS ALS TBI HC IQ BIDS HED NIfTI DICOM EDF BDF GLM ICA ROI HRF MNI TMS tDCS tACS DBS CT ERP
+SSVEP P300 N400 N170 MMN BCI CSF RSN DMN fALFF ReHo REM NREM SpO2 GSR EDA HR HRV DOI ID IDs
+CS US UCS ISI ITI SOA RT DSM ICD ICD-10 L1 L2 I II III IV V""".split())
+
+
+def name_like(t):
+    """Tokens that look like a dataset, cohort or study name."""
+    out = []
+    for tok in re.findall(r"[A-Za-z][A-Za-z0-9]*", str(t or "")):
+        caps = sum(ch.isupper() for ch in tok)
+        if (caps >= 2 or (re.search(r"[A-Za-z]", tok) and re.search(r"\d", tok) and caps >= 1)) and tok not in TECH \
+                and tok.rstrip("s") not in TECH:
+            out.append(tok)
+    return out
+
+
+def bare(c):
+    t = str(c.get("text") or "")
+    return c.get("level") == "core" and BARE.search(t) and not MAGN.search(t)
+
+
 def pattern_hits(doc):
     hits = []
     for i, q in enumerate(doc.get("questions") or []):
@@ -174,6 +210,15 @@ def pattern_hits(doc):
                 m = pat.search(str(t or ""))
                 if m:
                     hits.append({"question": i + 1, "where": where, "text": t, "problem": prob.format(m=m.group(0))})
+            for tok in name_like(t):
+                hits.append({"question": i + 1, "where": where, "text": t, "problem":
+                             f"'{tok}' may name a dataset, cohort or study: no sentence or condition names one; if it "
+                             "is a technical term, write it out"})
+        for j, c in enumerate(q.get("conditions") or []):
+            if isinstance(c, dict) and bare(c):
+                hits.append({"question": i + 1, "where": f"condition {j + 1}", "text": c.get("text"), "problem":
+                             "a bare magnitude ('large', 'many') without the paper's own number is secondary, never "
+                             "core; make it secondary, or give the magnitude in the paper's own words"})
     return hits
 
 
@@ -229,7 +274,8 @@ def paper(p, kind):
             if (q.get(k) or {}).get("answer") == "yes":
                 drop_q[q["question"]] = f"checker c1 {k}: {(q.get(k) or {}).get('why', '')}"
     acts = [(q["question"], c) for q in chk.get("questions", []) for c in q.get("conditions", [])
-            if c.get("verdict") in ("generalise", "delete") and q["question"] not in drop_q]
+            if (c.get("verdict") in ("generalise", "delete") or c.get("level_ok", "yes") != "yes")
+            and q["question"] not in drop_q]
     if not acts:
         render(d, run, checked, dest=f"{d}/final.yaml", drop_q=drop_q)
         return p, len(fin["questions"]), len(fin["questions"]) - len(drop_q)
@@ -237,11 +283,12 @@ def paper(p, kind):
         yaml.safe_dump({k: v for k, v in fin.items() if k != "dropped_by_code"} | {"questions": [
             {k: v for k, v in q.items() if k not in ("relevant_if", "partially_if")} for q in fin["questions"]]},
             open(f"{d}/before_B.yaml", "w"), allow_unicode=True, sort_keys=False, width=1000)
-    verdicts = [{"question": qi, **{k: c.get(k) for k in ("condition", "verdict", "why", "broader", "test", "step", "quote")
+    verdicts = [{"question": qi, **{k: c.get(k) for k in ("condition", "verdict", "level_ok", "why", "broader", "test", "step", "quote")
                                      if c.get(k)}} for qi, c in acts]
     fb = ("A checker read the paper and your conditions. Apply its verdicts below: remove each condition marked "
           "delete; replace each condition marked generalise with the broader kind it gives, using its test, step "
-          "and quote (you may word the kind better, but it stays a kind, not an instance). Leave every other "
+          "and quote (you may word the kind better, but it stays a kind, not an instance); where level_ok says the "
+          "level should change, change it. Leave every other "
           "condition unchanged. Questions and conditions are numbered from 1 in the order of your answer. Then "
           "make the sentence name only core conditions that are still there, and mark them in_sentence. Give the whole YAML again." +
           (" Leave out these questions, which the checker found too broad or the authors' own data: "

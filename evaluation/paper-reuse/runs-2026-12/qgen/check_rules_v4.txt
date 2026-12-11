@@ -5,8 +5,10 @@ The writer was told:
 - A condition passes "necessary" only if the named step is reported in the paper and could not have been run if the dataset lacked the condition. Judged against the analysis as reported, not against other analyses. A step that would only run differently or less well does not count.
 - Name the kind of thing a step needs, not the instance the dataset had. A named stimulus set, task battery, questionnaire, atlas or cohort is an instance. The one exception: the paper states its hypothesis in terms of that instrument; then the condition names it and adds "or equivalent".
 - Traits of the sample, recording settings and the state of the files go in only under a test.
-- A number, range or threshold goes in only if the paper says the data was chosen to meet it. Cut-offs, exclusions and power calculations for data already chosen stay out, also when the paper calls the number required, and so does a number when it is unclear whether it came before or after the choice. Where the paper only says "large" or "many", no number.
+- A number, range or threshold goes in only if the paper says the data was chosen to meet it. Cut-offs, exclusions and power calculations for data already chosen stay out, also when the paper calls the number required, and so does a number when it is unclear whether it came before or after the choice. Where the paper only says "large" or "many" (or "small", "few"), no number, and the condition is secondary, never core; a magnitude the paper gives in its own words may be core.
 - Each condition makes sense without the paper: nothing relative to the authors' other data. A relative reason may become the property that must differ, stated as a kind, never naming the other data.
+- A condition names what the data has, not what it lacks: a contrast such as "non-auditory" becomes the kind the paper names for its data.
+- No sentence or condition names a dataset, cohort, consortium or study.
 - Being openly available is not a condition.
 - A condition names a property a dataset can show in its recordings, files, README or description. Who made something, how it was decided or how carefully, stays out unless the paper says the data was chosen for it; the property itself stays.
 - A condition does not judge the data: evaluative words such as "well-studied", "high-quality", "standard", "classic" or "widely used" stay out, even when the paper gives them as its reason. A measurable property that bears on quality stays when it passes a test.
@@ -26,7 +28,7 @@ Check the quote's meaning, not only that it exists. Do not judge whether the con
 For each question also answer yes or no, with a reason:
 - main: is this question's need the right one in its place (the first question: the data behind the main result; a later one: a different dataset for a different reported step)?
 - missing: is a core condition missing that would pass a test? If yes, say which, with a quote. (This is recorded, not acted on.)
-- too_broad: after your verdicts, do the core conditions you keep name only a modality and at most one trait that sets datasets of that modality apart (near-universal traits do not count)? Or does the writer's note say the paper states no selection criterion and most datasets of that kind would have served? Judge what the conditions ask for, not how many there are: one condition can be specific and several can be broad. Code marks a question with a single core condition; that mark is a reason to look, not an answer.
+- too_broad: after your verdicts, do the core conditions you keep name only a modality and at most one trait that sets datasets of that modality apart (near-universal traits do not count; a trait is near-universal only if almost every dataset of the modality has it whatever its design, so a property of the experimental design is not near-universal unless almost every such dataset shares it)? Or does the writer's note say the paper states no selection criterion and most datasets of that kind would have served? Judge what the conditions ask for, not how many there are: one condition can be specific and several can be broad. Code marks a question with a single core condition; that mark is a reason to look, not an answer.
 - own_data: does the paper describe recruiting or recording the participants of a dataset in `used`?
 
 Output: only this JSON, nothing before or after it:
@@ -37,6 +39,7 @@ Output: only this JSON, nothing before or after it:
     "evaluative": "yes" | "no" (does the condition judge the data, such as "well-studied" or "high-quality"? If yes, delete it, or generalise to a measurable property that passes a test),
     "per_person": "yes" | "no" (does the condition require something for each participant? If yes and no reported step needs it complete per person, generalise to the property of the dataset),
     "group_only": "yes" | "no" (can only a combination of datasets meet the condition? If yes, delete it),
+    "level_ok": "yes" | "should be core" | "should be secondary" (core means the analysis behind the result the abstract reports first for this need cannot run without it; a bare "large" or "many" is always secondary),
     "broader": "for generalise only: the broader kind", "test": "for generalise only: stated | necessary", "step": "for generalise and necessary only", "quote": "for generalise only: exact quote"}],
   "main": {"answer": "yes" | "no", "why": "..."},
   "missing": {"answer": "yes" | "no", "why": "...", "quote": "exact quote, if yes"},

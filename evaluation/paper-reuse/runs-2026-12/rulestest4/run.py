@@ -9,7 +9,9 @@ before (big2/<p>/<p>.checked.txt). Flow as rulestest2, with these v4 changes:
     A bare magnitude word anywhere in a sentence: retry A (flag only; counted if it remains).
   - a token that looks like a dataset name (capitals or letters with digits, not a listed technical term) in a
     sentence or condition: retry A, then code drops the condition (the question, if in the sentence). Logged.
-OUTDIR selects the output folder (default rulestest4).
+OUTDIR selects the output folder (default rulestest4). Resumable: every call is a file, reused on the next run;
+a failed call, the usage limit, or MAXUSD (new spend per run) stops a paper before anything final is written;
+rerunning the same command continues. Papers run in a seeded random order; status.json says which are done.
 Writer: Opus medium. Checker: CHECK_MODEL (fable), CHECK_EFFORT (high). Never overwrites.
 Usage: python3 run.py [PMC...] | --plan
 """
@@ -31,10 +33,24 @@ spec = importlib.util.spec_from_file_location("check_quotes", f"{BLANK}/check_qu
 cq = importlib.util.module_from_spec(spec); spec.loader.exec_module(cq)
 
 
+class Halt(Exception):
+    """A call failed, hit the usage limit, or the budget is spent: the paper stops here and resumes next run."""
+
+
+STATE = {"stop": None, "spent": 0.0}
+LOCK = __import__("threading").Lock()
+MAXUSD = float(os.environ.get("MAXUSD", "1e9"))
+
+
 def claude(model, effort, prompt, path, cache):
-    """One CLI call; output kept in path (JSON) and reused if it exists."""
+    """One CLI call; output kept in path (JSON) and reused if it exists. Raises Halt instead of returning nothing."""
     if os.path.exists(path):
         return json.load(open(path))["result"]
+    with LOCK:
+        if STATE["stop"]:
+            raise Halt(STATE["stop"])
+        if STATE["spent"] >= MAXUSD:
+            STATE["stop"] = f"budget ${MAXUSD:.2f} reached"; raise Halt(STATE["stop"])
     env = dict(os.environ, CLAUDE_EFFORT=effort)
     env.pop("FORCE_PROMPT_CACHING_5M", None); env.pop("DISABLE_PROMPT_CACHING", None)
     env["FORCE_PROMPT_CACHING_5M" if cache else "DISABLE_PROMPT_CACHING"] = "1"
@@ -46,11 +62,18 @@ def claude(model, effort, prompt, path, cache):
             d = json.loads(r.stdout)
             if not d.get("is_error") and d.get("result", "").strip():
                 json.dump(d, open(path, "w"))
+                with LOCK:
+                    STATE["spent"] += d.get("total_cost_usd", 0) or 0
                 return d["result"]
         except Exception:
             pass
-        open(path + ".err", "w").write((r.stderr or r.stdout)[-500:])
-    return ""
+        msg = (r.stderr or r.stdout)[-500:]
+        open(path + ".err", "w").write(msg)
+        if re.search(r"usage limit|rate limit|limit reached|reset", msg, re.I):
+            with LOCK:
+                STATE["stop"] = "usage limit: " + msg.strip()[-200:]
+            raise Halt(STATE["stop"])
+    raise Halt(f"call failed 3 times: {os.path.basename(path)}")
 
 
 def fence(s):
@@ -318,9 +341,25 @@ if "--plan" in sys.argv:
     print(f"{len(rows)} papers: writer {len(rows)} Opus medium (+ retry A, + retry B where the checker acts), "
           f"checker {len(rows)} {CHECK_MODEL} {CHECK_EFFORT} (fewer where no question)")
     sys.exit()
+__import__("random").Random(20261211).shuffle(rows)  # a partial run is a random subset
+
+
+def safe(r):
+    try:
+        return paper(r[0], r[1]) + ("done",)
+    except Halt as e:
+        return r[0], None, None, f"incomplete ({e})"
+
+
+status = {}
 with ThreadPoolExecutor(int(os.environ.get("PAR", "4"))) as ex:
-    for p, n1, n2 in ex.map(lambda r: paper(r[0], r[1]), rows):
-        print("done", p, "questions before checker", n1, "final", n2, flush=True)
+    for p, n1, n2, st in ex.map(safe, rows):
+        status[p] = st
+        print(st.split(" (")[0], p, "questions before checker", n1, "final", n2, flush=True)
+json.dump(status, open(f"{OUT}/status.json", "w"), indent=1)
+inc = [p for p, st in status.items() if st != "done"]
+print(f"{len(status) - len(inc)} done, {len(inc)} incomplete; new spend this run ${STATE['spent']:.2f}"
+      + (f"; stopped: {STATE['stop']}" if STATE["stop"] else "") + (". Rerun the same command to resume." if inc else ""))
 cost = sum(json.load(open(f)).get("total_cost_usd", 0) or 0 for r in rows for f in __import__("glob").glob(f"{OUT}/{r[0]}/*.json")
            if "total_cost_usd" in open(f).read())
 print(f"cost ${cost:.2f}")

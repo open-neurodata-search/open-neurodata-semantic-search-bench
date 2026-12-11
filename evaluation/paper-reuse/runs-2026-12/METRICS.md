@@ -189,6 +189,23 @@ Feeds: (1) headline score as mean over a fixed variant set; (2) whether the roun
 | 2026-12-11 | level check (level_ok) changed a condition's level, rulestest4b + 4c | 45 conditions | 2 | rulestest4b, rulestest4c |
 | 2026-12-11 | papers dropped for a generic need (one by human rating, one by the v4 checker); of these, methods papers | 2 | 2 | rules/condition_rules.md 5.5 |
 
+## v4 on the development papers (rulestest5/, against v3 finals)
+
+| date | what | n | value | report |
+|---|---|---|---|---|
+| 2026-12-11 | questions v3 / v4 | 29 papers | 23 / 18 | rulestest5/report.md |
+| 2026-12-11 | papers with a question v3 / v4 | 29 papers | 21 / 17 | rulestest5/report.md |
+| 2026-12-11 | conditions per question v3 / v4 | 29 papers | 6.2 / 7.0 | rulestest5/report.md |
+| 2026-12-11 | questions dropped by checker: too_broad / own_data | 29 papers | 1 / 0 | rulestest5/report.md |
+| 2026-12-11 | dropped by code: question (name in sentence) / condition (name) | 29 papers | 0 / 0 | rulestest5/report.md |
+| 2026-12-11 | retry A hits: comparative / per-person / evaluative / name / bare in core / bare in sentence | 29 papers | 0 / 7 / 0 / 7 / 0 / 1 | rulestest5/report.md |
+| 2026-12-11 | checker verdicts keep / generalise / delete; level changed | 140 conditions | 111 / 22 / 7; 6 | rulestest5/report.md |
+| 2026-12-11 | final: demoted by code / secondary in sentence / bare word in sentence / single core | 18 questions | 0 / 0 / 0 / 0 | rulestest5/report.md |
+| 2026-12-11 | cost | 70 calls | $21.26 | rulestest5/report.md |
+| 2026-12-11 | papers losing their question under v4: intended (no stated reason, generic method need) / over-drop (one rare trait, a diagnosis or a paradigm, counted as broad) — reading by Claude | 4 papers | 2 / 2 | rulestest5/report.md |
+| 2026-12-11 | of the lost papers, methods papers | 4 papers | 2 | rulestest5/report.md |
+| 2026-12-11 | retry A name-like hits that were technical terms (false positives), all resolved by writing the term out | 7 hits | 7 | rulestest5/*/fails_A.json |
+
 ## Hard pairs, part 1: cross pairs (judge3/, used datasets of the 23 v3 questions, first readers Opus + Sonnet medium)
 
 | date | what | n | value | report |
@@ -217,3 +234,4 @@ Feeds: (1) headline score as mean over a fixed variant set; (2) whether the roun
 | 2026-12-11 | rulestest4/ v4 regeneration, 2 papers | 7 | $2.11 |
 | 2026-12-11 | rulestest4b/ v4 regeneration, second run, 2 papers | 6 | $2.28 |
 | 2026-12-11 | rulestest4c/ v4 regeneration, third run, 1 paper | 4 | $1.87 |
+| 2026-12-11 | rulestest5/ v4 on the 29 development papers | 70 | $21.26 |

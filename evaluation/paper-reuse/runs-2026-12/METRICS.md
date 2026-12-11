@@ -206,6 +206,14 @@ Feeds: (1) headline score as mean over a fixed variant set; (2) whether the roun
 | 2026-12-11 | of the lost papers, methods papers | 4 papers | 2 | rulestest5/report.md |
 | 2026-12-11 | retry A name-like hits that were technical terms (false positives), all resolved by writing the term out | 7 hits | 7 | rulestest5/*/fails_A.json |
 
+## v4 rare-trait fix: rerun of the development papers without a v4 question (rulestest5b/)
+
+| date | what | n | value | report |
+|---|---|---|---|---|
+| 2026-12-11 | papers given a question: over-drops restored / intended drops kept / other papers without a question that gained one | 12 papers | 2 of 2 / 2 of 2 / 0 of 8 | rulestest5b/*/final*.yaml |
+| 2026-12-11 | v4 development set after the fix: questions / papers with a question | 29 papers | 20 / 19 | rulestest5, rulestest5b |
+| 2026-12-11 | cost | 16 calls | $3.31 | rulestest4/run.py |
+
 ## Hard pairs, part 1: cross pairs (judge3/, used datasets of the 23 v3 questions, first readers Opus + Sonnet medium)
 
 | date | what | n | value | report |
@@ -235,3 +243,4 @@ Feeds: (1) headline score as mean over a fixed variant set; (2) whether the roun
 | 2026-12-11 | rulestest4b/ v4 regeneration, second run, 2 papers | 6 | $2.28 |
 | 2026-12-11 | rulestest4c/ v4 regeneration, third run, 1 paper | 4 | $1.87 |
 | 2026-12-11 | rulestest5/ v4 on the 29 development papers | 70 | $21.26 |
+| 2026-12-11 | rulestest5b/ v4 rare-trait fix, 12 papers | 16 | $3.31 |

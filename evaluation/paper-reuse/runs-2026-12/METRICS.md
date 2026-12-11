@@ -1,3 +1,5 @@
+> Question text, condition text and dataset roles stay out of this file: it is published, and some dry-run papers stay in the round's pool.
+
 # Metrics log
 
 Every measured number from the paper-reuse runs, one row per measurement, newest last. A run that produces a metric adds a row here in the same step; nothing is overwritten. Costs are API-equivalent (Max 5x subscription, drawn from the weekly limit). The report column names the file with the details.
@@ -63,7 +65,24 @@ Kappa is Cohen's kappa. Intervals are 95%: Wilson, and a paper-cluster bootstrap
 | 2026-12-11 | change 4: named_instance=yes (kept/generalised/deleted); 'or equivalent' final | 1 (1/0/0); 1 | rulestest2/counters.json |
 | 2026-12-11 | change 5: missing=yes (logged only) | 3 | rulestest2/counters.json |
 | 2026-12-11 | retries A / B | 2 / 17 | rulestest2/counters.json |
-| 2026-12-11 | harm narrowing details (from big2) in papers that still give a question: gone / still there | 14 / 2 of 16 (left: English–Spanish bilinguals, stated and kept; visual CS, from a generalise verdict); 9 more went with dropped questions | read by hand from final.yaml |
+| 2026-12-11 | harm narrowing details (from big2) in papers that still give a question: gone / still there | 14 / 2 of 16 (one kept as stated, one brought back by a generalise verdict); 9 more went with dropped questions | read by hand from final.yaml |
+
+## Labelling stage 1 (judge1/, 1 question, 16 datasets, per-condition judges Opus + Sonnet medium, decider Opus)
+
+| date | what | n | value | report |
+|---|---|---|---|---|
+| 2026-12-11 | can't tell, condition 1 (core) | 32 answers | 0 (0%) | judge1/report.md |
+| 2026-12-11 | can't tell, condition 2 (core) | 32 answers | 0 (0%) | judge1/report.md |
+| 2026-12-11 | can't tell, condition 3 (core) | 32 answers | 3 (9%) | judge1/report.md |
+| 2026-12-11 | can't tell, condition 4 (core) | 32 answers | 1 (3%) | judge1/report.md |
+| 2026-12-11 | can't tell, condition 5 (core) | 32 answers | 0 (0%) | judge1/report.md |
+| 2026-12-11 | can't tell, condition 6 (secondary) | 32 answers | 0 (0%) | judge1/report.md |
+| 2026-12-11 | condition answers opus vs sonnet | 96 | 96%, kappa 0.92 | judge1/report.md |
+| 2026-12-11 | labels opus vs sonnet | 16 pairs | 88%, kappa 0.67 | judge1/report.md |
+| 2026-12-11 | pairs sent to decider | 16 | 3 | judge1/report.md |
+| 2026-12-11 | final labels | 16 | {'partially_relevant': 1, 'unsure': 2, 'not_relevant': 12, 'relevant': 1} | judge1/report.md |
+| 2026-12-11 | known item (the used dataset) | 1 | partially_relevant | judge1/report.md |
+| 2026-12-11 | first-reader misses (relevant or partial, unflagged) | 16 | 0 | judge1/report.md |
 
 ## Cost
 
@@ -75,3 +94,4 @@ Kappa is Cohen's kappa. Intervals are 95%: Wilson, and a paper-cluster bootstrap
 | 2026-12-11 | rulestest/ | 102 | $22.07 |
 | 2026-12-11 | fablerev/ run b (same input as run a) | 22 | $7.21 |
 | 2026-12-11 | rulestest2/ | 90 | $23.45 |
+| 2026-12-11 | judge1/ stage 1 | 66 | $11.62 |

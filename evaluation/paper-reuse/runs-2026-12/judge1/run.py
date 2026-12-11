@@ -1,7 +1,7 @@
 """Labelling dry run, stage 1: one question, 16 datasets, per-condition judges.
 
-Question: rulestest2/PMC12137808 q1 (seizure iEEG; used dataset ds003029). Datasets and the role I guessed
-for each before any label: datasets.tsv. Metadata: mirror/ (fetch_meta.py, pinned tag and hexsha per
+Question: one rulestest2 question (path below). Datasets and the role guessed for each before any label:
+datasets.tsv (not published: it names the question's used dataset). Metadata: mirror/ (fetch_meta.py, pinned tag and hexsha per
 dataset in mirror/fetch_log.json), meta.sqlite (build_table.py), cards/ (render_card.py); code copied from
 branch cards-ci at code/FROM_COMMIT, pybids 0.18.1 in .venv.
 

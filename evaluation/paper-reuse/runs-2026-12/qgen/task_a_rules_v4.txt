@@ -26,7 +26,7 @@ The sentence is short, as a searcher would type it. It names the main core condi
 
 A need that no single dataset can meet, because the authors combined datasets for it and no single one holds everything the need requires, gives no question if its core conditions need the combination; if only a secondary condition needs it, leave that condition out. Either way, list it under `group_needs`.
 
-Write no question, and say why, if: the paper gives no reason and its analysis implies none; no dataset was analysed; the only dataset is the authors' own; the authors needed one particular dataset, for example to reproduce a published result on the same data; or nearly any dataset of that kind would have served, which is the case when the conditions left name only a modality and at most one broad trait.
+Write no question, and say why, if: the paper gives no reason and its analysis implies none; no dataset was analysed; the only dataset is the authors' own; the authors needed one particular dataset, for example to reproduce a published result on the same data; or nearly any dataset of that kind would have served. Judge that on the core conditions only: it is the case when they name only a modality and at most one trait that sets datasets of that modality apart. A trait that almost every dataset of the modality has, such as adult participants or a 3 T scanner, does not count as one. If you find that the paper states no criterion for choosing the data and that most datasets of that kind would have served, write no question, even if the analysis implies some conditions.
 
 Output: only this YAML, nothing before or after it:
 

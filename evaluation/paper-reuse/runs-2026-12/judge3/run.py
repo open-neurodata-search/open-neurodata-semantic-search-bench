@@ -64,7 +64,9 @@ if "--flags" in sys.argv or "--first" in sys.argv:
             got[m] = {int(x) for x in (r or {}).get("might_meet", []) if str(x).isdigit()}
         for i, (qid, _, used) in enumerate(QS, 1):
             f = {m: i in got[m] for m in got}
-            rows.append({"question": qid, "dataset": ds, "own": ds in used, "flags": f})
+            who = [m for m in f if f[m]]
+            rows.append({"question": qid, "dataset": ds, "own": ds in used, "flags": f,
+                         "readers": "both" if len(who) == 2 else (who[0] if who else "none")})
     json.dump(rows, open(f"{H}/flags.json", "w"), indent=1)
     own = [r for r in rows if r["own"]]; cross = [r for r in rows if not r["own"]]
     fl = lambda rs, m=None: sum((r["flags"][m] if m else any(r["flags"].values())) for r in rs)
@@ -72,3 +74,5 @@ if "--flags" in sys.argv or "--first" in sys.argv:
     print(f"{len(QS)} questions x {len(DS)} datasets. Own (used) pairs flagged: {fl(own)}/{len(own)}. "
           f"Cross pairs flagged: opus {fl(cross,'opus')}, sonnet {fl(cross,'sonnet')}, either {fl(cross)} of {len(cross)}. "
           f"Calls {len(glob.glob(f'{OUT}/first_*.json'))}, ${cost:.2f}")
+    from collections import Counter
+    print("cross pairs by readers:", dict(Counter(r["readers"] for r in cross)))

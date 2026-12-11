@@ -119,3 +119,9 @@ In `armB/PMC13009207`, the reviewer's JSON had one stray `}`. It was removed by 
 - Samples: `sample.txt` in each run folder. big/ seed 20261211, big2/ seed 20261213; armB/ reuses big2's sample and checked text.
 - Paths: the scripts read their working folder from `PAPER_REUSE_WORK`. They expect `qgen/`, `bigrun/`, `big2/`, `full/out/`, `new/out/` and an empty folder `empty/` inside it. Example: `PAPER_REUSE_WORK=~/Desktop/paper-reuse-runs python3 armB/run.py armB`. Without the variable, they fall back to the session scratchpad they ran from. jdgrun/ also needs `jdg/meta.sqlite` and `jdg/files/` (the dataset metadata, 1.1 GB, not copied; `fetch_meta.py` on the `cards-ci` branch downloads it again).
 - Note: the CLI's own model and system prompt change between versions, so a rerun gives similar but not identical questions.
+
+## Exposure and development set
+
+- Commit `d0d1c59` (pushed) names PMC12137808 together with the dataset it used, in `judge1/run.py` and `judge1/datasets.tsv`. Commit `a54d51b` removed both from the files, but they stay in the history. The history is not rewritten (decision of 2026-12-11): a rewrite cannot undo the exposure, and it would change every later commit hash. PMC12137808 is tagged as exposed.
+- All 29 papers in the `sample.txt` files are the development set: the rules, prompts and checks were tuned on them, and their IDs are public here. None of them is held out. They are all listed in `../dry_run_papers.txt`, whose papers the protocol already leaves out of the round. Held-out papers are drawn fresh from the pool.
+- Before each push, the added lines of every commit being pushed are scanned for accession numbers, PMC IDs, names of used or drawn datasets, and six-word overlaps with question or condition text.

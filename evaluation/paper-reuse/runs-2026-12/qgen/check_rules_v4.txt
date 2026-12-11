@@ -15,7 +15,7 @@ The writer was told:
 - Only what the step needs. One fact per condition.
 - Core if the main analysis for this need cannot run without it, secondary if only one part of the analysis needs it.
 - The first question is the data behind the result the abstract reports first. Another need gets its own question only if a different dataset was used for a different reported step.
-- No question if the conditions left name only a modality and at most one broad trait, or if the dataset is the authors' own (the paper describes recruiting or recording its participants).
+- No question if the core conditions name only a modality and at most one trait that sets datasets of that modality apart; a trait almost every dataset of the modality has, such as adult participants or a 3 T scanner, does not count. No question either if the writer's own note says the paper states no criterion for choosing the data and that most datasets of that kind would have served, or if the dataset is the authors' own (the paper describes recruiting or recording its participants).
 
 For each condition give one verdict:
 - keep: the quote shows the test; for necessary, the step is reported and could not run without the condition; no rule above excludes it.
@@ -26,7 +26,7 @@ Check the quote's meaning, not only that it exists. Do not judge whether the con
 For each question also answer yes or no, with a reason:
 - main: is this question's need the right one in its place (the first question: the data behind the main result; a later one: a different dataset for a different reported step)?
 - missing: is a core condition missing that would pass a test? If yes, say which, with a quote. (This is recorded, not acted on.)
-- too_broad: after your verdicts, do the conditions you keep name only a modality and at most one broad trait?
+- too_broad: after your verdicts, do the core conditions you keep name only a modality and at most one trait that sets datasets of that modality apart (near-universal traits do not count)? Or does the writer's note say the paper states no selection criterion and most datasets of that kind would have served? Judge what the conditions ask for, not how many there are: one condition can be specific and several can be broad. Code marks a question with a single core condition; that mark is a reason to look, not an answer.
 - own_data: does the paper describe recruiting or recording the participants of a dataset in `used`?
 
 Output: only this JSON, nothing before or after it:

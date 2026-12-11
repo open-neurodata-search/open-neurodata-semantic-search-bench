@@ -154,12 +154,24 @@ Feeds: (1) headline score as mean over a fixed variant set; (2) whether the roun
 | 2026-12-11 | comparer outputs repaired (two JSON objects, the model's own correction kept), sonnet only | 165 outputs | 5 | phrase/compare2.py |
 | 2026-12-11 | comparison v2 cost | 165 calls | $4.67 | phrase/compare2.py |
 
+## v4 regeneration of two questions with conditions v4 bans (rulestest4/, before judging the hard pairs)
+
+| date | what | n | value | report |
+|---|---|---|---|---|
+| 2026-12-11 | retry A pattern hits: comparative / per-person / evaluative | 2 papers | 0 / 1 / 0 | rulestest4/*/fails_A.json |
+| 2026-12-11 | checker verdicts: keep / generalise / delete | 21 conditions | 17 / 4 / 0 | rulestest4/*/check_c1.raw |
+| 2026-12-11 | questions dropped by checker too_broad (core-only test) | 3 questions | 1 | rulestest4/*/final.yaml |
+| 2026-12-11 | final questions; core / secondary conditions | 2 questions | 9 / 4 | rulestest4/*/final.yaml |
+| 2026-12-11 | conditions matching the evaluative pattern in final | 13 conditions | 0 | rulestest4/*/final.yaml |
+| 2026-12-11 | cost | 7 calls | $2.11 | rulestest4/run.py |
+
 ## Hard pairs, part 1: cross pairs (judge3/, used datasets of the 23 v3 questions, first readers Opus + Sonnet medium)
 
 | date | what | n | value | report |
 |---|---|---|---|---|
 | 2026-12-11 | used pairs flagged by either first reader | 29 pairs | 29 | judge3/flags.json |
 | 2026-12-11 | cross pairs (a question with another question's used dataset) flagged: opus / sonnet / either / both | 546 pairs | 47 / 58 / 70 / 35 | judge3/flags.json |
+| 2026-12-11 | cross pairs flagged by one reader only: opus only / sonnet only | 546 pairs | 12 / 23 | judge3/flags.json |
 | 2026-12-11 | first readers cost | 50 calls | $5.09 | judge3/flags.json |
 
 ## Cost
@@ -178,3 +190,4 @@ Feeds: (1) headline score as mean over a fixed variant set; (2) whether the roun
 | 2026-12-11 | phrase/ phrasing dry run | 115 | $2.13 |
 | 2026-12-11 | phrase/ comparison v2, three arms | 165 | $4.67 |
 | 2026-12-11 | judge3/ cross-pair first readers | 50 | $5.09 |
+| 2026-12-11 | rulestest4/ v4 regeneration, 2 papers | 7 | $2.11 |

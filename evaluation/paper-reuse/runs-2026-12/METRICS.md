@@ -93,6 +93,40 @@ Kappa is Cohen's kappa. Intervals are 95%: Wilson, and a paper-cluster bootstrap
 | 2026-12-11 | verdicts where it fired: generalise / delete / keep | 2 / 0 / 0 | rulestest3/report.md |
 | 2026-12-11 | final questions | 23 | rulestest3/report.md |
 
+## Author overlap (authors/, 29 test papers, code only)
+
+| date | what | n | value | report |
+|---|---|---|---|---|
+| 2026-12-11 | author overlap (surname + first initial) between test papers and the catalogue datasets they cite, by code | 38 pairs, 28 papers | 5 pairs with overlap | authors/overlap.json |
+| 2026-12-11 | of those, writer had already treated the dataset as the authors' own (not in used) | 5 | 3 | authors/overlap.json |
+| 2026-12-11 | of those, dataset still in used: authors reused their own earlier shared dataset (checked by hand: they are its creators) | 5 | 2 (2 of 23 questions) | authors/overlap.json |
+
+## Labelling stage 2 (judge2/, 5 v3 questions, 56 datasets drawn by code, judges Opus + Sonnet medium, decider Opus)
+
+| date | what | n | value | report |
+|---|---|---|---|---|
+| 2026-12-11 | known items with a condition not met (either judge) | 6 used pairs | 3 | judge2/report.md |
+| 2026-12-11 | known items, per used pair (judged with all conditions, no stopping, no decider; outside the 48 judged pairs) | 6 used pairs, 5 questions | relevant by both judges 3; partially relevant by both 2; judges split 1 | judge2/report.md |
+| 2026-12-11 | known items partially relevant: failing condition | 2 used pairs, same question | secondary condition 3 of 3 not met, both judges, both pairs | judge2/report.md |
+| 2026-12-11 | known item with split judges: failing condition | 1 used pair | core condition 2 of 6: Opus met, Sonnet not_met | judge2/report.md |
+| 2026-12-11 | questions whose used datasets all came out relevant by both judges | 5 questions | 3 | judge2/report.md |
+| 2026-12-11 | first readers: own-question pairs flagged (either) | 50 pairs | 34 | judge2/report.md |
+| 2026-12-11 | condition answers opus vs sonnet (both answered) | 131 | 98%, kappa 0.95 | judge2/report.md |
+| 2026-12-11 | can't-tell answers | 262 answers | 9 | judge2/report.md |
+| 2026-12-11 | labels opus vs sonnet | 48 pairs | 96%, kappa 0.65 | judge2/report.md |
+| 2026-12-11 | single judge vs final label (opus / sonnet) | 48 pairs | 98% / 98% | judge2/report.md |
+| 2026-12-11 | decider used | 48 pairs | 2 | judge2/report.md |
+| 2026-12-11 | partials resting only on cant_tell | 48 pairs | 0 | judge2/report.md |
+| 2026-12-11 | stage 2 cost | 222 calls | $38.67 | judge2/report.md |
+
+## v4 rules (qgen/*_v4.txt, retry_patterns_v4.txt): code patterns counted on the v3 output, before any v4 run
+
+| date | what | n | value | report |
+|---|---|---|---|---|
+| 2026-12-11 | per-person pattern hits (would trigger retry A, never delete) | 143 v3 conditions | 29 | qgen/retry_patterns_v4.txt |
+| 2026-12-11 | evaluative-word pattern hits | 143 conditions / 23 sentences | 1 / 2 | qgen/retry_patterns_v4.txt |
+| 2026-12-11 | comparative-wording pattern hits (v2 pattern) | 143 conditions | 0 | qgen/retry_patterns_v4.txt |
+
 ## Cost
 
 | date | run | calls | cost |
@@ -105,3 +139,4 @@ Kappa is Cohen's kappa. Intervals are 95%: Wilson, and a paper-cluster bootstrap
 | 2026-12-11 | rulestest2/ | 90 | $23.45 |
 | 2026-12-11 | judge1/ stage 1 | 66 | $11.62 |
 | 2026-12-11 | rulestest3/ checker v3 pass | 28 | $10.37 |
+| 2026-12-11 | judge2/ stage 2 (known items, first readers, judges, decider) | 222 | $38.67 |

@@ -1,0 +1,8 @@
+# Retry A patterns for the v4 writer (case ignored). A hit sends the question back to the writer once, with
+# the condition and the rule it may break; it never deletes anything. Counted per pattern.
+# comparative wording (from v2)
+\b(other than|different from|differs? from|differing from|unlike|independent of|same as|an? different|another)\b|\[DATASET-\d+\]
+# per-person completeness (v4): allowed when a reported step needs it complete per person; the retry asks
+\b(for|in|from) (each|every|all) (participant|subject|patient|child|person|individual)s?\b|\b(each|every) (participant|subject|patient|child|person|individual)\b
+# evaluative words (v4)
+\b(well[- ]studied|well[- ]established|high[- ]quality|good[- ]quality|classic|standard paradigm|widely used|popular|canonical|benchmark)\b

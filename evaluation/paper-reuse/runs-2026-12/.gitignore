@@ -1,0 +1,19 @@
+# Run outputs stay local: they name the datasets the authors used, or hold question and condition text.
+**/draw.tsv
+**/datasets.tsv
+**/result.json
+**/report.md
+**/*.log
+**/*.out
+**/out/
+**/mirror/
+**/cards/
+**/shard*/
+**/meta.sqlite*
+**/descs.json
+**/overlap.json
+**/final*.yaml
+**/questions*.yaml
+**/*.raw
+**/expert/
+**/draw_questions.tsv

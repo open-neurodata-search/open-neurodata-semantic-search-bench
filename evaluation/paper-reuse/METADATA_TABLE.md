@@ -30,6 +30,24 @@ python render_card.py meta.sqlite cards            # 4. one card per dataset
 
 `fetch_meta.py` also takes `--sample 20 --seed 1` or a list of dataset ids.
 
+## Where it runs
+
+In public, in GitHub Actions ([`cards.yml`](../../.github/workflows/cards.yml)),
+inside a sandbox ([`metadata_table/sandbox/`](metadata_table/sandbox/)):
+downloads leave only through a logging proxy that lets through the hosts in
+`allowlist.txt` (`openneuro.org`, `s3.amazonaws.com`) and refuses the rest;
+building the table and the cards runs with no network. The workflow checks
+both before it starts, publishes every output's sha256 in the job summary
+and attests the outputs. The download runs in 16 shards (every 16th
+dataset), each building its own table; `merge_tables.py` joins them.
+pybids runs on each dataset in a child process limited to 8 GB, so one
+dataset with a huge file tree falls back to reading the files directly
+instead of stopping the build; its error and peak memory are in the stats.
+A run can reuse the catalogue and the finished shards of an earlier run
+(`REUSE_RUNS` in the workflow; `ONLY_SHARDS` limits a run to some shards); the summary and `logs.tar.gz` say which.
+A shard that didn't finish there is downloaded again in three parts
+(every 48th dataset), so no job runs into GitHub's 6-hour limit.
+
 ## 1. Catalogue: `catalogue.tsv`
 
 One line per public OpenNeuro dataset, from OpenNeuro's GraphQL API
@@ -53,8 +71,16 @@ For each dataset, at its pinned tag:
 
 - **Downloaded:** files ending in `.json`, `.tsv` or `.tsv.gz`, and files
   named `README`, `README.md`, `README.txt`, `README.rst`, `CHANGES` or
-  `LICENSE`, each up to **1,000,000 bytes**. Larger ones are listed as
-  `over_limit` in `fetch_log.json`.
+  `LICENSE`, whole. Recordings stored as tables (`_physio`, `_stim`,
+  `_motion`, `_eyetrack`, `_timeseries`) are data, not descriptions, and
+  become placeholders (counted as `recordings_skipped`). So do files named
+  `_physio` plus letters, such as `_physioPULS.tsv`: scanner physiology logs
+  under BIDS-like names, added on 2026-12-10 after ds006642's 2.9 GB of them
+  ran the table build out of memory. Datasets in parts that had already
+  finished keep such files in the table. A file over
+  500,000,000 bytes is listed as `over_limit` instead (a safety stop; the
+  1,000,000-byte limit of the dry run cut real metadata such as large
+  participant tables, so it was replaced on 2026-12-09).
 - **Placeholders:** every other file (images, recordings) becomes an empty
   file of the same name, so pybids sees the full file tree.
 - **Checked:** every download is compared with OpenNeuro's id for that file.
@@ -83,7 +109,7 @@ Index on `field`.
 | `source` | Rows |
 |---|---|
 | `pybids` | for every file in the tree, its BIDS entities (`subject`, `task`, `datatype`, `suffix`, …) and every metadata field pybids attaches to it, with BIDS inheritance applied (`BIDSLayout(root, validate=False)`, `get_entities(metadata="all")`). Column descriptions from `participants.json` arrive here as the metadata of `participants.tsv`. |
-| `json` | only when pybids fails on a dataset: the top-level keys of every `.json` file, read directly |
+| `json` | the top-level keys of `dataset_description.json` (name, authors, licence, …), which pybids doesn't index; and, only when pybids fails on a dataset (an error, or over its memory limit), the top-level keys of every `.json` file, read directly |
 | `tsv` | every column of every `.tsv` file with each of its distinct values |
 | `text` | the full text of README, CHANGES and LICENSE files, one row per file |
 
@@ -98,6 +124,11 @@ Index on `field`.
   of their own. Text columns keep every distinct value.
 - **At most 500 distinct values** per `(dataset, source, path, field)`, the
   most frequent first. Fields that hit the limit are listed in `truncated`.
+  The cap is applied after a whole dataset has been read, so every distinct
+  value is held in memory until then, and values with the same count are
+  kept in an order that can differ between builds. From the next round on,
+  it is applied per file while reading: the first 500 distinct values in
+  file order, with the exact count recorded.
 - **At most 2,000 characters per value** (not for `text` rows). Longer
   values are cut and end in `[cut, <n> characters]`. Listed in `cut_values`.
 

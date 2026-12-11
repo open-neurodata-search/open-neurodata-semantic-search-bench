@@ -1,0 +1,290 @@
+# Builds the paper-reuse catalogue, metadata table and cards in public, inside a sandbox:
+# downloads go through a logging proxy that lets through only evaluation/paper-reuse/
+# metadata_table/sandbox/allowlist.txt; building the table and the cards has no network at all.
+# Every output is hashed in the job summary and attested (actions/attest-build-provenance).
+name: cards
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [cards-ci]
+    paths:
+      - evaluation/paper-reuse/metadata_table/**
+      - .github/workflows/cards.yml
+
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+  attestations: write
+
+concurrency: cards-${{ github.run_id }}  # runs may overlap: each reads only finished runs
+
+env:
+  MT: evaluation/paper-reuse/metadata_table
+  SHARDS: 16
+  # Earlier runs of this workflow whose finished shards and parts are reused (the catalogue
+  # comes from the first), so only what didn't finish there is done again. Empty: all new.
+  # 48333015698: shard 15 ran out of memory in pybids on ds007070 (181,763 files).
+  # 48390671633: shard 15 again, in three parts.
+  # 48508044880: shards 0 1 5 6 12 in parts; part 16 out of memory (ds006642), part 38 crashed on a
+  # dataset with no files (ds000158). Both fixed; this run redoes whatever is still missing.
+  # 48520787894: part 38 done; part 16 out of memory again (physio logs in ds006642, now skipped);
+  # parts 12 32 33 37 slow on files S3 no longer holds (404s now give up after a second try).
+  REUSE_RUNS: "48333015698 48390671633 48508044880 48520787894"
+  # Only these shards (space-separated); the cards are then not made. Empty: all shards.
+  ONLY_SHARDS: "0 1 5 6 12"
+  # "yes": make cards from whatever shards there are and publish them as drafts marked DRY RUN.
+  DRY_RUN: ""
+
+jobs:
+  catalogue:
+    runs-on: ubuntu-24.04
+    outputs:
+      only: ${{ steps.reuse.outputs.only }}
+      dry: ${{ steps.reuse.outputs.dry }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait until every run in REUSE_RUNS has finished (at most 5 hours)
+        timeout-minutes: 300
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for r in $REUSE_RUNS; do
+            until [ "$(gh run view "$r" -R "$GITHUB_REPOSITORY" --json status --jq .status)" = completed ]; do
+              echo "waiting for run $r"; sleep 120
+            done
+            echo "run $r finished"
+          done
+      - name: Reuse the catalogue of the first of REUSE_RUNS, so reused shards match it
+        id: reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "only=$ONLY_SHARDS" >> "$GITHUB_OUTPUT"
+          echo "dry=$DRY_RUN" >> "$GITHUB_OUTPUT"
+          first=${REUSE_RUNS%% *}
+          if [ -n "$first" ]; then
+            gh run download "$first" -R "$GITHUB_REPOSITORY" -n catalogue -D out
+            echo "$first" > out/reused_from_run.txt
+            echo "reused=yes" >> "$GITHUB_OUTPUT"
+            echo "catalogue reused from run $first" | tee -a $GITHUB_STEP_SUMMARY
+          fi
+      - name: Pin every public OpenNeuro dataset (sandboxed)
+        if: steps.reuse.outputs.reused != 'yes'
+        run: $MT/sandbox/run_sandboxed.sh net out -- python /code/snapshot.py /work/catalogue.tsv
+      - name: Sandbox refuses other hosts
+        run: |
+          $MT/sandbox/run_sandboxed.sh net probe -- python -c "
+          import urllib.request
+          for u in ['https://github.com', 'https://bidseye.xyz', 'https://pypi.org']:
+              try:
+                  urllib.request.urlopen(u, timeout=20); raise SystemExit('reached ' + u)
+              except OSError as e:
+                  print('refused', u, e)"
+          $MT/sandbox/run_sandboxed.sh nonet probe -- python -c "
+          import urllib.request
+          try:
+              urllib.request.urlopen('https://openneuro.org', timeout=10); raise SystemExit('network in nonet')
+          except OSError as e:
+              print('no network:', e)"
+      - name: Hashes
+        run: |
+          (cd out && sha256sum catalogue.tsv catalogue.tsv.broken proxy.log) | tee -a $GITHUB_STEP_SUMMARY
+          wc -l out/catalogue.tsv out/catalogue.tsv.broken | tee -a $GITHUB_STEP_SUMMARY
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: out/catalogue.tsv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: catalogue
+          path: out/
+
+  fetch:
+    # 48 parts: part p holds every 48th dataset from the (p+1)th, a third of shard p mod 16.
+    # A shard that finished in one of REUSE_RUNS is reused whole (by its part p < 16, the others skip);
+    # any other shard is downloaded again as its three parts, so no job carries a whole shard.
+    needs: catalogue
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
+               16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31,
+               32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47]
+    env:
+      PART: ${{ matrix.part }}
+      PARTS: 48
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: catalogue
+          path: in
+      - name: Reuse what finished in REUSE_RUNS
+        id: reuse
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shard=$((PART % SHARDS))
+          if [ -n "$ONLY_SHARDS" ] && ! echo " $ONLY_SHARDS " | grep -q " $shard "; then
+            echo "skip=yes" >> "$GITHUB_OUTPUT"
+            echo "part $PART: shard $shard is not in ONLY_SHARDS"
+            exit 0
+          fi
+          part_run=""; shard_run=""
+          for r in $REUSE_RUNS; do
+            names=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$r/artifacts?per_page=100" --jq '.artifacts[].name')
+            if [ -z "$part_run" ] && echo "$names" | grep -qx "part-$PART"; then part_run=$r; fi
+            if [ -z "$shard_run" ] && echo "$names" | grep -qx "shard-$shard"; then shard_run=$r; fi
+          done
+          if [ -n "$part_run" ]; then
+            run=$part_run
+            gh run download "$run" -R "$GITHUB_REPOSITORY" -n "part-$PART" -D keep
+            echo "name=part-$PART" >> "$GITHUB_OUTPUT"
+          elif [ -n "$shard_run" ]; then
+            if [ "$PART" -ge "$SHARDS" ]; then
+              echo "skip=yes" >> "$GITHUB_OUTPUT"
+              echo "part $PART: in shard $shard, reused by part $shard"
+              exit 0
+            fi
+            run=$shard_run
+            gh run download "$run" -R "$GITHUB_REPOSITORY" -n "shard-$shard" -D keep
+            echo "name=shard-$shard" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=part-$PART" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "$run" > keep/reused_from_run.txt
+          echo "reused=yes" >> "$GITHUB_OUTPUT"
+          echo "part $PART: $(ls keep | grep -o -m1 -E 'meta-[^.]+') reused from run $run" | tee -a $GITHUB_STEP_SUMMARY
+          (cd keep && sha256sum *) | tee -a $GITHUB_STEP_SUMMARY
+      - name: Download metadata files, each checked against its OpenNeuro id (sandboxed)
+        if: steps.reuse.outputs.reused != 'yes' && steps.reuse.outputs.skip != 'yes'
+        run: |
+          mkdir -p out && cp in/catalogue.tsv out/
+          $MT/sandbox/run_sandboxed.sh net out -- python /code/fetch_meta.py /work/catalogue.tsv /work/mirror --shard $PART/$PARTS
+      - name: Second pass for datasets that failed (sandboxed)
+        if: steps.reuse.outputs.reused != 'yes' && steps.reuse.outputs.skip != 'yes'
+        run: |
+          ids=$(sudo python3 -c "import json; l=json.load(open('out/mirror/fetch_log.json')); print(' '.join(d for d, r in l.items() if r.get('listing_failed') or r.get('failed')))")
+          echo "retrying: ${ids:-none}"
+          if [ -n "$ids" ]; then
+            $MT/sandbox/run_sandboxed.sh net out -- python /code/fetch_meta.py /work/catalogue.tsv /work/mirror $ids || true
+          fi
+      - name: Build this part's table (no network)
+        if: steps.reuse.outputs.reused != 'yes' && steps.reuse.outputs.skip != 'yes'
+        run: $MT/sandbox/run_sandboxed.sh nonet out -- python /code/build_table.py /work/mirror /work/meta-p$PART.sqlite
+      - name: Keep the logs and the table, not the mirror
+        if: steps.reuse.outputs.reused != 'yes' && steps.reuse.outputs.skip != 'yes'
+        run: |
+          mkdir -p keep
+          sudo cp out/mirror/fetch_log.json keep/fetch_log-p$PART.json
+          sudo cp out/proxy.log keep/proxy-p$PART.log
+          sudo cp out/meta-p$PART.sqlite out/meta-p$PART.sqlite.stats.json keep/
+          sudo chown -R $USER keep
+          (cd keep && sha256sum *) | tee -a $GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@v4
+        if: steps.reuse.outputs.skip != 'yes'
+        with:
+          name: ${{ steps.reuse.outputs.name }}
+          path: keep/
+
+  cards:
+    needs: [catalogue, fetch]
+    if: needs.catalogue.outputs.only == '' || needs.catalogue.outputs.dry == 'yes'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space (the whole table is tens of GB)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache
+          df -h / | tee -a $GITHUB_STEP_SUMMARY
+      - uses: actions/download-artifact@v4
+        with:
+          path: in
+      - name: Every shard is here, whole or as its three parts
+        if: env.DRY_RUN != 'yes'
+        run: |
+          for k in $(seq 0 $((SHARDS - 1))); do
+            if [ -d in/shard-$k ]; then continue; fi
+            for p in $k $((k + 16)) $((k + 32)); do
+              [ -d in/part-$p ] || { echo "missing: shard $k part $p"; exit 1; }
+            done
+          done
+          echo "all $SHARDS shards present" | tee -a $GITHUB_STEP_SUMMARY
+      - name: Merge the tables and render the cards (no network)
+        run: |
+          mkdir -p out && mv in/shard-*/meta-*.sqlite in/part-*/meta-*.sqlite out/ 2>/dev/null || true
+          ls out/meta-*.sqlite | tee -a $GITHUB_STEP_SUMMARY
+          $MT/sandbox/run_sandboxed.sh nonet out -- sh -c 'SQLITE_TMPDIR=/work python /code/merge_tables.py --remove-inputs /work/meta.sqlite /work/meta-*.sqlite && python /code/render_card.py /work/meta.sqlite /work/cards'
+      - name: Package and hash
+        run: |
+          mkdir -p release
+          cp in/catalogue/catalogue.tsv in/catalogue/catalogue.tsv.broken release/
+          sudo mv out/meta.sqlite release/
+          df -h / | tee -a $GITHUB_STEP_SUMMARY
+          sudo tar -C out -czf release/cards.tar.gz cards
+          tar -C in -czf release/logs.tar.gz $(cd in && ls -d shard-*/fetch_log-*.json shard-*/proxy-*.log shard-*/*.stats.json part-*/fetch_log-*.json part-*/proxy-*.log part-*/*.stats.json shard-*/reused_from_run.txt part-*/reused_from_run.txt catalogue/proxy.log catalogue/reused_from_run.txt 2>/dev/null)
+          sudo chown -R $USER release
+          echo "### Outputs" >> $GITHUB_STEP_SUMMARY
+          (cd release && sha256sum *) | tee -a $GITHUB_STEP_SUMMARY
+          echo "cards: $(ls out/cards | wc -l)" | tee -a $GITHUB_STEP_SUMMARY
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: release/*
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cards-release
+          path: release/
+          retention-days: 90
+
+  publish:
+    # Drafts only: a draft GitHub Release (not public, no tag, no Zenodo record yet) and a
+    # Zenodo draft. A person checks both and publishes them.
+    needs: cards
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Free disk space (the whole table is tens of GB)
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/share/boost /opt/hostedtoolcache
+          df -h / | tee -a $GITHUB_STEP_SUMMARY
+      - uses: actions/download-artifact@v4
+        with:
+          name: cards-release
+          path: release
+      - name: Licence notice per dataset (from the table, unchanged), gzip, checksums
+        run: |
+          python3 $MT/notice.py release/meta.sqlite release/NOTICE.tsv
+          cut -f2 release/NOTICE.tsv | tail -n +2 | sort | uniq -c | sort -rn | tee -a $GITHUB_STEP_SUMMARY
+          gzip release/meta.sqlite
+          (cd release && sha256sum * > SHA256SUMS && cat SHA256SUMS) | tee -a $GITHUB_STEP_SUMMARY
+      - name: Draft GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$DRY_RUN" = yes ]; then tag=cards-dryrun-$GITHUB_RUN_ID; title="DRY RUN, delete: cards $GITHUB_RUN_ID"
+          else tag=cards-$(date -u +%F); title="Cards $(date -u +%F)"; fi
+          # GitHub takes at most 2 GiB per file: larger files go up in pieces, Zenodo gets them whole
+          mkdir gh
+          for f in release/*; do
+            if [ "$(stat -c %s "$f")" -gt $((1900 * 1024 * 1024)) ]; then split -b 1900M -d "$f" "gh/$(basename "$f").part-"
+            else ln "$f" gh/; fi
+          done
+          ls -l gh | tee -a $GITHUB_STEP_SUMMARY
+          gh release create "$tag" gh/* --draft --target "$GITHUB_SHA" --title "$title" \
+            --notes "Catalogue, metadata table and cards of every public OpenNeuro dataset, built in public by run $GITHUB_RUN_ID ($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID) inside a sandbox; see evaluation/paper-reuse/METADATA_TABLE.md. Files over 1.9 GB come in pieces here (join them with cat FILE.part-* > FILE) and whole on Zenodo; SHA256SUMS lists the whole files. Every file except meta.sqlite.gz, NOTICE.tsv and SHA256SUMS is attested by that run (gunzip meta.sqlite.gz before checking it): gh attestation verify FILE --repo $GITHUB_REPOSITORY. Each card and table row is under its dataset's licence, listed in NOTICE.tsv."
+          echo "draft release: $tag" | tee -a $GITHUB_STEP_SUMMARY
+      - name: Zenodo draft
+        env:
+          ZENODO_TOKEN: ${{ secrets.ZENODO_TOKEN }}
+        run: |
+          if [ "$DRY_RUN" = yes ]; then title="DRY RUN, delete: OpenNeuro cards $GITHUB_RUN_ID"
+          else title="Metadata table and cards of every public OpenNeuro dataset ($(date -u +%F))"; fi
+          url=$(python3 $MT/zenodo_draft.py "$title" "Catalogue, metadata table and cards of every public OpenNeuro dataset, built in public by GitHub Actions run $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID inside a sandbox, from the files OpenNeuro serves, by fixed code with no language model. Each card and table row is under its dataset's licence, listed in NOTICE.tsv. Files are attested by that run (gh attestation verify FILE --repo $GITHUB_REPOSITORY)." release/*)
+          echo "Zenodo draft: $url" | tee -a $GITHUB_STEP_SUMMARY

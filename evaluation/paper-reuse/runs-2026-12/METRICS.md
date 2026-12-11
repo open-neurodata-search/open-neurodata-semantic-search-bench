@@ -84,6 +84,15 @@ Kappa is Cohen's kappa. Intervals are 95%: Wilson, and a paper-cluster bootstrap
 | 2026-12-11 | known item (the used dataset) | 1 | partially_relevant | judge1/report.md |
 | 2026-12-11 | first-reader misses (relevant or partial, unflagged) | 16 | 0 | judge1/report.md |
 
+## Checker v3 pass (rulestest3/, checkable-property rule, rulestest2's questions, Fable high, one pass)
+
+| date | what | value | report |
+|---|---|---|---|
+| 2026-12-11 | conditions checked; keep / generalise / delete | 147; 137 / 6 / 4 | rulestest3/report.md |
+| 2026-12-11 | checkable rule fired: conditions / questions / papers | 2 (1%) / 1 of 23 / 1 | rulestest3/report.md |
+| 2026-12-11 | verdicts where it fired: generalise / delete / keep | 2 / 0 / 0 | rulestest3/report.md |
+| 2026-12-11 | final questions | 23 | rulestest3/report.md |
+
 ## Cost
 
 | date | run | calls | cost |
@@ -95,3 +104,4 @@ Kappa is Cohen's kappa. Intervals are 95%: Wilson, and a paper-cluster bootstrap
 | 2026-12-11 | fablerev/ run b (same input as run a) | 22 | $7.21 |
 | 2026-12-11 | rulestest2/ | 90 | $23.45 |
 | 2026-12-11 | judge1/ stage 1 | 66 | $11.62 |
+| 2026-12-11 | rulestest3/ checker v3 pass | 28 | $10.37 |

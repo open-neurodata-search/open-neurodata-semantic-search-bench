@@ -177,6 +177,18 @@ Feeds: (1) headline score as mean over a fixed variant set; (2) whether the roun
 | 2026-12-11 | name check on v2 and v3 questions (false positives, all one disease abbreviation) | 336 texts | 4 | rulestest4/run.py |
 | 2026-12-11 | cost | 6 calls | $2.28 | rulestest4/run.py |
 
+## v4 regeneration, third run (rulestest4c/: one paper, bare magnitude words flagged anywhere in a sentence)
+
+| date | what | n | value | report |
+|---|---|---|---|---|
+| 2026-12-11 | retry A hits: per-person / name-like token / bare magnitude in core / bare magnitude in sentence | 1 paper | 1 / 0 / 0 / 0 | rulestest4c/*/fails_A.json |
+| 2026-12-11 | bare magnitude words in final sentences | 2 questions | 0 | rulestest4c/*/final.yaml |
+| 2026-12-11 | checker verdicts: keep / generalise / delete | 21 conditions | 15 / 5 / 1 | rulestest4c/*/check_c1.raw |
+| 2026-12-11 | final questions; core / secondary conditions | 2 questions | 13 / 7 | rulestest4c/*/final.yaml |
+| 2026-12-11 | cost | 4 calls | $1.87 | rulestest4/run.py |
+| 2026-12-11 | level check (level_ok) changed a condition's level, rulestest4b + 4c | 45 conditions | 2 | rulestest4b, rulestest4c |
+| 2026-12-11 | papers dropped for a generic need (one by human rating, one by the v4 checker); of these, methods papers | 2 | 2 | rules/condition_rules.md 5.5 |
+
 ## Hard pairs, part 1: cross pairs (judge3/, used datasets of the 23 v3 questions, first readers Opus + Sonnet medium)
 
 | date | what | n | value | report |
@@ -204,3 +216,4 @@ Feeds: (1) headline score as mean over a fixed variant set; (2) whether the roun
 | 2026-12-11 | judge3/ cross-pair first readers | 50 | $5.09 |
 | 2026-12-11 | rulestest4/ v4 regeneration, 2 papers | 7 | $2.11 |
 | 2026-12-11 | rulestest4b/ v4 regeneration, second run, 2 papers | 6 | $2.28 |
+| 2026-12-11 | rulestest4c/ v4 regeneration, third run, 1 paper | 4 | $1.87 |

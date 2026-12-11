@@ -6,6 +6,7 @@ before (big2/<p>/<p>.checked.txt). Flow as rulestest2, with these v4 changes:
   - the writer's no_question note goes to the checker ("writer_note"), which may answer too_broad from it.
   - one checker call (c1), acted on; too_broad=yes or own_data=yes drops the question; level_ok changes go to retry B.
   - bare magnitude ("large", "many", no number) in a core condition: retry A, then code moves it to secondary.
+    A bare magnitude word anywhere in a sentence: retry A (flag only; counted if it remains).
   - a token that looks like a dataset name (capitals or letters with digits, not a listed technical term) in a
     sentence or condition: retry A, then code drops the condition (the question, if in the sentence). Logged.
 OUTDIR selects the output folder (default rulestest4).
@@ -214,6 +215,12 @@ def pattern_hits(doc):
                 hits.append({"question": i + 1, "where": where, "text": t, "problem":
                              f"'{tok}' may name a dataset, cohort or study: no sentence or condition names one; if it "
                              "is a technical term, write it out"})
+        m = BARE.search(str(q.get("sentence") or ""))
+        if m:
+            hits.append({"question": i + 1, "where": "sentence", "text": q.get("sentence"), "problem":
+                         f"'{m.group(0)}' in the sentence: a bare magnitude is never core, so the sentence does not "
+                         "name it; keep only a magnitude a core condition gives in the paper's own words, and "
+                         "write that without the adjective"})
         for j, c in enumerate(q.get("conditions") or []):
             if isinstance(c, dict) and bare(c):
                 hits.append({"question": i + 1, "where": f"condition {j + 1}", "text": c.get("text"), "problem":

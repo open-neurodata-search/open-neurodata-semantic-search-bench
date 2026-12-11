@@ -28,6 +28,11 @@ RECORDINGS = ("_physio.tsv", "_physio.tsv.gz", "_stim.tsv", "_stim.tsv.gz", "_mo
 PHYSIO_LIKE = re.compile(r"_physio[A-Za-z]+\.tsv(\.gz)?$")
 META = (".json", ".tsv", ".tsv.gz")
 NAMES = ("README", "README.md", "README.txt", "README.rst", "CHANGES", "LICENSE")
+# Spreadsheets and tables under sourcedata/ and phenotype/ hold clinical and behavioural details
+# (diagnoses, onset zones, scores) that the BIDS files often leave out; small ones are fetched too.
+SHEETS = (".csv", ".csv.gz", ".xlsx", ".xls", ".ods")
+SHEET_DIRS = ("sourcedata/", "phenotype/")
+SHEET_CAP = 10_000_000
 
 
 def gql(q, v):
@@ -54,6 +59,8 @@ def matches(fid, data):
 
 def get(job):
     path, fid, url = job
+    if os.path.exists(path) and os.path.getsize(path) and matches(fid, open(path, "rb").read()):
+        return ("ok", path)  # fetched and checked in an earlier pass
     for i, wait in enumerate((2, 10, 30, 90, 0)):
         try:
             data = urllib.request.urlopen(url, timeout=120).read()
@@ -109,6 +116,10 @@ def main():
             base = os.path.basename(f["filename"])
             if base.endswith(RECORDINGS) or PHYSIO_LIKE.search(base):
                 recordings.append(f["filename"])
+            elif (base.lower().endswith(SHEETS) and f["filename"].startswith(SHEET_DIRS)
+                  and (f["size"] or 0) <= SHEET_CAP and f["urls"]):
+                jobs.append((p, f["id"], f["urls"][0]))
+                continue
             elif base.endswith(META) or base in NAMES:
                 if (f["size"] or 0) <= HARD_CAP and f["urls"]:
                     jobs.append((p, f["id"], f["urls"][0]))

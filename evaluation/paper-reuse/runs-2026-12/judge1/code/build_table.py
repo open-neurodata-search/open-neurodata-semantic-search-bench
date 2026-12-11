@@ -6,6 +6,8 @@ Table `meta(dataset, source, path, field, value, n_files)`:
                    fails on a dataset, of every .json file
 - source 'tsv':    every column of every .tsv file with its distinct values
 - source 'text':   README / CHANGES / LICENSE text, one row per file
+- source 'sheet':  every column of every .csv/.xlsx/.xls/.ods file under sourcedata/ or phenotype/
+                   (one table per sheet), with its distinct values, as for .tsv
 Values over MAX_CHARS characters (not README text) are cut and marked; see table cut_values.
 A column with only numbers (n/a aside) gets one row with its range.
 Paths have sub-/ses- labels replaced by '*', so identical rows across subjects fold into one
@@ -82,6 +84,61 @@ def pybids_rows(root):
     return (defaultdict(int, rows) if rows is not None else None), err
 
 
+SHEETS = (".csv", ".csv.gz", ".xlsx", ".xls", ".ods")
+
+
+def read_sheets(p):
+    """(sheet name, header, rows) for each sheet of a spreadsheet or each .csv; nothing on any error."""
+    low = p.lower()
+    try:
+        if low.endswith((".csv", ".csv.gz")):
+            op = gzip.open if low.endswith(".gz") else open
+            with op(p, "rt", errors="replace", newline="") as fh:
+                sample = fh.read(65536); fh.seek(0)
+                try:
+                    dialect = csv.Sniffer().sniff(sample, delimiters=",;\t")
+                except Exception:
+                    dialect = csv.excel
+                r = list(csv.reader(fh, dialect))
+            return [("", r[0], r[1:])] if r else []
+        if low.endswith(".xlsx"):
+            import openpyxl
+            wb = openpyxl.load_workbook(p, read_only=True, data_only=True)
+            out = []
+            for ws in wb.worksheets:
+                r = [["" if c is None else str(c) for c in row] for row in ws.iter_rows(values_only=True)]
+                r = [x for x in r if any(v.strip() for v in x)]
+                if r:
+                    out.append((ws.title, r[0], r[1:]))
+            return out
+        if low.endswith(".xls"):
+            import xlrd
+            wb = xlrd.open_workbook(p)
+            return [(sh.name, [str(v) for v in sh.row_values(0)], [[str(v) for v in sh.row_values(i)] for i in range(1, sh.nrows)])
+                    for sh in wb.sheets() if sh.nrows]
+        if low.endswith(".ods"):
+            return []  # no reader installed; the file stays listed and readable as bytes
+    except Exception:
+        return []
+    return []
+
+
+def add_columns(rows, src, rel, head, body):
+    cols = defaultdict(set)
+    for line in body:
+        for h, v in zip(head or [], line):
+            cols[str(h)].add(str(v))
+    for h, vs in cols.items():
+        nums = [num(v) for v in vs if v not in ("n/a", "", "None")]
+        if nums and all(x is not None for x in nums):
+            rows[(src, rel, h, f"numeric {min(nums):g} to {max(nums):g}, {len(nums)} distinct")] += 1
+            for v in vs & {"n/a", ""}:
+                rows[(src, rel, h, v)] += 1
+        else:
+            for v in vs:
+                rows[(src, rel, h, v)] += 1
+
+
 def main():
     if os.path.exists(out):
         os.remove(out)
@@ -125,7 +182,13 @@ def main():
                 rel = fold(os.path.relpath(p, root))
                 if fn in ("README", "README.md", "README.txt", "CHANGES", "LICENSE") and os.path.getsize(p):
                     rows[("text", rel, fn, open(p, errors="replace").read())] += 1
-                if not (fn.endswith(".tsv") or fn.endswith(".tsv.gz")) or not os.path.getsize(p):
+                if not os.path.getsize(p):
+                    continue
+                if fn.lower().endswith(SHEETS) and re.match(r"(sourcedata|phenotype)/", os.path.relpath(p, root)):
+                    for sheet, head, body in read_sheets(p):
+                        add_columns(rows, "sheet", rel + (f" [{sheet}]" if sheet else ""), head, body)
+                    continue
+                if not (fn.endswith(".tsv") or fn.endswith(".tsv.gz")):
                     continue
                 op = gzip.open if fn.endswith(".gz") else open
                 try:

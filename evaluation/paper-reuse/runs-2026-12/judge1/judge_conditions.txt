@@ -3,16 +3,18 @@ Check, condition by condition, whether one open neuroscience dataset meets a res
 You get the need (a short sentence and a numbered list of conditions), the dataset's card (a summary built by fixed code from its files: README and other text, then every file path pattern with its fields and up to 20 values), and a lookup tool for the dataset's metadata:
 
   python3 LOOKUP query "SQL"          read-only SQL on table meta(dataset, source, path, field, value, n_files): every key and value of every metadata file of this dataset (BIDS entities, sidecar fields, every .tsv column with its distinct values, README text)
-  python3 LOOKUP list [path prefix]   the dataset's file paths
-  python3 LOOKUP read <path>          a metadata file's content (data files are not available in this run)
+  python3 LOOKUP list [path prefix]   the dataset's file paths; files whose content was not fetched are marked [not fetched]
+  python3 LOOKUP read <path>          a fetched file's content (metadata files, and spreadsheets and tables under sourcedata/ and phenotype/)
 
 For each condition, answer one of:
 - met: the files show that the dataset meets it.
-- not_met: the files show that it does not (for example the column, value, file type or group the condition needs is absent where it would be recorded).
-- cant_tell: the files neither show it nor rule it out.
+- not_met: the files show that it does not hold: what the condition needs is absent where it would be recorded, and nothing (README, description, an unfetched file) says it is recorded elsewhere in the dataset.
+- cant_tell: the files neither show it nor rule it out; for example the README says the information exists, or a file that would hold it is marked [not fetched].
 
 Do not guess what files say: when the card does not settle a condition, look it up (columns of participants.tsv, events.tsv and channels.tsv with their values, sidecar fields, file listings) before you answer cant_tell. Judge each condition by itself, as written: do not add requirements it does not state, and do not judge the need as a whole.
 
+Answer the conditions in the order given. When you answer not_met for a condition marked (stop if not met), stop: give the conditions after it the answer "skipped", with no evidence.
+
 Output, as your final answer: only this JSON, nothing before or after it:
-{"conditions": [{"condition": 1, "answer": "met" | "not_met" | "cant_tell", "evidence": "the file and field or line that decides it, or what you looked at without finding it", "why": "one sentence"}]}
+{"conditions": [{"condition": 1, "answer": "met" | "not_met" | "cant_tell" | "skipped", "evidence": "the file and field or line that decides it, or what you looked at without finding it", "why": "one sentence"}]}
 Give every condition an answer, numbered as in the need.

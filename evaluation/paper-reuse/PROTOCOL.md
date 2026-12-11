@@ -567,7 +567,14 @@ and rules: [METADATA_TABLE.md](METADATA_TABLE.md)):
    with its distinct values, and README text. Numeric columns become ranges;
    values are capped at 500 per field and 2,000 characters each, and every
    cap is logged.
-3. **Raw files:** any file of the dataset at its pinned version.
+3. **Fetched files:** the metadata files whole, and the spreadsheets and
+   tables under `sourcedata/` and `phenotype/` (`.csv`, `.xlsx`, `.xls`,
+   `.ods`, up to 10 MB), where clinical and behavioural details often sit.
+   Their columns also go into the table and the card.
+
+Recordings are not fetched. Every file of the dataset is listed, and a
+file whose content was not fetched is marked so: a judge then knows the
+information may exist and answers "can't tell" rather than "not met".
 
 The judges reach layers 2 and 3 with three lookup tools: `query_table`
 (read-only SQL), `list_files` and `read_file`.
@@ -579,9 +586,9 @@ that they come from exactly the pinned files.
 
 Datasets whose snapshot OpenNeuro can't serve on the snapshot date are left
 out and listed by id, with the error. Recordings saved as tables
-(`_physio`, `_stim`, `_motion`, `_eyetrack`, `_timeseries`) are not read into
-the table but stay readable with `read_file`; every other metadata file is
-read whole. Both are listed per dataset.
+(`_physio`, `_stim`, `_motion`, `_eyetrack`, `_timeseries`) are not
+fetched; every other metadata file is read whole. Both are listed per
+dataset.
 
 The catalogue, table and cards are built in public, in GitHub Actions
 ([`cards.yml`](../../.github/workflows/cards.yml)), in a sandbox whose only
@@ -635,22 +642,40 @@ Run on GitHub, with run A's prompts and tools.
    questions, and flags datasets that might answer a question. No search
    engine or index picks the candidates. Two different models do this
    independently, and a pair flagged by either goes on.
-2. **Two judges, blind:** two different models label each flagged pair. Each
-   sees the card and can query the metadata table and open any file of the
-   dataset with the lookup tools. Neither sees the other's label.
-3. **Deciding pass:** a third call settles pairs where the judges disagree or
-   both said unsure. It sees both labels as A and B, in an order fixed by a
-   hash, and can use the lookup tools.
-4. **Known-item check:** every dataset in `used` must come out relevant or
-   partially relevant. If not, the question goes to the human check.
-5. **Audit of unflagged pairs:** a random sample of 500 pairs **(to review)**
+2. **Known-item check, first:** before any other pair of a question is
+   judged, the judges below check its `used` datasets. The authors ran
+   their analysis on these, so each must meet every condition. A condition
+   a used dataset does not meet is either wrong or not visible in the
+   catalogue; the question goes to the human check with that condition, the
+   judges' answers and the fields they cited, and is judged further only
+   once that is settled.
+3. **Two judges, blind, per condition:** two different models check each
+   flagged pair. Each sees the question's sentence and its numbered
+   conditions, core ones first, and the card, and can query the metadata
+   table and open any fetched file with the lookup tools. Neither sees the
+   paper, the quotes, or which dataset the authors used, nor the other's
+   answers. For each condition a judge answers `met`, `not_met` or
+   `cant_tell`, with the file and field that decide it. At the first core
+   condition that is not met, it stops: the pair is not relevant whatever
+   the rest says.
+4. **Deciding pass:** where the judges' answers would give different
+   labels, a third call answers only the conditions they disagree on, and
+   those both answered `cant_tell`. It sees both answers as A and B, in an
+   order fixed by a hash, and can use the lookup tools.
+5. **Label, by code,** from the answers and the conditions' levels: any
+   core `not_met`: not relevant; else any core `cant_tell`: unsure; else
+   every secondary `met`: relevant; else (a secondary `not_met` or
+   `cant_tell`): partially relevant. A full hit needs every condition shown
+   in the files. The number of partial labels that rest only on
+   `cant_tell` is published.
+6. **Audit of unflagged pairs:** a random sample of 500 pairs **(to review)**
    that no first reader flagged is judged in full. The share that comes out
    relevant estimates how many right answers the first pass missed, and is
    published with its confidence interval next to the scores.
-6. **Sensitivity check:** run B's judging prompt labels a sample of 200
+7. **Sensitivity check:** run B's judging prompt labels a sample of 200
    pairs. The agreement between A and B is published. Low agreement means
    the wording steers the labels, and the round says so.
-7. **Wording check:** papers often paraphrase their dataset's description,
+8. **Wording check:** papers often paraphrase their dataset's description,
    so its words can reach the question through the paper. For each
    question with more than one relevant dataset, BM25 (as in the baseline)
    ranks the relevant datasets by their cards, with the sentence as the

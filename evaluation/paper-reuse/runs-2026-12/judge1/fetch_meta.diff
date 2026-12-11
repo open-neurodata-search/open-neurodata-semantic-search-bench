@@ -1,0 +1,14 @@
+30a31,35
+> # Spreadsheets and tables under sourcedata/ and phenotype/ hold clinical and behavioural details
+> # (diagnoses, onset zones, scores) that the BIDS files often leave out; small ones are fetched too.
+> SHEETS = (".csv", ".csv.gz", ".xlsx", ".xls", ".ods")
+> SHEET_DIRS = ("sourcedata/", "phenotype/")
+> SHEET_CAP = 10_000_000
+56a62,63
+>     if os.path.exists(path) and os.path.getsize(path) and matches(fid, open(path, "rb").read()):
+>         return ("ok", path)  # fetched and checked in an earlier pass
+111a119,122
+>             elif (base.lower().endswith(SHEETS) and f["filename"].startswith(SHEET_DIRS)
+>                   and (f["size"] or 0) <= SHEET_CAP and f["urls"]):
+>                 jobs.append((p, f["id"], f["urls"][0]))
+>                 continue

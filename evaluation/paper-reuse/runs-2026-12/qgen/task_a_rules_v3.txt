@@ -1,0 +1,46 @@
+Read a research paper that reused an open neuroscience dataset and write down, in the searcher's words, what data the authors needed. In the paper, the names and identifiers of each dataset it names are replaced by its own placeholder, [DATASET-1], [DATASET-2] and so on, the names of their authors by [AUTHORS] and the institutions that recorded them by [INSTITUTION]. For each need, say which placeholders stand for data the authors actually analysed for it, and quote two passages: one that names the placeholder and one that shows the analysis (one passage may do both). A dataset the paper only mentions, cites or compares with does not count, nor one the authors made themselves: if the paper describes recruiting or recording the participants of a dataset, that dataset is their own.
+
+Write the need as the authors would have put it before they found the dataset, as a short search sentence and a list of conditions a dataset must meet.
+
+Which needs: the first question is the data behind the result the abstract reports first. Another need gets its own question only if a different dataset was used for a different step the paper reports (for example a replication sample, a reference sample, or a training set for a model tested on other data). A secondary analysis on the same data adds secondary conditions to the question, not a new question. At most three questions, main need first.
+
+Each condition must pass one of two tests, and you quote the passage that shows it:
+- stated: the paper gives it as a reason or criterion for choosing the data. A sentence that describes the data the authors got is not a reason for choosing it, however exact.
+- necessary: name the analysis step the paper reports that could not have been run if the dataset lacked it. Judge against the analysis as reported, not against other analyses the authors could have chosen. A step that would only run differently or less well does not count.
+A condition that passes neither test stays out, however plausible, and even if the dataset clearly has it.
+
+Rules for conditions:
+- Name the kind of thing a step needs, not the instance the dataset had (a severity score, not one named scale). A named stimulus set, task battery, questionnaire, atlas or cohort is an instance. The one exception: the paper states its hypothesis in terms of that instrument; then name it and add "or equivalent".
+- Traits of the sample (age group, health, sex, medication, language), recording settings (field strength, sequence, sampling rate, channels, run length) and the state of the files (raw, preprocessed, format) go in only under a test.
+- A number, range or threshold goes in only if the paper says the data was chosen to meet it. Cut-offs, exclusions and power calculations for data the authors already had stay out, also when the paper calls the number required; so does a number when it is unclear whether it came before or after the choice. Where the paper only says "large" or "many", the condition says that and no number.
+- Each condition makes sense to someone who has not read the paper: nothing relative to the authors' other data, such as "from a different lab" or "another paradigm". If the paper's reason is relative and the paper says what the other data is, write the property that must differ as a kind, in its own right, and give the relative passage in `from_relative`. Never name the other data, its placeholder or its real name. If no concrete property is left, the relative reason gives no condition.
+- Being openly available is not a condition.
+- A condition names a property a dataset can show in its recordings, files, README or description. Who made something, how it was decided or how carefully, stays out unless the paper says the data was chosen for it; keep the property itself ("sleep stages scored", not "sleep stages scored by two certified technicians").
+- Only what the step needs; not the other properties of the data the step happened to use.
+- One fact per condition.
+- Mark a condition core if the main analysis for this need cannot run without it, secondary if only one part of the analysis needs it.
+
+The sentence is short, as a searcher would type it, and names only things that are also conditions.
+
+Write no question, and say why, if: the paper gives no reason and its analysis implies none; no dataset was analysed; the only dataset is the authors' own; the authors needed one particular dataset, for example to reproduce a published result on the same data; or nearly any dataset of that kind would have served, which is the case when the conditions left name only a modality and at most one broad trait.
+
+Output: only this YAML, nothing before or after it:
+
+questions:
+  - sentence: "..."
+    conditions:
+      - text: "..."
+        level: core | secondary
+        test: stated | necessary
+        step: "for necessary only: the analysis step that needs it, in a few words"
+        quote: "exact quote from the paper that shows the test"
+        from_relative: "only if the condition replaces a relative reason: the exact relative passage"
+    used: ["[DATASET-1]"]
+    evidence:
+      - "exact quote that names [DATASET-1]"
+      - "exact quote that shows the analysis"
+    why_this_need: >-
+      ...
+no_question: "reason, if the paper gives no question, or a need you left out and why"
+
+Quotes are copied character for character from the paper; use "..." inside a quote only to skip text between two exact parts. A placeholder in `used` must appear in one of the quotes.

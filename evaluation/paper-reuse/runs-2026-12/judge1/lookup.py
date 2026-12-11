@@ -39,8 +39,8 @@ def main():
         for d, _, fs in os.walk(root):
             for f in fs:
                 rel = os.path.relpath(os.path.join(d, f), root)
-                if rel.startswith(prefix) and not rel.startswith("."):
-                    paths.append(rel)
+                if rel.startswith(prefix) and not rel.startswith(".") and rel != "fetch_log.json":
+                    paths.append(rel + ("  [not fetched]" if not os.path.getsize(os.path.join(d, f)) else ""))
         paths.sort()
         out("\n".join(paths[:2000]) + (f"\n[{len(paths)} paths, first 2000 shown]" if len(paths) > 2000 else ""))
     elif cmd == "read" and args:
@@ -48,7 +48,8 @@ def main():
         if not p.startswith(root + os.sep) or not os.path.isfile(p):
             out("no such file")
         elif os.path.getsize(p) == 0:
-            out("(a data file, or empty: data files are not available in this run)")
+            out("This file exists in the dataset but was not fetched for this run (recordings and other files "
+                "that are not metadata, spreadsheets or tables are not fetched). Its content is unknown.")
         else:
             if p.endswith(".gz"):
                 import gzip

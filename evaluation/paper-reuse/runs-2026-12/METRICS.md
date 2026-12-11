@@ -1,0 +1,77 @@
+# Metrics log
+
+Every measured number from the paper-reuse runs, one row per measurement, newest last. A run that produces a metric adds a row here in the same step; nothing is overwritten. Costs are API-equivalent (Max 5x subscription, drawn from the weekly limit). The report column names the file with the details.
+
+Kappa is Cohen's kappa. Intervals are 95%: Wilson, and a paper-cluster bootstrap (10,000 resamples, seed 0) where marked "cluster".
+
+## Question quality (Opus 5.5 reviewer unless noted)
+
+| date | run | what | n | value | report |
+|---|---|---|---|---|---|
+| 2026-12 | big/ (Opus medium, before conditions rule) | clean / invented / identifying / rule break / need real / used ok | 85 q | 20% / 67% / 28% / 21% / 91% / 98% | README.md |
+| 2026-12 | big2/ (Opus medium, conditions rule) | clean / invented / identifying / rule break / need real / used ok | 94 q | 38% / 52% / 14% / 19% / 93% / 100% | README.md |
+| 2026-12 | armB/ (Opus high, big2 papers) | clean / invented / identifying / rule break / need real / used ok | 91 q | 46% / 48% / 10% / 14% / 95% / 100% | README.md |
+| 2026-12 | reviewv2/ (reviewer v2 on big2) | clean / invented / identifying / rule break | 94 q | 39% / 57% / 5% / 14% | reviewv2/review_v2_report.md |
+| 2026-12 | reviewv2/ | invented flips v1→v2 | 94 q | 11 one way, 16 the other | reviewv2/review_v2_report.md |
+| 2026-12 | harm/ (Opus, v2 flags fixed) | questions with a narrowing detail | 94 q, 30 papers | 22% (Wilson 15–32%, cluster 12–34%) | harm/harm_report.md |
+| 2026-12 | harm/ | narrowing or describing the chosen dataset | 94 q | 29–30% (Wilson 21–40%, cluster 17–41%) | harm/harm_report.md |
+| 2026-12 | harm/ | blanking explains a v2 flag | 182 terms | 0 blanked-only, 8 original-only, 77 nowhere | harm/ |
+
+## Reviewer agreement
+
+| date | comparison | input | field | n | agreement | kappa | report |
+|---|---|---|---|---|---|---|---|
+| 2026-12 | harm pass a vs b (Opus) | identical | harm label | 67 flags | 94% | 0.90 | harm/harm_report.md |
+| 2026-12 | Opus reviewer v1 vs browser Fable 5.2 | same questions | invented | 30 q | 73% | 0.43 | rating/score_report_ratings_fable52.md |
+| 2026-12 | Opus reviewer v2 vs browser Fable 5.2 | same questions | invented | 30 q | 60% | 0.29 | rating/score_report_ratings_fable52.md |
+| 2026-12 | Opus reviewer v1 vs browser Fable 5.2 | same questions | clean | 30 q | 60% | 0.20 | rating/score_report_ratings_fable52.md |
+| 2026-12 | browser Fable vs CLI Fable (high) | same questions, different setup | invented | 30 q | 77% | 0.38 | fablerev/compare_report.md |
+| 2026-12 | browser Fable vs CLI Fable | same questions, different setup | clean / need real / keep | 30 q | 73% / 73% / 63% | 0.46 / 0.10 / 0.29 | fablerev/compare_report.md |
+| 2026-12-11 | rules checker c1 vs c2 (Fable high) | identical | condition verdict | 165 cond | 98% | 0.92 | rulestest/report.md |
+| 2026-12-11 | rules checker c1 vs c2 | identical | main need | 24 q | 96% | 0.78 | rulestest/report.md |
+| 2026-12-11 | rules checker c1 vs c2 | identical | missing need | 24 q | 88% | −0.06 | rulestest/report.md |
+| 2026-12-11 | old reviewer prompt, CLI Fable high, run a vs b | identical | invented | 30 q | 90% | 0.75 | fablerev/compare_same_input.md |
+| 2026-12-11 | old reviewer prompt, run a vs b | identical | clean / keep | 30 q | 97% / 97% | 0.93 / 0.93 | fablerev/compare_same_input.md |
+| 2026-12-11 | old reviewer prompt, run a vs b | identical | need real / identifying / sentence ok | 30 q | 100% / 100% / 90% | 1.00 / 1.00 / 0.37 | fablerev/compare_same_input.md |
+| 2026-12-11 | rulestest2 checker v2 c1 vs c2 (Fable high) | identical | condition verdict (keep/generalise/delete) | 154 cond | 95% | 0.83 | rulestest2/report.md |
+| 2026-12-11 | rulestest2 checker v2 c1 vs c2 | identical | keep vs not | 154 cond | 95% | 0.85 | rulestest2/report.md |
+| 2026-12-11 | rulestest2 checker v2 c1 vs c2 | identical | main | 23 q | 100% | 1.00 | rulestest2/report.md |
+| 2026-12-11 | rulestest2 checker v2 c1 vs c2 | identical | missing | 23 q | 91% | 0.62 | rulestest2/report.md |
+| 2026-12-11 | rulestest2 checker v2 c1 vs c2 | identical | too_broad | 23 q | 100% | nan | rulestest2/report.md |
+| 2026-12-11 | rulestest2 checker v2 c1 vs c2 | identical | own_data | 23 q | 100% | nan | rulestest2/report.md |
+
+## Rules test (rulestest/, 29 papers, Opus medium writer, Fable high checker)
+
+| date | what | value | report |
+|---|---|---|---|
+| 2026-12-11 | questions r1 / r2 | 24 / 23 | rulestest/report.md |
+| 2026-12-11 | papers with no question (r1, r2; big2 same papers: 5) | 8 / 8 of 29 | rulestest/report.md |
+| 2026-12-11 | conditions r1 (core/secondary; stated/necessary) | 165 (116/49; 57/108) | rulestest/report.md |
+| 2026-12-11 | checker c1 verdicts keep / too_specific / delete | 144 / 10 / 11 | rulestest/report.md |
+| 2026-12-11 | harm narrowing details removed (of 25) | 16 by rules in kept questions, 9 with dropped questions | rulestest/report.md |
+
+## Rules test v2 (rulestest2/, same 29 papers, v2 prompts, Opus medium writer r1 only, Fable high checker)
+
+| date | what | value | report |
+|---|---|---|---|
+| 2026-12-11 | questions before checker / final | 23 / 23 | rulestest2/report.md |
+| 2026-12-11 | papers with no final question | 8 of 29 | rulestest2/report.md |
+| 2026-12-11 | c1 verdicts keep / generalise / delete | 127 / 20 / 7 | rulestest2/report.md |
+| 2026-12-11 | change 1: generalise verdicts / adopted in final | 20 / 20 | rulestest2/counters.json |
+| 2026-12-11 | change 2: pattern hits first / after retry A / final | 2 / 0 / 0 | rulestest2/counters.json |
+| 2026-12-11 | change 3: relative reasons rewritten, before checker / final | 5 / 4 | rulestest2/counters.json |
+| 2026-12-11 | change 4: named_instance=yes (kept/generalised/deleted); 'or equivalent' final | 1 (1/0/0); 1 | rulestest2/counters.json |
+| 2026-12-11 | change 5: missing=yes (logged only) | 3 | rulestest2/counters.json |
+| 2026-12-11 | retries A / B | 2 / 17 | rulestest2/counters.json |
+| 2026-12-11 | harm narrowing details (from big2) in papers that still give a question: gone / still there | 14 / 2 of 16 (left: English–Spanish bilinguals, stated and kept; visual CS, from a generalise verdict); 9 more went with dropped questions | read by hand from final.yaml |
+
+## Cost
+
+| date | run | calls | cost |
+|---|---|---|---|
+| 2026-12 | reviewv2/ (+ pilot) | | $6.57 + $1.10 |
+| 2026-12 | harm/ | 60 | $8.80 |
+| 2026-12 | fablerev/ run a | 22 | $7.30 |
+| 2026-12-11 | rulestest/ | 102 | $22.07 |
+| 2026-12-11 | fablerev/ run b (same input as run a) | 22 | $7.21 |
+| 2026-12-11 | rulestest2/ | 90 | $23.45 |

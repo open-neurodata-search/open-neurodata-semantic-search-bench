@@ -1,0 +1,17 @@
+# dataset	role (my guess before any label, not ground truth)
+ds003029	used
+ds004100	candidate: seizure iEEG
+ds007095	candidate: seizure iEEG (RNS)
+ds005398	candidate: epilepsy iEEG
+ds003848	candidate: epilepsy long-term iEEG
+ds003876	near miss core: interictal epilepsy iEEG
+ds003498	near miss core: interictal iEEG, HFO
+ds004551	near miss core: children sleep iEEG
+ds004752	near miss core: epilepsy patients, task
+ds006392	possible near miss secondary: SCORE annotations
+ds004789	same modality: memory task
+ds005574	same modality: podcast ECoG
+ds004080	same modality: CCEP
+ds001883	random (seed 20261211)
+ds002513	random (seed 20261211)
+ds004937	random (seed 20261211)

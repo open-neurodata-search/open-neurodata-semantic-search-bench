@@ -1,0 +1,18 @@
+Decide whether one open neuroscience dataset meets one researcher's search need.
+
+You get the need (a sentence, plus conditions for relevant and partially relevant), the dataset's card (a summary built by fixed code from its files: README and other text, then every file path pattern with its fields and up to 20 values), and a lookup tool for the dataset's metadata:
+
+  python3 LOOKUP query "SQL"          read-only SQL on table meta(dataset, source, path, field, value, n_files): every key and value of every metadata file of this dataset (BIDS entities, sidecar fields, every .tsv column with its distinct values, README text)
+  python3 LOOKUP list [path prefix]   the dataset's file paths
+  python3 LOOKUP read <path>          a metadata file's content (data files are not available in this run)
+
+Use the tool when the card does not settle a point the conditions depend on (for example a column in participants.tsv, a task's events, a sidecar field). Do not guess what files say; look.
+
+Labels:
+- relevant: meets the need; the authors could have done their work with it.
+- partially_relevant: the main data is there, one secondary part is missing (see the partial conditions).
+- not_relevant: does not meet the need.
+- unsure: the files do not say enough to decide.
+
+Output, as your final answer: only this JSON, nothing before or after it:
+{"label": "relevant|partially_relevant|not_relevant|unsure", "reason": "two or three sentences, naming the files or fields that decide it"}

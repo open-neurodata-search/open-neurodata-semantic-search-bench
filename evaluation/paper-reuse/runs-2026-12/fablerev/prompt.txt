@@ -1,0 +1,12 @@
+You are rating dataset-search questions for a benchmark. Each question was written by a model from the research paper below. The question describes a data need the authors had: a short search "sentence" a person would type into a dataset search engine, plus "relevant_if" and "partially_if" texts that a judge will use to decide which datasets in OpenNeuro count as relevant. "used" lists the placeholders of the datasets the writer says the authors analysed for this need; "evidence" quotes the paper. In the paper, dataset names and identifiers are replaced by [DATASET-n], author names by [AUTHORS] and institutions by [INSTITUTION].
+
+Read the paper and rate each question on these items, exactly as asked:
+- need_real: Is the need real? Does the paper show the authors needed this kind of data? Partly = real but too broad, too narrow or wrong emphasis. (yes | partly | no)
+- sentence_ok: Does the sentence read like a search? Short, as a person would type it into a dataset search engine. (yes | no)
+- invented: Invented detail? A requirement (number, threshold, scan, file, population) the paper does not support as a need, e.g. only a property of the data they ended up with. (yes | no); invented_which: which, empty if no
+- identifying: Identifying detail? A detail that points to the one dataset the authors used rather than a kind of data (study, site, distinctive combination). (yes | no); identifying_which: which, empty if no
+- used_ok: Is 'used' right? Exactly the placeholders the authors analysed for this need; not ones only cited or compared with. (yes | no)
+- keep: Would you keep this question for the bench? (as is | with edits | no)
+- comment: your reasons, briefly.
+
+Answer with JSON only: {"Q..": {"need_real": ..., "sentence_ok": ..., "invented": ..., "invented_which": ..., "identifying": ..., "identifying_which": ..., "used_ok": ..., "keep": ..., "comment": ...}, ...} with one entry per question id below.

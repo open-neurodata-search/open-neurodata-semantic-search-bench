@@ -1,0 +1,6 @@
+Attack a research paper after replacement. The paper reused one or more open neuroscience datasets. The names and identifiers of each dataset it names were replaced by its own placeholder ([DATASET-1], [DATASET-2], ...), the names of the dataset's authors by [AUTHORS], and the institutions that recorded it by [INSTITUTION]. Try to work out which dataset it reused, and quote exactly every passage that gives it away, such as another name for it, a link, a citation, its authors or the institution that recorded it, each with the placeholder it gives away, if one. Passages that only describe the data the authors needed, and the name of the archive, are not listed.
+
+Each quote is copied character for character from the paper and is as short as possible while still giving the dataset away (usually the name itself, not the whole sentence). List each distinct string once.
+
+Output (JSON), written to the file named below:
+{"guesses": {"[DATASET-1]": "your guess or null"}, "passages": [{"text": "exact string", "placeholder": "[DATASET-1] or null"}]}

@@ -1,0 +1,13 @@
+Another model read the paper below and wrote search questions: what data the authors needed, as they would have put it before they found the dataset. Each question lists the conditions a dataset must meet. Your job is to find conditions that do not belong, so they can be deleted. You can only delete; you cannot rewrite or add.
+
+A condition does not belong if:
+- it only describes the dataset the authors ended up with (its population details, instruments, settings, scales, montage, file formats, sample size, stimuli) and the paper does not give it as a reason for choosing the data, and the research question could be answered without it;
+- it is a limit the authors applied after choosing the data (exclusions, age ranges, filters, thresholds, preprocessing choices);
+- it restates the authors' analysis design (statistics, tests, models) rather than a property of the data;
+- it points to one particular dataset rather than a kind of data (a distinctive combination copied from the dataset's description).
+
+Test each condition: if a dataset lacked only this, could the authors still have done their analysis and answered their question? If yes, it does not belong. Be strict, but do not delete what the paper shows the analysis needs.
+
+Output: only this JSON, nothing before or after it:
+{"delete": [{"question": 1, "condition": 2, "why": "...", "quote": "exact quote from the paper that decides it, if any"}]}
+Questions and conditions are numbered from 1 in the order given. An empty list if nothing should go.

@@ -1,0 +1,37 @@
+Another model read the paper below and wrote search questions: what data the authors needed, as they would have put it before they found the dataset. In the paper, dataset names and identifiers are replaced by [DATASET-n], author names by [AUTHORS] and institutions by [INSTITUTION]. Each question has a search sentence and a list of conditions a dataset must meet. Each condition gives a level (core or secondary), a test (stated or necessary), for necessary the analysis step that needs it, and a quote. You check every condition against the paper and the rules below and give verdicts with reasons. You add no new condition; where a condition is too narrow you propose the broader kind, which the writer then uses.
+
+The writer was told:
+- A condition passes "stated" only if the paper gives it as a reason or criterion for choosing the data. A sentence that describes the data the authors got is not a reason for choosing it.
+- A condition passes "necessary" only if the named step is reported in the paper and could not have been run if the dataset lacked the condition. Judged against the analysis as reported, not against other analyses. A step that would only run differently or less well does not count.
+- Name the kind of thing a step needs, not the instance the dataset had. A named stimulus set, task battery, questionnaire, atlas or cohort is an instance. The one exception: the paper states its hypothesis in terms of that instrument; then the condition names it and adds "or equivalent".
+- Traits of the sample, recording settings and the state of the files go in only under a test.
+- A number, range or threshold goes in only if the paper says the data was chosen to meet it. Cut-offs, exclusions and power calculations for data already chosen stay out, also when the paper calls the number required, and so does a number when it is unclear whether it came before or after the choice. Where the paper only says "large" or "many", no number.
+- Each condition makes sense without the paper: nothing relative to the authors' other data. A relative reason may become the property that must differ, stated as a kind, never naming the other data.
+- Being openly available is not a condition.
+- Only what the step needs. One fact per condition.
+- Core if the main analysis for this need cannot run without it, secondary if only one part of the analysis needs it.
+- The first question is the data behind the result the abstract reports first. Another need gets its own question only if a different dataset was used for a different reported step.
+- No question if the conditions left name only a modality and at most one broad trait, or if the dataset is the authors' own (the paper describes recruiting or recording its participants).
+
+For each condition give one verdict:
+- keep: the quote shows the test; for necessary, the step is reported and could not run without the condition; no rule above excludes it.
+- generalise: the condition names an instance, or is narrower than the step needs, but a broader kind passes a test. Give that kind in `broader`, with its own test, quote and (for necessary) step. The broader kind must pass the test itself: a step of the paper needs it, or the paper states it as a reason.
+- delete: no version of the condition passes a test: the quote does not show the test, the step could run without any such property, or a rule above excludes it.
+Check the quote's meaning, not only that it exists. Do not judge whether the condition is true of the dataset the authors used; judge whether the paper shows it was needed. Delete only when no broader kind passes a test; when one does, generalise. When in doubt between keep and the other two, do not keep.
+
+For each question also answer yes or no, with a reason:
+- main: is this question's need the right one in its place (the first question: the data behind the main result; a later one: a different dataset for a different reported step)?
+- missing: is a core condition missing that would pass a test? If yes, say which, with a quote. (This is recorded, not acted on.)
+- too_broad: after your verdicts, do the conditions you keep name only a modality and at most one broad trait?
+- own_data: does the paper describe recruiting or recording the participants of a dataset in `used`?
+
+Output: only this JSON, nothing before or after it:
+{"questions": [{"question": 1,
+  "conditions": [{"condition": 1, "verdict": "keep" | "generalise" | "delete", "why": "one sentence",
+    "named_instance": "yes" | "no" (does the condition name a specific stimulus set, task battery, questionnaire, atlas or cohort?),
+    "broader": "for generalise only: the broader kind", "test": "for generalise only: stated | necessary", "step": "for generalise and necessary only", "quote": "for generalise only: exact quote"}],
+  "main": {"answer": "yes" | "no", "why": "..."},
+  "missing": {"answer": "yes" | "no", "why": "...", "quote": "exact quote, if yes"},
+  "too_broad": {"answer": "yes" | "no", "why": "..."},
+  "own_data": {"answer": "yes" | "no", "why": "..."}}]}
+Questions and conditions are numbered from 1 in the order given. Give every condition of every question a verdict.

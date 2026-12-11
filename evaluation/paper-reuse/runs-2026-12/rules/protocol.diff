@@ -1,0 +1,141 @@
+--- evaluation/paper-reuse/PROTOCOL.md
++++ evaluation/paper-reuse/PROTOCOL.md
+@@ -98,7 +98,7 @@
+ | 4 | The instruction-writing agent runs twice (A and B) | run logs, transcripts, attested outputs |
+ | 5 | A's output is merged unchanged | merge commit; its hash is the **random seed** |
+ | 6 | Catalogue snapshot: every dataset pinned to a version | `catalogue.txt`, attested |
+-| 7 | Every paper is blanked and checked; questions are written for the whole pool; the seed orders the pool | run log, proxy summary, attested encrypted output, including the blanked texts and the check's lists |
++| 7 | Every paper is blanked and checked; questions are written and their conditions checked for the whole pool; the seed orders the pool | run log, proxy summary, attested encrypted output, including the blanked texts and the check's lists |
+ | 8 | Labels are made for the sample, down the order | run log, attested encrypted output |
+ | 9 | Human check; broken questions dropped; blanking recall check | counts only, until step 13 |
+ | 9b | Categories are made from the questions (see [Categories](#categories)) | category run log, attested |
+@@ -123,7 +123,8 @@
+ - the prompt for collecting questions from papers,
+ - the prompt for judging a dataset against a question,
+ - the prompt for the first reader, which flags possible matches,
+-- the prompt for the blanking check (see [Blanking](#blanking)).
++- the prompt for the blanking check (see [Blanking](#blanking)),
++- the prompt for the condition check (see [Questions](#questions)).
+ 
+ What the agents *see* of the datasets (cards, the metadata table, the raw
+ files and the lookup tools) is not written by an agent. It is fixed code that
+@@ -144,7 +145,7 @@
+ 
+ **Task statement,** the only text from the builder, fixed in step 3:
+ 
+-> Write instructions for four tasks. (a) Read a research paper that reused
++> Write instructions for five tasks. (a) Read a research paper that reused
+ > an open neuroscience dataset and write down, in the searcher's words, what
+ > data the authors needed. In the paper, the names and identifiers of each
+ > dataset it names are replaced by its own placeholder, [DATASET-1],
+@@ -155,17 +156,32 @@
+ > the analysis (one passage may do both). A dataset the paper only mentions,
+ > cites or compares with does not count, nor one the authors made
+ > themselves. Write the need as the authors
+-> would have put it before they found the dataset: from what the paper says
+-> about its choice, or from what its analysis could not have been done
+-> without. It may include what they needed before the search, such as a
+-> minimum number of participants or a standard protocol, but not details
+-> that only describe the dataset they ended up with. The same holds for
+-> the conditions a dataset must meet: they hold only what the need
+-> requires; how the chosen dataset happens to be (instruments, settings,
+-> ranges, exact ages, lists taken from the results) stays out. A number or threshold
+-> goes in only if the paper states it as a criterion for choosing the
+-> data, not one worked out for data already chosen; where the paper
+-> only says "large" or "many", the need says so too. If the paper gives no
++> would have put it before they found the dataset, as a short search
++> sentence and a list of conditions a dataset must meet. Each condition
++> passes one of two tests, shown by a quote: stated (the paper gives it as
++> a reason or criterion for choosing the data, not as a description of
++> the data it got) or necessary (name the analysis step the paper reports
++> that could not have been run without it). A condition that passes
++> neither stays out, however plausible. Name the kind of thing a step
++> needs, not the instance the dataset had (a severity score, not one
++> named scale), unless the step needs that instance. Traits of the sample
++> (age group, health, sex, medication), recording settings and file
++> states go in only under a test. A number, range or threshold goes in
++> only if the paper says the data was chosen to meet it; cut-offs and
++> power calculations for data already chosen stay out, as does a
++> number when that is unclear; where the paper only says
++> "large" or "many", the condition says so too. Each condition must make
++> sense without the paper: nothing relative to the authors' other data
++> ("from a different lab"). Being openly available is not a condition.
++> Mark each condition core (the main analysis for this need cannot run
++> without it) or secondary (only one part of the analysis needs it). The
++> first need is the data behind the result the abstract reports first;
++> another need gets its own question only if a different dataset was
++> used for a different reported step; a secondary analysis on the same
++> data adds secondary conditions, not a question. If the conditions
++> left name only a modality and at most one broad trait, write no
++> question and say why. A dataset is the authors' own if the paper
++> describes recruiting or recording its participants. If the paper gives no
+ > reason and its analysis implies none, or no dataset was analysed, write
+ > no question and say why. If nearly any dataset of that kind would have
+ > served, for example as demonstration data for a tool, also write no
+@@ -183,7 +199,16 @@
+ > the institution that recorded it, each with the placeholder it gives
+ > away, if one; a reused dataset that has no placeholder gets a new label
+ > of its own. Passages that only describe the data the authors needed,
+-> and the name of the archive, are not listed. Follow the guidelines
++> and the name of the archive, are not listed. Also write (e)
++> instructions for checking a question written under (a), by a call that
++> did not write it: for each condition, keep, delete (the quote does not
++> show the test, or the step could run without it, or the rules in (a)
++> exclude it) or too specific (it names an instance where the step needs
++> a kind), each with a reason, without rewriting anything; and for the
++> question, whether it is the paper's main need, whether a core
++> condition that passes a test is missing, whether it is too broad (only
++> a modality and at most one broad trait left) and whether the dataset
++> is the authors' own. Follow the guidelines
+ > and the BIDS specification you are given. Write the output in the file
+ > format you are given.
+ 
+@@ -317,15 +342,36 @@
+ 
+ The sentence is short, as a searcher would type it. The details a judge
+ needs to decide a dataset (trial-level files, required scans, sample
+-limits the paper states) go into `relevant_if` and `partially_if`, not
+-into the sentence. These conditions hold only what the need requires, not
+-how the dataset the authors found happens to be.
++limits the paper states) go into a list of `conditions`, not into the
++sentence. These conditions hold only what the need requires, not how the
++dataset the authors found happens to be. Each condition has a text, a
++level (`core` or `secondary`), a test (`stated` or `necessary`), a quote,
++and for `necessary` the analysis step that needs it. Code writes
++`relevant_if` (every condition met) and `partially_if` (every core
++condition met, a secondary one missing) from the list, so the judges'
++texts hold nothing the list does not. The rules are in the task
++statement, part (a); `condition_rules.md` explains them with examples
++from the dry runs, which the agents do not see.
++
++**Condition check.** A separate call, with the prompt from part (e), gives
++every condition a verdict (keep, delete, too specific) with a reason, and
++says whether the question is the main need, whether a core condition
++is missing, whether it is too broad and whether the dataset is the
++authors' own. Code applies the verdicts; nobody edits a question. A question
++with any verdict other than keep, or with "not the main need" or "core
++condition missing", goes back to the writer once with the reasons, as
++after a failed quote check, and is checked again. Conditions still marked
++delete or too specific after that are removed by code; a question left
++with no core condition is dropped. Every verdict is kept in the run's
++record. A question found too broad, or about the authors' own data,
++is dropped, with the reason kept.
+ 
+ Other fields:
+ 
+ | Field | Used by |
+ |---|---|
+ | `sentence` | all engines |
++| `conditions` | the condition check; code writes `relevant_if` and `partially_if` from it |
+ | `relevant_if`, `partially_if` | the judges only |
+ | `categories` | reporting scores per category, added in step 9b |
+ | `used` | the accession numbers of the datasets the authors analysed for this need: the writer names placeholders with a quote, and code turns them into accession numbers. Known right answers for the known-item check |
+@@ -665,7 +711,7 @@
+ | Label | Meaning | In scoring |
+ |---|---|---|
+ | `relevant` | meets the need: the authors could have done their work with it | full hit (gain 2 in nDCG) |
+-| `partially_relevant` | the main data is there, one secondary part is missing | half hit (gain 1) |
++| `partially_relevant` | every core condition is met, at least one secondary condition is not | half hit (gain 1) |
+ | `not_relevant` | doesn't meet the need | no hit |
+ | `unsure` | the files don't say enough to decide | left out |
+ 

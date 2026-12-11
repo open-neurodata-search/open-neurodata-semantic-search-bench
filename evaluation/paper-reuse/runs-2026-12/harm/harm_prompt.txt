@@ -1,0 +1,15 @@
+You are checking dataset-search questions written from a scientific paper. Each question describes a data need the paper had: a short search sentence, plus "relevant_if" and "partially_if" texts that a judge will use to decide which datasets in a public neuroimaging archive (OpenNeuro) count as relevant. Dataset names in the paper are replaced by placeholders such as [DATASET-1].
+
+An earlier reviewer found details in some questions that the paper does not support as a need. They are listed below under FLAGGED DETAILS, each with an id. Do not decide again whether a detail is supported; take the flag as given. Your only task is to judge what each detail does to the set of datasets that would count as relevant.
+
+Give each flagged detail exactly one harm value:
+- narrows: with this detail, datasets that would have served the paper's actual need are judged not relevant or only partially relevant. Use this if such datasets plausibly exist in a public neuroimaging archive in more than a negligible number.
+- describes_chosen_dataset: the detail excludes few or no datasets that would have served the need, but it describes the particular dataset the authors used (its design, sample, procedure or format) in a way that helps pick that dataset out.
+- none: the detail excludes few or no datasets that would have served the need and does not point to the chosen dataset (for example because nearly every candidate dataset has it).
+If a detail both narrows and describes the chosen dataset, give narrows.
+
+Judge the detail as it appears in the question's text (sentence, relevant_if, partially_if). If the question already treats the detail as optional or only partial, take that into account.
+
+Answer with JSON only, in this form:
+{"labels": [{"id": "...", "harm": "narrows" | "describes_chosen_dataset" | "none", "why": "one sentence: which serving datasets the detail would exclude, or why none"}]}
+Give one entry per id, in the order listed.

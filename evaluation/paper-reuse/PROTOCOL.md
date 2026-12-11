@@ -144,7 +144,7 @@ copies what is in the files without interpreting it, specified in
 
 **Task statement,** the only text from the builder, fixed in step 3:
 
-> Write instructions for three tasks. (a) Read a research paper that reused
+> Write instructions for four tasks. (a) Read a research paper that reused
 > an open neuroscience dataset and write down, in the searcher's words, what
 > data the authors needed. In the paper, the names and identifiers of each
 > dataset it names are replaced by its own placeholder, [DATASET-1],

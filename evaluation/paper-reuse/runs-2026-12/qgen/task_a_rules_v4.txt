@@ -22,7 +22,7 @@ Rules for conditions:
 - One fact per condition.
 - Mark a condition core if the main analysis for this need cannot run without it, secondary if only one part of the analysis needs it.
 
-The sentence is short, as a searcher would type it, and names only things that are also conditions.
+The sentence is short, as a searcher would type it. It names the main core conditions, the ones a searcher would type first, and nothing that is not a condition; it need not name every core condition, and it names no secondary one. Mark each condition the sentence names with `in_sentence: yes`.
 
 A need that no single dataset can meet, because the authors combined datasets for it and no single one holds everything the need requires, gives no question if its core conditions need the combination; if only a secondary condition needs it, leave that condition out. Either way, list it under `group_needs`.
 
@@ -35,6 +35,7 @@ questions:
     conditions:
       - text: "..."
         level: core | secondary
+        in_sentence: yes | no
         test: stated | necessary
         step: "for necessary only: the analysis step that needs it, in a few words"
         quote: "exact quote from the paper that shows the test"

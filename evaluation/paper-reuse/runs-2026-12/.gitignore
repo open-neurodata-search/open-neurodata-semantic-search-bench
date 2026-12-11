@@ -17,3 +17,10 @@
 **/*.raw
 **/expert/
 **/draw_questions.tsv
+**/key.json
+**/verdicts2.json
+**/sheet*.md
+**/flags.json
+**/used_datasets.txt
+**/catalogue.tsv
+**/*.stats.json

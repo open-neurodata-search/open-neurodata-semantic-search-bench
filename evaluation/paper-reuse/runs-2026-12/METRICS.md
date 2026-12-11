@@ -127,6 +127,41 @@ Kappa is Cohen's kappa. Intervals are 95%: Wilson, and a paper-cluster bootstrap
 | 2026-12-11 | evaluative-word pattern hits | 143 conditions / 23 sentences | 1 / 2 | qgen/retry_patterns_v4.txt |
 | 2026-12-11 | comparative-wording pattern hits (v2 pattern) | 143 conditions | 0 | qgen/retry_patterns_v4.txt |
 
+## Phrasing dry run (phrase/, 5 stage-2 questions, 8 styles + 2 typo variants, Sonnet low)
+
+Feeds: (1) headline score as mean over a fixed variant set; (2) whether the round trip certifies equivalence or needs a human-rated sample (sheet.md, 30 items, verdict hidden).
+
+| date | what | n | value | report |
+|---|---|---|---|---|
+| 2026-12-11 | variants equivalent by blind round trip | 50 variants, 5 questions | 28 (56%) | phrase/report.md |
+| 2026-12-11 | original v3 sentences equivalent by round trip (core conditions only) | 5 | 0 | phrase/report.md |
+| 2026-12-11 | cell i1: equivalent | 5 | 0 | phrase/report.md |
+| 2026-12-11 | cell k1: equivalent | 5 | 3 | phrase/report.md |
+| 2026-12-11 | cell k1t: equivalent | 5 | 3 | phrase/report.md |
+| 2026-12-11 | cell k2: equivalent | 5 | 2 | phrase/report.md |
+| 2026-12-11 | cell k3: equivalent | 5 | 4 | phrase/report.md |
+| 2026-12-11 | cell q1: equivalent | 5 | 3 | phrase/report.md |
+| 2026-12-11 | cell q2: equivalent | 5 | 1 | phrase/report.md |
+| 2026-12-11 | cell s1: equivalent | 5 | 5 | phrase/report.md |
+| 2026-12-11 | cell s1t: equivalent | 5 | 4 | phrase/report.md |
+| 2026-12-11 | cell s2: equivalent | 5 | 3 | phrase/report.md |
+| 2026-12-11 | mean pairwise word overlap among a question's variants (Jaccard) | 5 questions | 0.29 | phrase/report.md |
+| 2026-12-11 | phrasing dry run cost | 115 calls | $2.13 | phrase/report.md |
+| 2026-12-11 | comparison v2 (reference: full condition list; equivalent = every core present, nothing outside the list; implied allowed): variants equivalent, opus medium / sonnet medium / sonnet low / first comparer re-scored | 50 variants | 34 / 35 / 33 / 28 | phrase/compare2.py |
+| 2026-12-11 | same, original v3 sentences | 5 | 2 / 3 / 1 / 2 | phrase/compare2.py |
+| 2026-12-11 | same, but an implied item counts as extra: opus medium / sonnet medium / sonnet low | 50 variants | 26 / 26 / 27 | phrase/compare2.py |
+| 2026-12-11 | comparer agreement on the same extractions: opus medium vs sonnet medium / opus medium vs sonnet low / sonnet medium vs sonnet low | 55 items | 41 / 37 / 47 | phrase/compare2.py |
+| 2026-12-11 | comparer outputs repaired (two JSON objects, the model's own correction kept), sonnet only | 165 outputs | 5 | phrase/compare2.py |
+| 2026-12-11 | comparison v2 cost | 165 calls | $4.67 | phrase/compare2.py |
+
+## Hard pairs, part 1: cross pairs (judge3/, used datasets of the 23 v3 questions, first readers Opus + Sonnet medium)
+
+| date | what | n | value | report |
+|---|---|---|---|---|
+| 2026-12-11 | used pairs flagged by either first reader | 29 pairs | 29 | judge3/flags.json |
+| 2026-12-11 | cross pairs (a question with another question's used dataset) flagged: opus / sonnet / either / both | 546 pairs | 47 / 58 / 70 / 35 | judge3/flags.json |
+| 2026-12-11 | first readers cost | 50 calls | $5.09 | judge3/flags.json |
+
 ## Cost
 
 | date | run | calls | cost |
@@ -140,3 +175,6 @@ Kappa is Cohen's kappa. Intervals are 95%: Wilson, and a paper-cluster bootstrap
 | 2026-12-11 | judge1/ stage 1 | 66 | $11.62 |
 | 2026-12-11 | rulestest3/ checker v3 pass | 28 | $10.37 |
 | 2026-12-11 | judge2/ stage 2 (known items, first readers, judges, decider) | 222 | $38.67 |
+| 2026-12-11 | phrase/ phrasing dry run | 115 | $2.13 |
+| 2026-12-11 | phrase/ comparison v2, three arms | 165 | $4.67 |
+| 2026-12-11 | judge3/ cross-pair first readers | 50 | $5.09 |

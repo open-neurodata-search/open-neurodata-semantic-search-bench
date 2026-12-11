@@ -20,7 +20,9 @@ A question's conditions are a list. Each condition is one requirement a dataset 
 | `quote` | a passage of the blanked paper, copied word for word, that shows the test |
 | `step` | for `necessary` only: the analysis step that needs it, in a few words |
 
-A condition with no test, or whose quote is not found in the paper, is removed. The search sentence may only name things that are also conditions.
+A condition with no test, or whose quote is not found in the paper, is removed. The search sentence may only name things that are also conditions. It names the main core conditions, those a searcher would type first, and no secondary one; each condition it names is marked `in_sentence: yes` (v4). A long sentence that lists every core condition reads like a list, not a search.
+
+**Phrasing variants (v4, proposed).** Variants of a sentence are checked against the question by a blind round trip. A variant is equivalent when every condition marked `in_sentence` is present with the same meaning, and nothing it asks for lies outside the question's condition list; unmarked core conditions and secondary ones may appear or not. A headline over variants averages within each question first, then across questions, and reports how many variants each question kept. Plain-word variants that fail the check, and implied variants, are reported as their own sets, not dropped: they are what people type.
 
 ## 2. The two tests
 

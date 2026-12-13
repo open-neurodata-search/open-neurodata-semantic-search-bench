@@ -31,6 +31,10 @@ env:
   REUSE_RUNS: ""
   # Only these shards (space-separated); the cards are then not made. Empty: all shards.
   ONLY_SHARDS: ""
+  # "github": read files stored in git from OpenNeuro's GitHub mirror at the pinned commit, one
+  # shallow fetch per dataset; every file is still checked against its OpenNeuro id, and whatever
+  # the mirror lacks is downloaded from OpenNeuro (fetch_meta.py). Empty: OpenNeuro only.
+  FETCH_GIT: github
   # "yes": make cards from whatever shards there are and publish them as drafts marked DRY RUN.
   DRY_RUN: ""
 
@@ -74,7 +78,7 @@ jobs:
         run: |
           $MT/sandbox/run_sandboxed.sh net probe -- python -c "
           import urllib.request
-          for u in ['https://github.com', 'https://bidseye.xyz', 'https://pypi.org']:
+          for u in ['https://example.com', 'https://bidseye.xyz', 'https://pypi.org', 'https://gist.github.com']:
               try:
                   urllib.request.urlopen(u, timeout=20); raise SystemExit('reached ' + u)
               except OSError as e:

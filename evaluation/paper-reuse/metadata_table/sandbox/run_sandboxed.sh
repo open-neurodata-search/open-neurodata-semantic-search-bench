@@ -22,5 +22,5 @@ docker network connect cards-sandbox cards-proxy
 trap 'docker run --rm -v "$OUT:/log" alpine:3.20 chmod a+r /log/proxy.log >/dev/null 2>&1; docker rm -f cards-proxy >/dev/null 2>&1; docker network rm cards-sandbox >/dev/null 2>&1 || true' EXIT
 sleep 2
 P=http://cards-proxy:8888
-docker run --rm --network cards-sandbox -e HTTPS_PROXY=$P -e https_proxy=$P -e HTTP_PROXY=$P -e http_proxy=$P \
+docker run --rm --network cards-sandbox -e FETCH_GIT="${FETCH_GIT:-}" -e HTTPS_PROXY=$P -e https_proxy=$P -e HTTP_PROXY=$P -e http_proxy=$P \
   -v "$CODE:/code:ro" -v "$OUT:/work" cards-builder "$@"

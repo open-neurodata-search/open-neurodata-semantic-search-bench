@@ -25,15 +25,12 @@ env:
   SHARDS: 16
   # Earlier runs of this workflow whose finished shards and parts are reused (the catalogue
   # comes from the first), so only what didn't finish there is done again. Empty: all new.
-  # 48333015698: shard 15 ran out of memory in pybids on ds007070 (181,763 files).
-  # 48390671633: shard 15 again, in three parts.
-  # 48508044880: shards 0 1 5 6 12 in parts; part 16 out of memory (ds006642), part 38 crashed on a
-  # dataset with no files (ds000158). Both fixed; this run redoes whatever is still missing.
-  # 48520787894: part 38 done; part 16 out of memory again (physio logs in ds006642, now skipped);
-  # parts 12 32 33 37 slow on files S3 no longer holds (404s now give up after a second try).
-  REUSE_RUNS: "48333015698 48390671633 48508044880 48520787894"
+  # Empty since the spreadsheet change: runs 48333015698 to 48520787894 were built without the
+  # .csv/.xlsx/.xls files under sourcedata/ and phenotype/, so none of their shards is reused,
+  # and the catalogue is pinned again.
+  REUSE_RUNS: ""
   # Only these shards (space-separated); the cards are then not made. Empty: all shards.
-  ONLY_SHARDS: "0 1 5 6 12"
+  ONLY_SHARDS: ""
   # "yes": make cards from whatever shards there are and publish them as drafts marked DRY RUN.
   DRY_RUN: ""
 
@@ -93,6 +90,15 @@ jobs:
           (cd out && sha256sum catalogue.tsv catalogue.tsv.broken proxy.log) | tee -a $GITHUB_STEP_SUMMARY
           wc -l out/catalogue.tsv out/catalogue.tsv.broken | tee -a $GITHUB_STEP_SUMMARY
       - uses: actions/attest-build-provenance@v2
+        id: attest1
+        continue-on-error: true  # the transparency log sometimes answers 500; one retry below
+        with:
+          subject-path: out/catalogue.tsv
+      - name: Wait before retrying the attestation
+        if: steps.attest1.outcome == 'failure'
+        run: sleep 120
+      - uses: actions/attest-build-provenance@v2
+        if: steps.attest1.outcome == 'failure'
         with:
           subject-path: out/catalogue.tsv
       - uses: actions/upload-artifact@v4
@@ -232,6 +238,15 @@ jobs:
           (cd release && sha256sum *) | tee -a $GITHUB_STEP_SUMMARY
           echo "cards: $(ls out/cards | wc -l)" | tee -a $GITHUB_STEP_SUMMARY
       - uses: actions/attest-build-provenance@v2
+        id: attest1
+        continue-on-error: true  # the transparency log sometimes answers 500; one retry below
+        with:
+          subject-path: release/*
+      - name: Wait before retrying the attestation
+        if: steps.attest1.outcome == 'failure'
+        run: sleep 120
+      - uses: actions/attest-build-provenance@v2
+        if: steps.attest1.outcome == 'failure'
         with:
           subject-path: release/*
       - uses: actions/upload-artifact@v4

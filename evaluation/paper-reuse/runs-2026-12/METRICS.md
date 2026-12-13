@@ -223,6 +223,25 @@ Feeds: (1) headline score as mean over a fixed variant set; (2) whether the roun
 | 2026-12-11 | cross pairs flagged by one reader only: opus only / sonnet only | 546 pairs | 12 / 23 | judge3/flags.json |
 | 2026-12-11 | first readers cost | 50 calls | $5.09 | judge3/flags.json |
 
+## Hard pairs on the v4 questions (judge4/, 20 questions, 23 used datasets, first readers Opus + Sonnet medium)
+
+| date | what | n | value | report |
+|---|---|---|---|---|
+| 2026-12-11 | used pairs flagged by either first reader | 26 pairs | 26 | judge4/out/first_*.json |
+| 2026-12-11 | cross pairs flagged: both / opus only / sonnet only / either | 434 pairs | 10 / 7 / 25 / 42 | judge4/out/first_*.json |
+| 2026-12-11 | questions with a flagged cross pair | 20 questions | 15 | judge4/out/first_*.json |
+| 2026-12-11 | first readers cost | 46 calls | $4.67 | judge4/out/first_*.json |
+| 2026-12-13 | flagged cross pairs judged: relevant / partially relevant / unsure / not relevant | 42 pairs | 2 / 1 / 1 / 38 | judge4/claude_result.json |
+| 2026-12-13 | Opus and Sonnet judges agree on the label | 42 pairs | 42 | judge4/claude_result.json |
+| 2026-12-13 | conditions answered by both judges, same answer | 102 | 100 | judge4/claude_result.json |
+| 2026-12-13 | decider calls | 42 pairs | 0 | judge4/claude_result.json |
+| 2026-12-13 | pairs not labelled not relevant, by first readers: both / one only | 4 pairs | 4 / 0 | judge4/claude_result.json |
+| 2026-12-13 | pairs flagged by one reader only that were labelled not relevant | 32 pairs | 32 | judge4/claude_result.json |
+| 2026-12-13 | cost per judge call: Opus / Sonnet | 42 / 42 calls | $0.59 / $0.25 | judge4/out/judge_*.json |
+| 2026-12-13 | judges cost | 84 calls | $35.49 | judge4/out/judge_*.json |
+| 2026-12-13 | Codex single review (made 2026-12-11, before the Claude judges ran) against the Claude label | 38 pairs | 38 same | judge4/compare_codex.py |
+| 2026-12-13 | Codex reviews citing a source outside the dataset files | 38 pairs | 2 | judge4/compare_codex.py |
+
 ## Cost
 
 | date | run | calls | cost |
@@ -243,4 +262,6 @@ Feeds: (1) headline score as mean over a fixed variant set; (2) whether the roun
 | 2026-12-11 | rulestest4b/ v4 regeneration, second run, 2 papers | 6 | $2.28 |
 | 2026-12-11 | rulestest4c/ v4 regeneration, third run, 1 paper | 4 | $1.87 |
 | 2026-12-11 | rulestest5/ v4 on the 29 development papers | 70 | $21.26 |
+| 2026-12-11 | judge4/ first readers on the v4 questions | 46 | $4.67 |
+| 2026-12-13 | judge4/ judges on the 42 flagged cross pairs (three runs: usage limit, budget cap) | 84 | $35.49 |
 | 2026-12-11 | rulestest5b/ v4 rare-trait fix, 12 papers | 16 | $3.31 |

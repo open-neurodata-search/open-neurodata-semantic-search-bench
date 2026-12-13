@@ -1,9 +1,21 @@
 """Scan the added lines of every unpushed commit (git log -p @{u}..HEAD) for accession numbers, PMC IDs,
 names of used or drawn datasets, and six-word overlaps with question or condition text. Run from the repo.
-Allowed PMC IDs (already public development papers) are listed with --allow-pmc. Local only."""
+Allowed PMC IDs (already public development papers) are listed with --allow-pmc; accessions already public
+and used by no question with --allow-acc (refused for a used one). Local only."""
 import glob, json, os, re, subprocess, sys, yaml
 L = os.path.dirname(os.path.abspath(__file__))
-allow = set(sys.argv[sys.argv.index("--allow-pmc") + 1:]) if "--allow-pmc" in sys.argv else set()
+def opt(name):
+    """Values after a flag, up to the next flag."""
+    if name not in sys.argv:
+        return set()
+    out = []
+    for a in sys.argv[sys.argv.index(name) + 1:]:
+        if a.startswith("--"):
+            break
+        out.append(a)
+    return set(out)
+allow = opt("--allow-pmc")
+allow_acc = opt("--allow-acc")  # accessions already public and not used by any question
 d = subprocess.run(["git", "log", "-p", "--no-color", "@{u}..HEAD"], capture_output=True, text=True).stdout
 added = "\n".join(l[1:] for l in d.splitlines() if l.startswith("+") and not l.startswith("+++"))
 used, texts = set(), []
@@ -20,7 +32,9 @@ for f in glob.glob(f"{L}/judge*/datasets.tsv") + glob.glob(f"{L}/judge*/draw.tsv
     used |= set(re.findall(r"ds\d{6}", open(f).read()))
 descs = json.load(open(f"{L}/judge2/descs.json"))
 low = added.lower(); bad = []
-bad += [("accession", a) for a in sorted(set(re.findall(r"ds\d{6}", added)))]
+if allow_acc & used:
+    sys.exit(f"refused: --allow-acc names datasets a question used: {sorted(allow_acc & used)}")
+bad += [("accession", a) for a in sorted(set(re.findall(r"ds\d{6}", added)) - allow_acc)]
 bad += [("pmc", a) for a in sorted(set(re.findall(r"PMC\d{5,}", added)) - allow)]
 for ds in used:
     n = ((descs.get(ds) or {}).get("name") or "").strip()

@@ -175,7 +175,8 @@ copies what is in the files without interpreting it, specified in
 > whether it meets such a need: relevant, partially relevant, not relevant
 > or unsure, with a reason. Also write (c) instructions for a first pass
 > that reads a dataset's summary and marks which of many such needs it might
-> meet. The judge and the first pass see a dataset as described in the file
+> meet; each need is given as its sentence and the conditions a dataset must
+> meet to be at least partially relevant. The judge and the first pass see a dataset as described in the file
 > on dataset summaries and lookup tools you are given. Also write (d)
 > instructions for attacking a paper after that replacement: try to work
 > out which dataset it reused, and quote exactly every passage that gives
@@ -639,9 +640,18 @@ Nothing is tuned. No engine team's own baseline code is used.
 Run on GitHub, with run A's prompts and tools.
 
 1. **First reader:** reads every card, one dataset at a time against all
-   questions, and flags datasets that might answer a question. No search
-   engine or index picks the candidates. Two different models do this
-   independently, and a pair flagged by either goes on.
+   questions, and flags datasets that might answer a question. It sees each
+   question's sentence and its core conditions (those a partially relevant
+   dataset must still meet), and leaves a pair unflagged only when the card
+   clearly rules out one of them; a condition the card doesn't mention is
+   not ruled out. No search engine or index picks the candidates. Two
+   different models do this independently, and a pair flagged by either
+   goes on. In a dry run on the development set (25 questions, 74 cards,
+   2026-12-13), showing the core conditions kept every known item (32) and
+   every pair the judges had labelled relevant, partially relevant or unsure
+   (7), and flagged 30 instead of 80 of 414 same-modality pairs. One model
+   alone missed 5 of these 39; the other caught them, which is why there
+   are two.
 2. **Known-item check, first:** before any other pair of a question is
    judged, the judges below check its `used` datasets. The authors ran
    their analysis on these, so each must meet every condition. A condition
@@ -668,10 +678,17 @@ Run on GitHub, with run A's prompts and tools.
    `cant_tell`): partially relevant. A full hit needs every condition shown
    in the files. The number of partial labels that rest only on
    `cant_tell` is published.
-6. **Audit of unflagged pairs:** a random sample of 500 pairs **(to review)**
-   that no first reader flagged is judged in full. The share that comes out
-   relevant estimates how many right answers the first pass missed, and is
-   published with its confidence interval next to the scores.
+6. **Audit of unflagged pairs:** 500 pairs **(to review)** that no first
+   reader flagged are judged in full, drawn by the seed in two halves: 250
+   from pairs whose dataset shares a modality with one of the question's
+   `used` datasets in the catalogue (datasets with no modality listed count
+   as sharing one), and 250 from all other unflagged pairs. Misses are
+   expected mostly in the first half, so it gets more of the sample than
+   its share. For each half, the share that comes out relevant or partially
+   relevant estimates how many right answers the first pass missed there;
+   both are published with their confidence intervals next to the scores,
+   and the overall miss estimate weights each half by its number of
+   unflagged pairs.
 7. **Sensitivity check:** run B's judging prompt labels a sample of 200
    pairs. The agreement between A and B is published. Low agreement means
    the wording steers the labels, and the round says so.

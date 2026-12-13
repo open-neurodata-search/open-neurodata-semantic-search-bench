@@ -239,8 +239,30 @@ Feeds: (1) headline score as mean over a fixed variant set; (2) whether the roun
 | 2026-12-13 | pairs flagged by one reader only that were labelled not relevant | 32 pairs | 32 | judge4/claude_result.json |
 | 2026-12-13 | cost per judge call: Opus / Sonnet | 42 / 42 calls | $0.59 / $0.25 | judge4/out/judge_*.json |
 | 2026-12-13 | judges cost | 84 calls | $35.49 | judge4/out/judge_*.json |
+| 2026-12-13 | cross pairs flagged: same modality / other modality | 294 / 140 pairs | 41 / 1 | judge4/out/first_*.json |
+| 2026-12-13 | stage-2 random same-modality draws flagged by either reader | 25 pairs | 11 | judge2/result.json |
+| 2026-12-13 | judge cost per call, pairs labelled not relevant: Opus / Sonnet | 38 pairs | $0.54 / $0.23 | judge4/out/judge_*.json |
+| 2026-12-13 | judge cost per call, other pairs: Opus / Sonnet | 4 pairs | $1.07 / $0.51 | judge4/out/judge_*.json |
+| 2026-12-13 | not-relevant pairs by the shown core condition that failed: 1 / 2 / 3 | 38 pairs | 10 / 24 / 4 | judge4/claude_result.json |
 | 2026-12-13 | Codex single review (made 2026-12-11, before the Claude judges ran) against the Claude label | 38 pairs | 38 same | judge4/compare_codex.py |
 | 2026-12-13 | Codex reviews citing a source outside the dataset files | 38 pairs | 2 | judge4/compare_codex.py |
+
+## Pooling dry run: first reader with core conditions (pooldry/, 25 needs x 74 cards, effort medium)
+
+| date | what | n | value | report |
+|---|---|---|---|---|
+| 2026-12-13 | used pairs flagged: opus+sonnet / opus / sonnet / haiku / sonnet+haiku / opus+haiku | 32 pairs | 32 / 32 / 28 / 31 / 32 / 32 | pooldry/compare.json |
+| 2026-12-13 | judged relevant, partially relevant or unsure, flagged: opus+sonnet / opus / sonnet / haiku | 7 pairs | 7 / 7 / 6 / 7 | pooldry/compare.json |
+| 2026-12-13 | judged not relevant, still flagged: opus+sonnet / opus / sonnet / haiku (old sentence-only readers: 77) | 83 pairs | 23 / 16 / 19 / 26 | pooldry/compare.json |
+| 2026-12-13 | same-modality non-used pairs flagged, pairs with old flags: old readers / new opus+sonnet / new opus / new opus+haiku | 414 pairs | 80 / 30 / 23 / 63 | pooldry/compare.json |
+| 2026-12-13 | same-modality non-used pairs flagged, all: opus+sonnet / opus / sonnet / haiku / sonnet+haiku / opus+haiku | 1017 pairs | 78 / 49 / 69 / 148 / 172 / 153 | pooldry/compare.json |
+| 2026-12-13 | sonnet's missed used pairs: from one question | 4 pairs | 4 | pooldry/compare.json |
+| 2026-12-13 | cost per card: opus / sonnet / haiku | 74 cards | $0.124 / $0.062 / $0.006 | pooldry/out/core_*.json |
+| 2026-12-13 | cost | 222 calls | $14.22 | pooldry/out/core_*.json |
+| 2026-12-13 | stage-2 random same-modality draws flagged by new opus+sonnet / old readers | 25 pairs | 6 / 11 | pooldry/compare.json |
+| 2026-12-13 | Sonnet judge, prompt caching on vs off (judge4), same 8 pairs: cost off / on | 8 calls | $2.97 / $1.34 | pooldry/cachetest/out |
+| 2026-12-13 | Sonnet judge, caching on, same label as the cache-off call | 8 pairs | 8 | pooldry/cachetest/out |
+| 2026-12-13 | judge input tokens per call, caching off: Opus / Sonnet | 42 / 42 calls | 141682 / 118711 | judge4/out/judge_*.json |
 
 ## Cost
 
@@ -264,4 +286,6 @@ Feeds: (1) headline score as mean over a fixed variant set; (2) whether the roun
 | 2026-12-11 | rulestest5/ v4 on the 29 development papers | 70 | $21.26 |
 | 2026-12-11 | judge4/ first readers on the v4 questions | 46 | $4.67 |
 | 2026-12-13 | judge4/ judges on the 42 flagged cross pairs (three runs: usage limit, budget cap) | 84 | $35.49 |
+| 2026-12-13 | pooldry/ first readers with core conditions, 3 models | 222 | $14.22 |
+| 2026-12-13 | pooldry/cachetest/ Sonnet judges with caching | 8 | $1.34 |
 | 2026-12-11 | rulestest5b/ v4 rare-trait fix, 12 papers | 16 | $3.31 |

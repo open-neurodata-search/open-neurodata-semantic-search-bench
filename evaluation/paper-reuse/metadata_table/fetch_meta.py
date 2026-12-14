@@ -9,6 +9,8 @@ Usage:
 Metadata files (.json, .tsv, .tsv.gz, README*, CHANGES, LICENSE) are downloaded whole, except
 recordings stored as tables (RECORDINGS: physiology, stimulus, motion, eye tracking, time series;
 PHYSIO_LIKE: _physio plus letters, such as _physioPULS.tsv), which are data, not descriptions. A file over HARD_CAP bytes is listed as over_limit instead.
+Spreadsheets (SHEETS) under sourcedata/ and phenotype/ are downloaded up to SHEET_CAP bytes each, unless the
+files of one naming pattern together exceed SHEET_GROUP_CAP bytes (listed as sheet_groups_over_limit).
 Every other file becomes an empty placeholder, so pybids still sees the file tree.
 Every download is checked against OpenNeuro's file id:
 - a plain file's id is its git blob hash (sha1 of "blob <size>\\0" + content);
@@ -38,6 +40,12 @@ NAMES = ("README", "README.md", "README.txt", "README.rst", "CHANGES", "LICENSE"
 SHEETS = (".csv", ".csv.gz", ".xlsx", ".xls", ".ods")
 SHEET_DIRS = ("sourcedata/", "phenotype/")
 SHEET_CAP = 10_000_000
+# Many files of one naming pattern are recordings saved as spreadsheets, not descriptions: ds008192
+# has 1,310 motion-capture .csv files under sourcedata/, each under SHEET_CAP, 8.3 GB together, and
+# ran the table build out of memory. Files whose names differ only in sub-/ses- labels and digits
+# form one group; a group over SHEET_GROUP_CAP bytes becomes placeholders and is listed in the log.
+SHEET_GROUP_CAP = 50_000_000
+sheet_group = lambda name: re.sub(r"\d+", "#", re.sub(r"(sub|ses)-[^/_.]+", r"\1-*", name))
 GIT = os.environ.get("FETCH_GIT", "")
 MIRROR = "https://github.com/OpenNeuroDatasets/{}.git"
 GIT_TIMEOUT = 600  # a hanging fetch falls back to OpenNeuro after 10 minutes
@@ -151,16 +159,25 @@ def main():
             json.dump(log, open(os.path.join(out, "fetch_log.json"), "w"), indent=1)
             continue
         jobs, big, recordings, placeholders = [], [], [], 0
+        is_sheet = lambda f: (os.path.basename(f["filename"]).lower().endswith(SHEETS)
+                              and f["filename"].startswith(SHEET_DIRS)
+                              and (f["size"] or 0) <= SHEET_CAP and f["urls"])
+        groups = {}  # pattern -> [files, bytes], over the spreadsheets that would be downloaded
+        for f in files:
+            if is_sheet(f):
+                g = groups.setdefault(sheet_group(f["filename"]), [0, 0])
+                g[0] += 1; g[1] += f["size"] or 0
+        sheet_groups = {k: {"files": n, "bytes": b} for k, (n, b) in sorted(groups.items()) if b > SHEET_GROUP_CAP}
         for f in files:
             p = os.path.join(out, ds, f["filename"])
             os.makedirs(os.path.dirname(p), exist_ok=True)
             base = os.path.basename(f["filename"])
             if base.endswith(RECORDINGS) or PHYSIO_LIKE.search(base):
                 recordings.append(f["filename"])
-            elif (base.lower().endswith(SHEETS) and f["filename"].startswith(SHEET_DIRS)
-                  and (f["size"] or 0) <= SHEET_CAP and f["urls"]):
-                jobs.append((p, f["id"], f["urls"][0]))
-                continue
+            elif is_sheet(f):
+                if sheet_group(f["filename"]) not in sheet_groups:
+                    jobs.append((p, f["id"], f["urls"][0]))
+                    continue
             elif base.endswith(META) or base in NAMES:
                 if (f["size"] or 0) <= HARD_CAP and f["urls"]:
                     jobs.append((p, f["id"], f["urls"][0]))
@@ -180,13 +197,13 @@ def main():
                    "ok": sum(s in ("ok", "git") for s, _ in res),
                    "failed": [os.path.relpath(p, out) for s, p in res if s not in ("ok", "git")],
                    "over_limit": big, "recordings_skipped": len(recordings),
-                   "placeholders": placeholders,
+                   "sheet_groups_over_limit": sheet_groups, "placeholders": placeholders,
                    "secs": round(time.time() - t, 1)}
         if GIT:
             log[ds]["from_git"] = sum(s == "git" for s, _ in res)
             if git_err:
                 log[ds]["git_failed"] = git_err
-        print(ds, tag, {k: (len(v) if isinstance(v, list) else v) for k, v in log[ds].items()}, flush=True)
+        print(ds, tag, {k: (len(v) if isinstance(v, (list, dict)) else v) for k, v in log[ds].items()}, flush=True)
         json.dump(log, open(os.path.join(out, "fetch_log.json"), "w"), indent=1)
     bad = [d for d, r in log.items() if r.get("listing_failed") or r.get("failed")]
     print(f"{len(log)} datasets, {len(bad)} with failures: {bad[:20]}", flush=True)

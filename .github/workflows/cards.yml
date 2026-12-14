@@ -28,7 +28,9 @@ env:
   # Empty since the spreadsheet change: runs 48333015698 to 48520787894 were built without the
   # .csv/.xlsx/.xls files under sourcedata/ and phenotype/, so none of their shards is reused,
   # and the catalogue is pinned again.
-  REUSE_RUNS: ""
+  # 49108053632: 47 of 48 parts finished; part 14 ran out of memory on ds008192's motion-capture
+  # spreadsheets and is built again with the group limit on spreadsheets (fetch_meta.py).
+  REUSE_RUNS: "49108053632"
   # Only these shards (space-separated); the cards are then not made. Empty: all shards.
   ONLY_SHARDS: ""
   # "github": read files stored in git from OpenNeuro's GitHub mirror at the pinned commit, one
@@ -186,15 +188,32 @@ jobs:
       - name: Build this part's table (no network)
         if: steps.reuse.outputs.reused != 'yes' && steps.reuse.outputs.skip != 'yes'
         run: $MT/sandbox/run_sandboxed.sh nonet out -- python /code/build_table.py /work/mirror /work/meta-p$PART.sqlite
-      - name: Keep the logs and the table, not the mirror
+      - name: Render this part's cards (no network)
+        if: steps.reuse.outputs.reused != 'yes' && steps.reuse.outputs.skip != 'yes'
+        run: $MT/sandbox/run_sandboxed.sh nonet out -- python /code/render_card.py /work/meta-p$PART.sqlite /work/cards
+      - name: Keep the logs, the table and the cards, not the mirror
         if: steps.reuse.outputs.reused != 'yes' && steps.reuse.outputs.skip != 'yes'
         run: |
           mkdir -p keep
+          sudo tar -C out -czf keep/cards-p$PART.tar.gz cards
           sudo cp out/mirror/fetch_log.json keep/fetch_log-p$PART.json
           sudo cp out/proxy.log keep/proxy-p$PART.log
           sudo cp out/meta-p$PART.sqlite out/meta-p$PART.sqlite.stats.json keep/
           sudo chown -R $USER keep
           (cd keep && sha256sum *) | tee -a $GITHUB_STEP_SUMMARY
+      - name: Cards of a reused part or shard that was built before cards were kept (no network)
+        if: steps.reuse.outputs.reused == 'yes'
+        run: |
+          if ls keep/cards-*.tar.gz >/dev/null 2>&1; then echo "cards reused with the table"; exit 0; fi
+          mkdir -p rc && cp keep/meta-*.sqlite rc/
+          for t in rc/meta-*.sqlite; do
+            n=$(basename "$t" .sqlite); n=${n#meta-}
+            $MT/sandbox/run_sandboxed.sh nonet rc -- python /code/render_card.py /work/meta-$n.sqlite /work/cards
+            sudo tar -C rc -czf keep/cards-$n.tar.gz cards
+            sudo rm -rf rc/cards
+          done
+          sudo chown -R $USER keep
+          (cd keep && sha256sum cards-*.tar.gz) | tee -a $GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@v4
         if: steps.reuse.outputs.skip != 'yes'
         with:
@@ -202,8 +221,10 @@ jobs:
           path: keep/
 
   cards:
+    # Runs also when a part failed: the cards of every finished part are then kept as the artifact
+    # cards-so-far, and the job stops at the check below without a release.
     needs: [catalogue, fetch]
-    if: needs.catalogue.outputs.only == '' || needs.catalogue.outputs.dry == 'yes'
+    if: ${{ !cancelled() && needs.catalogue.result == 'success' && (needs.catalogue.outputs.only == '' || needs.catalogue.outputs.dry == 'yes') }}
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -214,6 +235,19 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: in
+      - name: Collect the cards of every finished part
+        run: |
+          mkdir -p out/cards
+          for t in in/shard-*/cards-*.tar.gz in/part-*/cards-*.tar.gz; do
+            [ -e "$t" ] && tar -C out -xzf "$t"
+          done
+          echo "cards so far: $(ls out/cards 2>/dev/null | wc -l)" | tee -a $GITHUB_STEP_SUMMARY
+          tar -C out -czf cards-so-far.tar.gz cards
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cards-so-far
+          path: cards-so-far.tar.gz
+          retention-days: 90
       - name: Every shard is here, whole or as its three parts
         if: env.DRY_RUN != 'yes'
         run: |
@@ -224,11 +258,21 @@ jobs:
             done
           done
           echo "all $SHARDS shards present" | tee -a $GITHUB_STEP_SUMMARY
-      - name: Merge the tables and render the cards (no network)
+      - name: One card for every dataset with rows in a table
         run: |
-          mkdir -p out && mv in/shard-*/meta-*.sqlite in/part-*/meta-*.sqlite out/ 2>/dev/null || true
+          python3 - <<'PY'
+          import glob, json, os
+          want = {d for f in glob.glob("in/*/*.stats.json") for d, s in json.load(open(f)).items() if s["rows"]}
+          have = {c[:-3] for c in os.listdir("out/cards")}
+          print(len(want), "datasets with rows,", len(have), "cards")
+          if want != have:
+              raise SystemExit(f"no card: {sorted(want - have)[:20]}; card without rows: {sorted(have - want)[:20]}")
+          PY
+      - name: Merge the tables (no network); the cards come from the parts
+        run: |
+          mv in/shard-*/meta-*.sqlite in/part-*/meta-*.sqlite out/ 2>/dev/null || true
           ls out/meta-*.sqlite | tee -a $GITHUB_STEP_SUMMARY
-          $MT/sandbox/run_sandboxed.sh nonet out -- sh -c 'SQLITE_TMPDIR=/work python /code/merge_tables.py --remove-inputs /work/meta.sqlite /work/meta-*.sqlite && python /code/render_card.py /work/meta.sqlite /work/cards'
+          $MT/sandbox/run_sandboxed.sh nonet out -- sh -c 'SQLITE_TMPDIR=/work python /code/merge_tables.py --remove-inputs /work/meta.sqlite /work/meta-*.sqlite'
       - name: Package and hash
         run: |
           mkdir -p release

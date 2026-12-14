@@ -81,6 +81,15 @@ For each dataset, at its pinned tag:
   500,000,000 bytes is listed as `over_limit` instead (a safety stop; the
   1,000,000-byte limit of the dry run cut real metadata such as large
   participant tables, so it was replaced on 2026-12-09).
+- **Spreadsheets:** files ending in `.csv`, `.csv.gz`, `.xlsx`, `.xls` or
+  `.ods` under `sourcedata/` or `phenotype/` are downloaded up to
+  10,000,000 bytes each. Files whose names differ only in `sub-`/`ses-`
+  labels and digits form one group. A group of more than 50,000,000 bytes
+  becomes placeholders and is listed as `sheet_groups_over_limit` with its
+  file count and size: such groups are recordings, not descriptions. Added
+  on 2026-12-14 after ds008192's 1,310 motion-capture files (8.3 GB) ran
+  the table build out of memory. Datasets in parts that had already
+  finished keep such files in the table.
 - **Placeholders:** every other file (images, recordings) becomes an empty
   file of the same name, so pybids sees the full file tree.
 - **Checked:** every download is compared with OpenNeuro's id for that file.

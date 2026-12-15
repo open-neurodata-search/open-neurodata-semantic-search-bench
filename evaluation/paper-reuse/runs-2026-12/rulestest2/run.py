@@ -1,4 +1,4 @@
-"""Rerun of the section 8 test with four changes (v2 prompts: qgen/task_a_rules_v2.txt, qgen/check_rules_v2.txt).
+"""Rerun of the section 8 test with four changes (v2 prompts: qgen_prompts/task_a_rules_v2.txt, qgen_prompts/check_rules_v2.txt).
 Old prompts and rulestest/ stay unchanged. Same 29 papers (sample.txt), same blanked text (big2/<p>/<p>.checked.txt).
 
 Changes and their counters (rulestest2/counters.json via analyze.py):
@@ -30,11 +30,19 @@ from concurrent.futures import ThreadPoolExecutor
 
 import yaml
 
+def _empty_cwd(base, _made={}):
+    """A fresh empty folder inside the runs folder for the CLI to start in; removed when the script ends."""
+    if base not in _made:
+        import atexit, shutil, tempfile
+        _made[base] = tempfile.mkdtemp(prefix=".cwd_", dir=base)
+        atexit.register(shutil.rmtree, _made[base], True)
+    return _made[base]
+
 RUNS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = f"{RUNS}/rulestest2"
 BLANK = "/home/paul_johannssen/Desktop/open-neurodata-semantic-search-bench/evaluation/paper-reuse/blanking"
-TASK = open(f"{RUNS}/qgen/task_a_rules_v2.txt").read()
-CHECK = open(f"{RUNS}/qgen/check_rules_v2.txt").read()
+TASK = open(f"{RUNS}/qgen_prompts/task_a_rules_v2.txt").read()
+CHECK = open(f"{RUNS}/qgen_prompts/check_rules_v2.txt").read()
 LOGS = {"full": f"{RUNS}/full/out/blank_log.jsonl", "new": f"{RUNS}/new/out/blank_log.jsonl"}
 CHECK_MODEL = os.environ.get("CHECK_MODEL", "fable")
 CHECK_EFFORT = os.environ.get("CHECK_EFFORT", "high")
@@ -53,7 +61,7 @@ def claude(model, effort, prompt, path, cache):
     for _ in range(3):
         r = subprocess.run(["claude", "-p", "--model", model, "--effort", effort, "--tools", "",
                             "--no-session-persistence", "--strict-mcp-config", "--output-format", "json"],
-                           input=prompt, capture_output=True, text=True, cwd=f"{RUNS}/empty", env=env, timeout=2400)
+                           input=prompt, capture_output=True, text=True, cwd=_empty_cwd(RUNS), env=env, timeout=2400)
         try:
             d = json.loads(r.stdout)
             if not d.get("is_error") and d.get("result", "").strip():

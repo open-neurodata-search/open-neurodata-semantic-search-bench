@@ -6,6 +6,14 @@ Usage: python3 run.py [PMCID ...]   (default: all of big2/sample.txt)
 import json, os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
+def _empty_cwd(base, _made={}):
+    """A fresh empty folder inside the runs folder for the CLI to start in; removed when the script ends."""
+    if base not in _made:
+        import atexit, shutil, tempfile
+        _made[base] = tempfile.mkdtemp(prefix=".cwd_", dir=base)
+        atexit.register(shutil.rmtree, _made[base], True)
+    return _made[base]
+
 RUNS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROMPT = open(f"{RUNS}/reviewv2/review_prompt_v2.txt").read()
 
@@ -22,7 +30,7 @@ def review(p):
     for attempt in range(3):
         r = subprocess.run(["claude", "-p", "--model", "opus", "--effort", "medium", "--tools", "",
                             "--no-session-persistence", "--strict-mcp-config", "--output-format", "json"],
-                           input=prompt, capture_output=True, text=True, cwd=f"{RUNS}/empty", env=env, timeout=1800)
+                           input=prompt, capture_output=True, text=True, cwd=_empty_cwd(RUNS), env=env, timeout=1800)
         try:
             res = json.loads(r.stdout)
             if not res.get("is_error") and res.get("result", "").strip():

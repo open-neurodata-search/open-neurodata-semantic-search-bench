@@ -4,6 +4,14 @@ Writes fablerev/out/<PMCID>.json and .raw; never overwrites. merge -> fablerev/r
 import json, os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 import yaml
+
+def _empty_cwd(base, _made={}):
+    """A fresh empty folder inside the runs folder for the CLI to start in; removed when the script ends."""
+    if base not in _made:
+        import atexit, shutil, tempfile
+        _made[base] = tempfile.mkdtemp(prefix=".cwd_", dir=base)
+        atexit.register(shutil.rmtree, _made[base], True)
+    return _made[base]
 R = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 H = f"{R}/fablerev"
 O = os.environ.get("RUN", "out")  # RUN=out_b for the same-input rerun
@@ -28,7 +36,7 @@ def rate(p):
     for _ in range(3):
         r = subprocess.run(["claude", "-p", "--model", "fable", "--effort", "high", "--tools", "", "--no-session-persistence",
                             "--strict-mcp-config", "--output-format", "json"], input=prompt, capture_output=True, text=True,
-                           cwd=f"{R}/empty", env=env, timeout=2400)
+                           cwd=_empty_cwd(R), env=env, timeout=2400)
         try:
             res = json.loads(r.stdout)
             if not res.get("is_error") and res.get("result", "").strip():

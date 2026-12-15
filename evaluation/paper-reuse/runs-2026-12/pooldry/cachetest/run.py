@@ -1,6 +1,14 @@
 """Same judge prompt and tools as judge4, Sonnet, with prompt caching on; outputs kept, never overwritten.
 Compares cost with judge4's cache-off calls on the same pairs."""
 import json, os, subprocess, sys
+
+def _empty_cwd(base, _made={}):
+    """A fresh empty folder inside the runs folder for the CLI to start in; removed when the script ends."""
+    if base not in _made:
+        import atexit, shutil, tempfile
+        _made[base] = tempfile.mkdtemp(prefix=".cwd_", dir=base)
+        atexit.register(shutil.rmtree, _made[base], True)
+    return _made[base]
 sys.argv = ["x"]
 J4 = os.path.expanduser("~/Desktop/paper-reuse-runs/judge4")
 src = open(f"{J4}/run.py").read().split('if "--first" in sys.argv:')[0]
@@ -16,7 +24,7 @@ for key in keys:
     cmd = ["claude", "-p", "--model", "sonnet", "--effort", "medium", "--no-session-persistence", "--strict-mcp-config",
            "--output-format", "json", "--tools", "Bash", "--allowedTools", tool(ds)]
     env = dict(os.environ); env.pop("DISABLE_PROMPT_CACHING", None); env["FORCE_PROMPT_CACHING_5M"] = "1"
-    r = subprocess.run(cmd, input=jprompt(k, ds, JUDGE, True), capture_output=True, text=True, cwd=f"{R}/empty", env=env, timeout=1800)
+    r = subprocess.run(cmd, input=jprompt(k, ds, JUDGE, True), capture_output=True, text=True, cwd=_empty_cwd(R), env=env, timeout=1800)
     d = json.loads(r.stdout)
     if d.get("is_error"): sys.exit(d.get("result"))
     json.dump(d, open(path, "w"))

@@ -5,11 +5,19 @@ Usage: python3 run_judge.py   (paths below; resumable: existing outputs are reus
 import hashlib, json, os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
+def _empty_cwd(base, _made={}):
+    """A fresh empty folder inside the runs folder for the CLI to start in; removed when the script ends."""
+    if base not in _made:
+        import atexit, shutil, tempfile
+        _made[base] = tempfile.mkdtemp(prefix=".cwd_", dir=base)
+        atexit.register(shutil.rmtree, _made[base], True)
+    return _made[base]
+
 S = os.environ.get("PAPER_REUSE_WORK") or sys.exit("set PAPER_REUSE_WORK to the working folder (see runs-2026-12/README.md)")
-J, R = f"{S}/jdg", f"{S}/jdgrun"
+J, R = f"{S}/jdg", f"{S}/labelling_prompts"
 OUT = f"{R}/out"
 LOOKUP = f"{R}/lookup.py"
-EMPTY = f"{S}/empty"
+EMPTY = _empty_cwd(S)
 PAR = int(os.environ.get("PAR", "8"))
 os.makedirs(OUT, exist_ok=True)
 

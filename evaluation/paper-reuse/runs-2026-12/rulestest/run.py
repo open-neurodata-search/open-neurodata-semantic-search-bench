@@ -1,12 +1,12 @@
 """Section 8 test of rules/condition_rules.md: writer with the condition list, quote check, condition check.
 
 Per paper in rulestest/sample.txt (papers' blanked text: big2/<p>/<p>.checked.txt):
-  1. writer (qgen/task_a_rules.txt), Opus medium as in big2, runs r1 and r2. Identical prompts, so r2
+  1. writer (qgen_prompts/task_a_rules.txt), Opus medium as in big2, runs r1 and r2. Identical prompts, so r2
      reads r1's 5-minute prompt cache.
   2. quote check: check_quotes.py for `evidence` and `used`, plus the same matching for every condition's
      quote. Any failure: one retry with the reasons (no cache). After that, code drops failed conditions.
   3. code writes relevant_if / partially_if from the condition list -> final_rN.yaml
-  4. checker (qgen/check_rules.txt) on run r1 only, twice (c1, c2), same input, to measure its agreement
+  4. checker (qgen_prompts/check_rules.txt) on run r1 only, twice (c1, c2), same input, to measure its agreement
      with itself. c2 reads c1's cache. Model: CHECK_MODEL (default fable), CHECK_EFFORT (default high).
 The checker's verdicts are not sent back to the writer in this test: it measures the first pass.
 
@@ -20,11 +20,19 @@ from concurrent.futures import ThreadPoolExecutor
 
 import yaml
 
+def _empty_cwd(base, _made={}):
+    """A fresh empty folder inside the runs folder for the CLI to start in; removed when the script ends."""
+    if base not in _made:
+        import atexit, shutil, tempfile
+        _made[base] = tempfile.mkdtemp(prefix=".cwd_", dir=base)
+        atexit.register(shutil.rmtree, _made[base], True)
+    return _made[base]
+
 RUNS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = f"{RUNS}/rulestest"
 BLANK = "/home/paul_johannssen/Desktop/open-neurodata-semantic-search-bench/evaluation/paper-reuse/blanking"
-TASK = open(f"{RUNS}/qgen/task_a_rules.txt").read()
-CHECK = open(f"{RUNS}/qgen/check_rules.txt").read()
+TASK = open(f"{RUNS}/qgen_prompts/task_a_rules.txt").read()
+CHECK = open(f"{RUNS}/qgen_prompts/check_rules.txt").read()
 LOGS = {"full": f"{RUNS}/full/out/blank_log.jsonl", "new": f"{RUNS}/new/out/blank_log.jsonl"}
 CHECK_MODEL = os.environ.get("CHECK_MODEL", "fable")
 CHECK_EFFORT = os.environ.get("CHECK_EFFORT", "high")
@@ -43,7 +51,7 @@ def claude(model, effort, prompt, path, cache):
     for _ in range(3):
         r = subprocess.run(["claude", "-p", "--model", model, "--effort", effort, "--tools", "",
                             "--no-session-persistence", "--strict-mcp-config", "--output-format", "json"],
-                           input=prompt, capture_output=True, text=True, cwd=f"{RUNS}/empty", env=env, timeout=2400)
+                           input=prompt, capture_output=True, text=True, cwd=_empty_cwd(RUNS), env=env, timeout=2400)
         try:
             d = json.loads(r.stdout)
             if not d.get("is_error") and d.get("result", "").strip():

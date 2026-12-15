@@ -5,10 +5,18 @@ Usage: python3 run.py ARM_DIR   (reads big2/<PMCID>/<PMCID>.checked.txt). Resuma
 import json, os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
+def _empty_cwd(base, _made={}):
+    """A fresh empty folder inside the runs folder for the CLI to start in; removed when the script ends."""
+    if base not in _made:
+        import atexit, shutil, tempfile
+        _made[base] = tempfile.mkdtemp(prefix=".cwd_", dir=base)
+        atexit.register(shutil.rmtree, _made[base], True)
+    return _made[base]
+
 S = os.environ.get("PAPER_REUSE_WORK") or sys.exit("set PAPER_REUSE_WORK to the working folder (see runs-2026-12/README.md)")
 BENCH = "/home/paul_johannssen/Desktop/open-neurodata-semantic-search-bench/evaluation/paper-reuse/blanking"
 ARM = sys.argv[1]
-TASK_A = open(f"{S}/qgen/task_a_cli.txt").read()
+TASK_A = open(f"{S}/qgen_prompts/task_a_cli.txt").read()
 REVIEW = open(f"{S}/bigrun/review_prompt.txt").read()
 LOGS = {"full": f"{S}/full/out/blank_log.jsonl", "new": f"{S}/new/out/blank_log.jsonl"}
 
@@ -21,7 +29,7 @@ def claude(model, effort, prompt, path, cache):
     for attempt in range(3):
         r = subprocess.run(["claude", "-p", "--model", model, "--effort", effort, "--tools", "",
                             "--no-session-persistence", "--strict-mcp-config", "--output-format", "json"],
-                           input=prompt, capture_output=True, text=True, cwd=f"{S}/empty", env=env, timeout=1800)
+                           input=prompt, capture_output=True, text=True, cwd=_empty_cwd(S), env=env, timeout=1800)
         try:
             d = json.loads(r.stdout)
             if not d.get("is_error") and d.get("result", "").strip():

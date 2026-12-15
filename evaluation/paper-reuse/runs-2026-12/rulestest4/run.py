@@ -1,6 +1,6 @@
-"""v4 question rules on chosen papers (qgen/task_a_rules_v4.txt, qgen/check_rules_v4.txt). Same blanked text as
+"""v4 question rules on chosen papers (qgen_prompts/task_a_rules_v4.txt, qgen_prompts/check_rules_v4.txt). Same blanked text as
 before (big2/<p>/<p>.checked.txt). Flow as rulestest2, with these v4 changes:
-  - retry A patterns from qgen/retry_patterns_v4.txt (comparative, per-person, evaluative); a hit only triggers retry A.
+  - retry A patterns from qgen_prompts/retry_patterns_v4.txt (comparative, per-person, evaluative); a hit only triggers retry A.
   - field checks add in_sentence (yes/no; a secondary condition may not be in the sentence).
   - code marks a question with a single core condition for the checker ("code_mark"); it never drops it.
   - the writer's no_question note goes to the checker ("writer_note"), which may answer too_broad from it.
@@ -20,11 +20,19 @@ from concurrent.futures import ThreadPoolExecutor
 
 import yaml
 
+def _empty_cwd(base, _made={}):
+    """A fresh empty folder inside the runs folder for the CLI to start in; removed when the script ends."""
+    if base not in _made:
+        import atexit, shutil, tempfile
+        _made[base] = tempfile.mkdtemp(prefix=".cwd_", dir=base)
+        atexit.register(shutil.rmtree, _made[base], True)
+    return _made[base]
+
 RUNS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = f"{RUNS}/" + os.environ.get("OUTDIR", "rulestest4")
 BLANK = "/home/paul_johannssen/Desktop/open-neurodata-semantic-search-bench/evaluation/paper-reuse/blanking"
-TASK = open(f"{RUNS}/qgen/task_a_rules_v4.txt").read()
-CHECK = open(f"{RUNS}/qgen/check_rules_v4.txt").read()
+TASK = open(f"{RUNS}/qgen_prompts/task_a_rules_v4.txt").read()
+CHECK = open(f"{RUNS}/qgen_prompts/check_rules_v4.txt").read()
 LOGS = {"full": f"{RUNS}/full/out/blank_log.jsonl", "new": f"{RUNS}/new/out/blank_log.jsonl"}
 CHECK_MODEL = os.environ.get("CHECK_MODEL", "fable")
 CHECK_EFFORT = os.environ.get("CHECK_EFFORT", "high")
@@ -57,7 +65,7 @@ def claude(model, effort, prompt, path, cache):
     for _ in range(3):
         r = subprocess.run(["claude", "-p", "--model", model, "--effort", effort, "--tools", "",
                             "--no-session-persistence", "--strict-mcp-config", "--output-format", "json"],
-                           input=prompt, capture_output=True, text=True, cwd=f"{RUNS}/empty", env=env, timeout=2400)
+                           input=prompt, capture_output=True, text=True, cwd=_empty_cwd(RUNS), env=env, timeout=2400)
         try:
             d = json.loads(r.stdout)
             if not d.get("is_error") and d.get("result", "").strip():
@@ -187,7 +195,7 @@ def for_checker(final):
 
 
 
-PATS = [l.strip() for l in open(f"{RUNS}/qgen/retry_patterns_v4.txt") if l.strip() and not l.startswith("#")]
+PATS = [l.strip() for l in open(f"{RUNS}/qgen_prompts/retry_patterns_v4.txt") if l.strip() and not l.startswith("#")]
 PROBLEM = [
     "relative or comparative wording ('{m}'): state the property in its own right, as a kind, or leave it out; never name other data",
     "per-person wording ('{m}'): keep it only if a reported step needs that data complete for every person it uses, "

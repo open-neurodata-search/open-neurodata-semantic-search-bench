@@ -1,10 +1,18 @@
 """Small cost measurement: arms A (opus medium), B (opus high), C (fable high), D (opus high, list + 2 attackers), review."""
 import json, os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
+
+def _empty_cwd(base, _made={}):
+    """A fresh empty folder inside the runs folder for the CLI to start in; removed when the script ends."""
+    if base not in _made:
+        import atexit, shutil, tempfile
+        _made[base] = tempfile.mkdtemp(prefix=".cwd_", dir=base)
+        atexit.register(shutil.rmtree, _made[base], True)
+    return _made[base]
 S = os.environ.get("PAPER_REUSE_WORK") or sys.exit("set PAPER_REUSE_WORK to the working folder (see runs-2026-12/README.md)")
 OUT = f"{S}/costtest"
 T = lambda f: open(f"{S}/{f}").read()
-TASK_A, TASK_L, ATT, REV = T("qgen/task_a_cli.txt"), T("qgen/task_a_list.txt"), T("qgen/attack.txt"), T("bigrun/review_prompt.txt")
+TASK_A, TASK_L, ATT, REV = T("qgen_prompts/task_a_cli.txt"), T("qgen_prompts/task_a_list.txt"), T("qgen_prompts/attack.txt"), T("bigrun/review_prompt.txt")
 
 def call(model, effort, prompt, path, cache):
     if os.path.exists(path):
@@ -13,7 +21,7 @@ def call(model, effort, prompt, path, cache):
     env["FORCE_PROMPT_CACHING_5M" if cache else "DISABLE_PROMPT_CACHING"] = "1"
     r = subprocess.run(["claude", "-p", "--model", model, "--effort", effort, "--tools", "", "--no-session-persistence",
                         "--strict-mcp-config", "--output-format", "json"], input=prompt, capture_output=True,
-                       text=True, cwd=f"{S}/empty", env=env, timeout=1800)
+                       text=True, cwd=_empty_cwd(S), env=env, timeout=1800)
     d = json.loads(r.stdout)
     json.dump(d, open(path, "w"))
     return d

@@ -8,6 +8,14 @@ import glob, json, os, re, sys
 from concurrent.futures import ThreadPoolExecutor
 import yaml
 
+def _empty_cwd(base, _made={}):
+    """A fresh empty folder inside the runs folder for the CLI to start in; removed when the script ends."""
+    if base not in _made:
+        import atexit, shutil, tempfile
+        _made[base] = tempfile.mkdtemp(prefix=".cwd_", dir=base)
+        atexit.register(shutil.rmtree, _made[base], True)
+    return _made[base]
+
 H = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(H)
 sys.path.insert(0, f"{R}/judge2")
 OUT = f"{H}/out"; os.makedirs(OUT, exist_ok=True)
@@ -28,7 +36,7 @@ def claude(model, prompt, path):
            "--strict-mcp-config", "--output-format", "json"]
     env = dict(os.environ, DISABLE_PROMPT_CACHING="1"); env.pop("FORCE_PROMPT_CACHING_5M", None)
     for _ in range(3):
-        r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, cwd=f"{R}/empty", env=env, timeout=1800)
+        r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, cwd=_empty_cwd(R), env=env, timeout=1800)
         try:
             rec = json.loads(r.stdout)
         except Exception:

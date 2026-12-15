@@ -5,7 +5,7 @@ Usage: python3 run.py ARM_DIR   (reads big2/<PMCID>/<PMCID>.checked.txt). Resuma
 import json, os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
-S = os.environ.get("PAPER_REUSE_WORK", "/tmp/claude-1002/s/207722071273/scratchpad")
+S = os.environ.get("PAPER_REUSE_WORK") or sys.exit("set PAPER_REUSE_WORK to the working folder (see runs-2026-12/README.md)")
 BENCH = "/home/paul_johannssen/Desktop/open-neurodata-semantic-search-bench/evaluation/paper-reuse/blanking"
 ARM = sys.argv[1]
 TASK_A = open(f"{S}/qgen/task_a_cli.txt").read()

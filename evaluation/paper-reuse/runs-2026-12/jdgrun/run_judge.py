@@ -5,7 +5,7 @@ Usage: python3 run_judge.py   (paths below; resumable: existing outputs are reus
 import hashlib, json, os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
-S = os.environ.get("PAPER_REUSE_WORK", "/tmp/claude-1002/s/207722071273/scratchpad")
+S = os.environ.get("PAPER_REUSE_WORK") or sys.exit("set PAPER_REUSE_WORK to the working folder (see runs-2026-12/README.md)")
 J, R = f"{S}/jdg", f"{S}/jdgrun"
 OUT = f"{R}/out"
 LOOKUP = f"{R}/lookup.py"

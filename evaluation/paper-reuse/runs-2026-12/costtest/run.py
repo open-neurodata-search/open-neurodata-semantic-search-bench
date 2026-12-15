@@ -1,7 +1,7 @@
 """Small cost measurement: arms A (opus medium), B (opus high), C (fable high), D (opus high, list + 2 attackers), review."""
 import json, os, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
-S = os.environ.get("PAPER_REUSE_WORK", "/tmp/claude-1002/s/207722071273/scratchpad")
+S = os.environ.get("PAPER_REUSE_WORK") or sys.exit("set PAPER_REUSE_WORK to the working folder (see runs-2026-12/README.md)")
 OUT = f"{S}/costtest"
 T = lambda f: open(f"{S}/{f}").read()
 TASK_A, TASK_L, ATT, REV = T("qgen/task_a_cli.txt"), T("qgen/task_a_list.txt"), T("qgen/attack.txt"), T("bigrun/review_prompt.txt")

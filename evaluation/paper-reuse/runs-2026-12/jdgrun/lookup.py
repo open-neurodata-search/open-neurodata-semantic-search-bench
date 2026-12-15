@@ -6,7 +6,7 @@ import os
 import sqlite3
 import sys
 
-WORK = os.environ.get("PAPER_REUSE_WORK", "/tmp/claude-1002/s/207722071273/scratchpad")
+WORK = os.environ.get("PAPER_REUSE_WORK") or sys.exit("set PAPER_REUSE_WORK to the working folder (see runs-2026-12/README.md)")
 TABLE = f"{WORK}/jdg/meta.sqlite"
 FILES = f"{WORK}/jdg/files"
 MAX_OUT = 20000

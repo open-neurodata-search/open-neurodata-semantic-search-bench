@@ -19,11 +19,21 @@ from concurrent.futures import ThreadPoolExecutor
 
 import yaml
 
+def _empty_cwd(base, _made={}):
+    """A fresh empty folder inside the runs folder for the CLI to start in; removed when the script ends."""
+    if base not in _made:
+        import atexit, shutil, tempfile
+        _made[base] = tempfile.mkdtemp(prefix=".cwd_", dir=base)
+        atexit.register(shutil.rmtree, _made[base], True)
+    return _made[base]
+
 H = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(H)
-CA = f"{R}/cards_all"
+# cards_run/: cards of GitHub run 49334689544 (a link to cards_all/cards), with the files and table rows of the
+# pooled datasets fetched by fetch_files.py from the same pinned catalogue. cards_all/ holds the local build of 13 Dec.
+CA = f"{R}/cards_run"
 OUT = f"{H}/out"; os.makedirs(OUT, exist_ok=True)
 MIR = f"{H}/mirror"; os.makedirs(MIR, exist_ok=True)
-JUDGE = open(f"{R}/judge3/judge_conditions.txt").read()
+JUDGE = open(f"{R}/judge3/judge_conditions_v2.txt").read()  # v2: silence in the files is not_met (2026-12-14)
 DECIDE = open(f"{R}/judge3/decider_conditions.txt").read()
 PAR = int(os.environ.get("PAR", "4"))
 MAXUSD = float(os.environ.get("MAXUSD", "1e9"))
@@ -33,6 +43,8 @@ RERUN = set(open(f"{R}/rulestest5b/sample.txt").read().split())
 QS = []
 for p in open(f"{R}/rulestest5/sample.txt").read().split():
     f = f"{R}/{'rulestest5b' if p in RERUN else 'rulestest5'}/{p}/final.yaml"
+    if os.path.exists(f"{R}/rulestest6/{p}/final.yaml"):  # v5 checker's edits applied (rulestest6/apply.py, 2026-12-14)
+        f = f"{R}/rulestest6/{p}/final.yaml"
     if os.path.exists(f):
         for n, q in enumerate(yaml.safe_load(open(f)).get("questions") or [], 1):
             QS.append((f"{p} q{n}", q))
@@ -50,10 +62,13 @@ def setup():
     if not os.path.lexists(f"{H}/meta.sqlite"):
         os.symlink(f"{CA}/meta.sqlite", f"{H}/meta.sqlite")
     if not os.path.exists(f"{CA}/meta.sqlite"):
-        sys.exit("run cards_all/build.py --merge first")
+        sys.exit("run fetch_files.py --merge first")
 
 
 LOOKUP = f"{H}/lookup.py"
+
+
+UNPACK = threading.Lock()
 
 
 def ensure_files(ds):
@@ -88,11 +103,15 @@ def claude(model, prompt, path, tools):
             raise Halt(STATE["stop"])
         if STATE["spent"] >= MAXUSD:
             STATE["stop"] = f"budget ${MAXUSD:.2f} reached"; raise Halt(STATE["stop"])
+    m = re.search(r"(ds\d+):\*", tools or "")
+    if m:
+        with UNPACK:
+            ensure_files(m.group(1))  # only when a call is made: kept outputs need no files (disk space, 15 Dec)
     cmd = ["claude", "-p", "--model", model, "--effort", "medium", "--no-session-persistence", "--strict-mcp-config",
            "--output-format", "json", "--tools", "Bash", "--allowedTools", tools]
     env = dict(os.environ, FORCE_PROMPT_CACHING_5M="1"); env.pop("DISABLE_PROMPT_CACHING", None)
     for _ in range(3):
-        r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, cwd=f"{R}/empty", env=env, timeout=2400)
+        r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, cwd=_empty_cwd(R), env=env, timeout=2400)
         try:
             d = json.loads(r.stdout)
             if not d.get("is_error") and (d.get("result") or "").strip():
@@ -181,7 +200,6 @@ def path(kind, m, k, ds):
 def judge_pair(a):
     """Sonnet, then Opus if Sonnet is not 'not relevant', then the decider if their labels differ."""
     k, ds, band = a
-    ensure_files(ds)
     rs = parse(claude("sonnet", jprompt(k, ds, JUDGE, True), path("judge", "sonnet", k, ds), tool(ds)), f"sonnet {k} {ds}")
     ls = label(k, answers(rs, k))
     if ls == "not_relevant":

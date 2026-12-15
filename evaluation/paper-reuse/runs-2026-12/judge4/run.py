@@ -9,13 +9,23 @@ Code derives the labels as in judge2 and writes claude_result.json (result.json 
 Resumable: every finished call is kept in out/ and reused, never overwritten. A failed call (3 tries), the usage
 limit or MAXUSD (new spend per run, env) stops the run cleanly; rerun the same command to go on.
 Local only: outputs name used datasets.
-Usage: python3 run.py --first | --plan | --judge     (MAXUSD=... PAR=4 optional)
+--known: the known-item check. Opus and Sonnet judge every used dataset of its own question on all conditions,
+no stopping, no decider (as judge2 --known), with prompt caching on. Writes known_result.json.
+Usage: python3 run.py --first | --plan | --judge | --known     (MAXUSD=... PAR=4 optional)
 """
 import glob, hashlib, json, os, re, subprocess, sys, threading
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 
 import yaml
+
+def _empty_cwd(base, _made={}):
+    """A fresh empty folder inside the runs folder for the CLI to start in; removed when the script ends."""
+    if base not in _made:
+        import atexit, shutil, tempfile
+        _made[base] = tempfile.mkdtemp(prefix=".cwd_", dir=base)
+        atexit.register(shutil.rmtree, _made[base], True)
+    return _made[base]
 
 H = os.path.dirname(os.path.abspath(__file__)); R = os.path.dirname(H)
 J3 = f"{R}/judge3"
@@ -27,6 +37,7 @@ DECIDE = open(f"{J3}/decider_conditions.txt").read()
 EFFORT = "medium"
 PAR = int(os.environ.get("PAR", "4"))
 MAXUSD = float(os.environ.get("MAXUSD", "1e9"))
+CACHE = "--known" in sys.argv  # --first and --judge ran with prompt caching off
 
 # the v4 questions, fixed order
 RERUN = set(open(f"{R}/rulestest5b/sample.txt").read().split())
@@ -79,9 +90,12 @@ def claude(model, prompt, path, tools=None):
     cmd = ["claude", "-p", "--model", model, "--effort", EFFORT, "--no-session-persistence", "--strict-mcp-config",
            "--output-format", "json"]
     cmd += ["--tools", "Bash", "--allowedTools", tools] if tools else ["--tools", ""]
-    env = dict(os.environ, DISABLE_PROMPT_CACHING="1"); env.pop("FORCE_PROMPT_CACHING_5M", None)
+    if CACHE:  # the same input, about half the cost (pooldry/cachetest)
+        env = dict(os.environ, FORCE_PROMPT_CACHING_5M="1"); env.pop("DISABLE_PROMPT_CACHING", None)
+    else:
+        env = dict(os.environ, DISABLE_PROMPT_CACHING="1"); env.pop("FORCE_PROMPT_CACHING_5M", None)
     for _ in range(3):
-        r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, cwd=f"{R}/empty", env=env, timeout=2400)
+        r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, cwd=_empty_cwd(R), env=env, timeout=2400)
         try:
             d = json.loads(r.stdout)
             if not d.get("is_error") and (d.get("result") or "").strip():
@@ -313,3 +327,36 @@ if "--judge" in sys.argv:
     print(f"judges agree on label: {sum(p['label_opus'] == p['label_sonnet'] for p in P)} of {len(pairs)}; "
           f"decider calls {len(dkeys)}; all calls {len(glob.glob(f'{OUT}/*.json'))}, ${cost:.2f}")
     print(f"JSON repairs: {len(set(REPAIRS))} (repairs.log)")
+
+if "--known" in sys.argv:
+    def known_one(a):
+        k, ds, m = a
+        return k, ds, m, claude(m, jprompt(k, ds, JUDGE, False), f"{OUT}/known_{m}_{fname(k)}_{ds}.json", tool(ds))
+
+    kp = [(k, d) for k in QIDS for d in sorted(USED[k])]
+    jobs = [(k, d, m) for k, d in kp for m in ("opus", "sonnet")]
+    done, _ = run_all(known_one, jobs)
+    have = sum(os.path.exists(f"{OUT}/known_{m}_{fname(k)}_{d}.json") for k, d, m in jobs)
+    report_halt(done, len(jobs), "known-item judges")
+    print(f"known-item outputs present: {have} of {len(jobs)}")
+    pairs = {}
+    for k, ds in kp:
+        e = {}
+        for m in ("opus", "sonnet"):
+            path = f"{OUT}/known_{m}_{fname(k)}_{ds}.json"
+            if not os.path.exists(path):
+                continue
+            r = parse(json.load(open(path)).get("result", ""), f"known_{m}_{k}_{ds}")
+            a = answers(r, k)
+            why = {ORDER[k][int(c["condition"]) - 1]: c for c in (r or {}).get("conditions", [])
+                   if str(c.get("condition", "")).isdigit() and 1 <= int(c["condition"]) <= len(ORDER[k]) and c.get("answer") != "met"}
+            e[m] = {"answers": a, "label": label(k, a), "not_met_or_unclear": why}
+        if e:
+            pairs[f"{k} {ds}"] = e
+    json.dump({"questions": QIDS, "levels": LEVEL, "pairs": pairs}, open(f"{H}/known_result.json", "w"), indent=1, ensure_ascii=False)
+    both = [p for p in pairs.values() if len(p) == 2]
+    print(f"{len(both)} of {len(kp)} used pairs judged by both; labels opus {dict(Counter(p['opus']['label'] for p in both))}, "
+          f"sonnet {dict(Counter(p['sonnet']['label'] for p in both))}")
+    print(f"used pairs with every condition met by both judges: {sum(not p['opus']['not_met_or_unclear'] and not p['sonnet']['not_met_or_unclear'] for p in both)}")
+    cost = sum(json.load(open(x)).get("total_cost_usd", 0) or 0 for x in glob.glob(f"{OUT}/known_*.json"))
+    print(f"known-item calls {len(glob.glob(f'{OUT}/known_*.json'))}, ${cost:.2f}; JSON repairs {len(set(REPAIRS))}")

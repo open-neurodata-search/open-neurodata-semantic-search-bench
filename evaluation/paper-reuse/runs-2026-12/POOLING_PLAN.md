@@ -2,6 +2,12 @@
 
 Draft, 2026-12-13. Not part of the protocol yet. No question text, no dataset names.
 
+> **Superseded, 2026-12-14.** A later rewrite of PROTOCOL.md ("How the labels are made", in the working
+> copy, not committed yet) drops the first reader. Labels then come from a known-item check before the
+> engines run and from two judges on every engine's and baseline's top 10 afterwards. Where this plan says
+> a change is "done" in PROTOCOL.md, that refers to the version before the rewrite. The measurements
+> below stand; the plan is kept as the record of how the decision came about.
+
 ## The constraint
 
 The protocol makes all labels before any engine runs (digest 1, step 10). Engine

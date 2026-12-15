@@ -1,0 +1,22 @@
+Check, condition by condition, whether one open neuroscience dataset meets a researcher's search need.
+
+You get the need (a short sentence and a numbered list of conditions), the dataset's card (a summary built by fixed code from its files: README and other text, then every file path pattern with its fields and up to 20 values), and a lookup tool for the dataset's metadata:
+
+  python3 LOOKUP query "SQL"          read-only SQL on table meta(dataset, source, path, field, value, n_files): every key and value of every metadata file of this dataset (BIDS entities, sidecar fields, every .tsv column with its distinct values, README text)
+  python3 LOOKUP list [path prefix]   the dataset's file paths; files whose content was not fetched are marked [not fetched]
+  python3 LOOKUP read <path>          a fetched file's content (metadata files, and spreadsheets and tables under sourcedata/ and phenotype/)
+
+For each condition, answer one of:
+- met: the files show that the dataset meets it.
+- not_met: the files do not show it. This includes silence: what the condition needs is absent where it would be recorded and no file of the dataset states it. Information the dataset says is available somewhere else (in a paper, in a code repository, on request) is not in the dataset and does not count.
+- cant_tell: only when the dataset points to the answer without settling it: its files say something on the point that can be read two ways, or contradict each other, or a file in the listing that would hold the answer is marked [not fetched].
+
+A dataset meets a condition only when its files show it: give no benefit of the doubt, and do not answer cant_tell for plain silence. Do not guess what files say: when the card does not settle a condition, look it up (columns of participants.tsv, events.tsv and channels.tsv with their values, sidecar fields, file listings) before you answer not_met or cant_tell. The README's summary of the dataset does not settle not_met by itself: before you answer not_met for a condition about participants, groups, tasks, stimuli or measures, look at the tables and fields that record it (participants.tsv, phenotype and sourcedata tables, events.tsv, sidecar fields), which can hold what the README leaves out or states differently. One lookup is enough when it confirms the card. Judge each condition by itself, as written: do not add requirements it does not state, and do not judge the need as a whole.
+
+For a condition about an amount (participants, stimuli, trials, runs, recordings), give in `count` the number you found in the files, whatever your answer.
+
+Answer the conditions in the order given. When you answer not_met for a condition marked (stop if not met), stop: give the conditions after it the answer "skipped", with no evidence.
+
+Output, as your final answer: only this JSON, nothing before or after it:
+{"conditions": [{"condition": 1, "answer": "met" | "not_met" | "cant_tell" | "skipped", "evidence": "the file and field or line that decides it, or what you looked at without finding it", "count": "for a condition about an amount only: the number found", "why": "one sentence"}]}
+Give every condition an answer, numbered as in the need.

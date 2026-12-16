@@ -207,17 +207,19 @@ def add_field(toy, qid, text):
     f.write_text(f.read_text() + text)
 
 
-def test_seen_and_unseen_split(tmp_path):
+def test_split_by_paper_group(tmp_path):
     root = make_set(tmp_path, {q: [("arc:a", "relevant", "yes")] for q in ("q1", "q2", "q3")})
-    add_field(root, "q1", "seen_by: [EngineA]\n")
+    add_field(root, "q1", "development_for: [EngineA]\n")
+    add_field(root, "q2", "held_out_for: [EngineA]\n")
     path = run(tmp_path / "r.jsonl", {"q1": ["arc:a"], "q2": ["arc:a"], "q3": ["arc:b"]})
     _, result = score.score_file(path, score.load_sets(root), root, 10, 100, engine="EngineA", min_group=1)
-    b = result["breakdowns"]["toy"]["seen_by"]
-    assert b["seen"]["questions"] == 1 and b["seen"]["ndcg"]["mean"] == 1
-    assert b["unseen"]["questions"] == 2 and b["unseen"]["ndcg"]["mean"] == 0.5
+    b = result["breakdowns"]["toy"]["paper_groups"]
+    assert b["development"]["questions"] == 1 and b["development"]["ndcg"]["mean"] == 1
+    assert b["held_out"]["questions"] == 1 and b["held_out"]["ndcg"]["mean"] == 1
+    assert b["new"]["questions"] == 1 and b["new"]["ndcg"]["mean"] == 0
     assert result["sets"]["toy"]["questions"] == 3                            # the plain mean is still there
     _, other = score.score_file(path, score.load_sets(root), root, 10, 100, engine="EngineB", min_group=1)
-    assert other["breakdowns"]["toy"]["seen_by"]["unseen"]["questions"] == 3
+    assert other["breakdowns"]["toy"]["paper_groups"]["new"]["questions"] == 3
 
 
 def test_engine_name_comes_from_the_manifest(toy, tmp_path):

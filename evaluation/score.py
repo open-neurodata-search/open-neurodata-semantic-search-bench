@@ -90,10 +90,11 @@ the p-value of a paired randomisation test.
 Besides the mean over a set's questions, `score` reports (and --out stores
 under `breakdowns`):
 
-  seen and unseen    with --engine NAME, or the name in the run's manifest
-                     (run_engine.py writes one): the questions the engine was
-                     not tuned on (no entry for it in the question's `seen_by`)
-                     and those it was. The unseen score is the headline
+  by paper group     with --engine NAME, or the name in the run's manifest
+                     (run_engine.py writes one): questions from papers that are
+                     new to the engine (the headline), held out by its team
+                     (`held_out_for`), or used in its development
+                     (`development_for`)
   per field          --by FIELD, repeatable: one score per value of a question
                      field, e.g. --by categories.population or --by kind. A
                      question with several values counts in each. A group of
@@ -590,7 +591,7 @@ def check(sets: Dict[str, QuestionSet], k: int, depth: int) -> List[str]:
     return problems
 
 
-# ── breakdowns: seen and unseen, groups of questions, sure labels only ─────
+# ── breakdowns: paper groups, groups of questions, sure labels only ────────
 
 def group_summary(scores: List[QuestionScore], min_group: int = MIN_GROUP) -> dict:
     """The summary of a group of questions; a group below min_group is a count only."""
@@ -619,12 +620,18 @@ def by_field(scores: List[QuestionScore], qs: QuestionSet, name: str, min_group:
     return {v: group_summary(groups[v], min_group) for v in sorted(groups)}
 
 
-def by_seen(scores: List[QuestionScore], qs: QuestionSet, engine: str, min_group: int = MIN_GROUP) -> dict:
-    """The headline split: questions the engine was not tuned on (no entry for it in `seen_by`),
-    and those it was."""
-    seen = {s.question for s in scores if engine in (qs.questions[s.question].meta.get("seen_by") or [])}
-    return {"unseen": group_summary([s for s in scores if s.question not in seen], min_group),
-            "seen": group_summary([s for s in scores if s.question in seen], min_group)}
+PAPER_GROUPS = ("new", "held_out", "development")
+
+
+def by_paper_group(scores: List[QuestionScore], qs: QuestionSet, engine: str, min_group: int = MIN_GROUP) -> dict:
+    """Questions from papers that are new to the engine (the headline), that its team had held out,
+    and that its team developed with. A paper in both lists counts as development."""
+    groups: Dict[str, List[QuestionScore]] = {g: [] for g in PAPER_GROUPS}
+    for s in scores:
+        meta = qs.questions[s.question].meta
+        groups["development" if engine in (meta.get("development_for") or []) else
+               "held_out" if engine in (meta.get("held_out_for") or []) else "new"].append(s)
+    return {g: group_summary(v, min_group) for g, v in groups.items()}
 
 
 def at_confidence(qs: QuestionSet, level: str) -> QuestionSet:
@@ -658,7 +665,7 @@ def breakdowns(run: Dict[tuple, List[str]], scores: List[QuestionScore], sets: D
     for sid in sorted({s.set for s in scores}):
         qs, mine, b = sets[sid], [s for s in scores if s.set == sid], {}
         if engine:
-            b["seen_by"] = {"engine": engine, **by_seen(mine, qs, engine, min_group)}
+            b["paper_groups"] = {"engine": engine, **by_paper_group(mine, qs, engine, min_group)}
         if by:
             b["by"] = {name: by_field(mine, qs, name, min_group) for name in by}
         if any(q.confidence for q in qs.questions.values()):
@@ -704,8 +711,8 @@ def score_file(path: Path, sets: Dict[str, QuestionSet], root: Path, k: int, dep
                engine: Optional[str] = None, by: Iterable[str] = (), min_group: int = MIN_GROUP,
                metrics_file: Optional[Path] = None):
     """Scores per question, and the summary with its receipt. `sets` in the summary is the mean over
-    all scored questions of each set; `breakdowns` (only when there is one) holds the seen/unseen
-    split for `engine`, the groups asked for with `by`, and the rescoring on the surer labels for
+    all scored questions of each set; `breakdowns` (only when there is one) holds the split
+    by paper group for `engine`, the groups asked for with `by`, and the rescoring on the surer labels for
     sets whose answers carry a confidence."""
     run = read_run(path)
     scores = score_run(run, sets, k, depth)
@@ -780,9 +787,10 @@ def print_summary(name: str, by_set: Dict[str, dict], k: int, depth: int) -> Non
 
 def print_breakdowns(extra: dict, k: int, depth: int) -> None:
     for sid, b in extra.items():
-        if "seen_by" in b:
-            print(f"\n  {sid}: questions {b['seen_by']['engine']} has not seen (headline) and has seen")
-            print_rows({g: b["seen_by"][g] for g in ("unseen", "seen")}, k, depth, "questions")
+        if "paper_groups" in b:
+            print(f"\n  {sid}: papers new to {b['paper_groups']['engine']} (headline), held out by its team, "
+                  "and used in its development")
+            print_rows({g: b["paper_groups"][g] for g in PAPER_GROUPS}, k, depth, "papers")
         for name, groups in (b.get("by") or {}).items():
             print(f"\n  {sid}: by {name}")
             print_rows(groups, k, depth, name)
@@ -821,7 +829,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--k", type=int, default=10)
     p.add_argument("--depth", type=int, default=100)
     p.add_argument("--out", type=Path, help="write per-question scores and summaries here")
-    p.add_argument("--engine", help="engine name for the seen/unseen split (default: from the run's manifest)")
+    p.add_argument("--engine", help="engine name for the split by paper group (default: from the run's manifest)")
     p.add_argument("--by", action="append", default=[], metavar="FIELD",
                    help="also score per value of this question field, e.g. categories.population; repeatable")
     p.add_argument("--min-group", type=int, default=MIN_GROUP,

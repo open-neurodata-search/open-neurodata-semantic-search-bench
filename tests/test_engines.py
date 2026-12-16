@@ -154,7 +154,7 @@ def test_command_line_runs_and_scores(bench, capsys):
                             "--out", str(out), "--score"])
     assert code == 0 and (out / "toy.summary.json").exists()
     printed = capsys.readouterr().out
-    assert "nDCG@10" in printed and "has not seen (headline)" in printed
+    assert "nDCG@10" in printed and "(headline)" in printed
     assert score.verify(out / "toy.summary.json", out / "toy.jsonl", root) == []
 
 

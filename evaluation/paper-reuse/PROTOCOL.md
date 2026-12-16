@@ -30,7 +30,7 @@ own scores. There is no combined score across benches.
 ## Why this bench
 
 Both public sets were written by the BIDS-Eye team, and BIDS-Eye was tuned on
-both. Their scores show how BIDS-Eye does on questions it has seen. This
+both. Their scores show how BIDS-Eye does on questions it was developed with. This
 bench makes new questions after BIDS-Eye was frozen, so that the frozen
 version meets them for the first time.
 
@@ -97,7 +97,7 @@ artifact attestation (Sigstore, in a public log).
 | # | Step | Public record |
 |---|---|---|
 | 1 | Engines to be scored are frozen | BIDS-Eye: tag `bench-freeze-2026-12-08` (commit `9020962b`), attested by `attest-freeze.yml`. Other engines: a version id, attested the same way |
-| 2 | Engines declare their coverage (see [Tracks](#tracks)) and the papers they were tuned on | `coverage.yaml`, `seen_papers.txt` |
+| 2 | Engines declare their coverage (see [Tracks](#tracks)) and the papers in their own benchmarks | `coverage.yaml`, `seen_papers.txt` |
 | 3 | This protocol and the task statement are merged | merge commit on `main` |
 | 4 | The instruction-writing agent runs twice (A and B) | run logs, transcripts, attested outputs |
 | 5 | A's output is merged unchanged | merge commit; its hash is the **random seed** |
@@ -259,12 +259,19 @@ those are known right answers (`used`, below).
   run (`dry_run_papers.txt`, marked `pool`; 26 papers). The builder has
   seen their questions. They were drawn at random, so leaving them out
   does not shift what the pool asks for.
-- **Not excluded, tagged:** papers that an engine was already tuned on. For
-  BIDS-Eye these are the papers named in its benchmarks at the frozen tag
-  (`seen_papers.txt`, 572 papers). A question from such a paper gets
-  `seen_by: [BIDS-Eye]`. Other engine teams add their own lists in step 2.
-  Papers that were only fetched, never turned into questions, count as
-  unseen.
+- **Not excluded, tagged:** papers that are in an engine team's own
+  benchmarks. Testing an engine on needs from papers is good practice, so
+  such papers stay in, in one of two groups per engine:
+  - **development papers**, which the team could use to improve the engine
+    (`development_for: [BIDS-Eye]`)
+  - **held-out papers**, which the team had set aside with a written rule
+    not to tune on them (`held_out_for: [BIDS-Eye]`)
+
+  Every other paper is a **new paper** for that engine, also one that was
+  only fetched and never turned into a question. For BIDS-Eye,
+  `seen_papers.txt` lists the 572 papers named in its benchmarks at the
+  frozen tag: 412 development and 160 held-out papers. Other engine teams
+  add their own lists in step 2.
 - **Blanking:** see [Blanking](#blanking). Every paper in the list is
   blanked by code. A paper in which the code finds no OpenNeuro dataset
   (no accession number, dataset link or dataset DOI) can't give a dataset
@@ -292,7 +299,7 @@ reused.
   one per distinct need the paper shows, at most three **(to review)**.
 - **Order:** code shuffles the whole pool once, with the seed from step 5.
   Every question has the same chance to come early. Nobody picks
-  questions, and seen papers are neither preferred nor avoided.
+  questions, and no group of papers is preferred or avoided.
 - **Sample:** labelling goes down this order, as far as the budget for
   labels allows, and at least as far as the number that topic set size
   design gives (see [Scoring](#scoring)). If more budget
@@ -301,8 +308,8 @@ reused.
 - **No caps.** There is no limit per dataset, per modality or per kind of
   task: each would make the sample less like the pool. What the sample
   contains is reported, not steered: published are the shares of each
-  modality, each category (step 9b), the seen papers and the most reused
-  datasets, in the pool and in the sample, side by side.
+  modality, each category (step 9b), the development, held-out and new
+  papers of each engine, and the most reused datasets, in the pool and in the sample, side by side.
 - **Tracks:** a track's score uses the sample's questions of that track.
   If a track has too few for a useful score, its labelling may continue
   further down the same order for that track only; the overall score
@@ -312,7 +319,7 @@ reused.
 - **Never test data later.** The builder can read the pool during the
   round, so no part of it can be a fair test in a later round. Later rounds
   use papers published after their own freeze, and every paper in this
-  pool counts as seen.
+  pool counts as a development paper.
 - **Stability check:** for 20 sampled questions **(to review)** whose paper
   gave another question, that other question is labelled too, the same
   way. Published: how much their relevant datasets overlap, and, after the
@@ -344,7 +351,7 @@ Other fields:
 | `relevant_if`, `partially_if` | the judges only |
 | `categories` | reporting scores per category, added in step 9b |
 | `used` | the accession numbers of the datasets the authors analysed for this need: the writer names placeholders with a quote, and code turns them into accession numbers. Known right answers for the known-item check |
-| `seen_by` | engines that were tuned on this question's paper; set by code from the lists, not by an agent |
+| `development_for`, `held_out_for` | engines whose team had this question's paper in its own benchmarks, open for tuning or held out; set by code from the lists, not by an agent |
 
 The collecting agent writes all fields from the paper, before any label
 exists. It gets the paper's blanked text and nothing about the dataset: no
@@ -852,11 +859,12 @@ are known, without it showing.
 
 ## Scoring
 
-**Seen and unseen.** An engine's headline score uses only the questions it
-has not seen (no entry for it in `seen_by`), so it is compared with the
-other engines on equal terms. Its score on the questions it has seen is
-reported next to it. The gap between the two shows how much tuning on a
-benchmark raises a score.
+**New, held-out and development papers.** An engine's headline score uses
+only questions from papers that are new to it, so it shows how the engine
+does on needs nobody worked on before. Its scores on held-out and on
+development papers are reported next to it. A high score on development
+papers is no fault: it shows that the development worked. The gap to the
+new papers shows how well that carries over.
 
 **Metrics** ([`score.py`](../score.py)), per track. They come in pairs that
 answer different questions, as precision and recall do, so that no single

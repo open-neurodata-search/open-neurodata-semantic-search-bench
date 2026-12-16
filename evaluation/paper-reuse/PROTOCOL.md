@@ -64,9 +64,13 @@ LiveBench). References are at the end.
 2. Agents on GitHub write the instructions, collect the questions and label
    them. Every run is public: its workflow file, inputs, model, transcript
    and a signed record of its output.
-3. A **hash of the finished set** is published before any engine runs on it.
-4. The frozen engines run. The full set, all run files and all scores are
-   then published together, and anyone can check them against the hash.
+3. A **hash of the questions** and their known answers is published before
+   any engine runs on them.
+4. The frozen engines run. What they return in their top 10 is judged
+   blind, and a hash of these labels is published before any score is
+   computed.
+5. The full set, all run files and all scores are then published together,
+   and anyone can check them against both hashes.
 
 Nobody needs to keep a secret for long. The questions stay encrypted only
 for the few days between collection and the engine runs, so that they don't
@@ -99,12 +103,12 @@ artifact attestation (Sigstore, in a public log).
 | 5 | A's output is merged unchanged | merge commit; its hash is the **random seed** |
 | 6 | Catalogue snapshot: every dataset pinned to a version | `catalogue.txt`, attested |
 | 7 | Every paper is blanked and checked; questions are written for the whole pool; the seed orders the pool | run log, proxy summary, attested encrypted output, including the blanked texts and the check's lists |
-| 8 | Labels are made for the sample, down the order | run log, attested encrypted output |
-| 9 | Human check; broken questions dropped; blanking recall check | counts only, until step 13 |
+| 8 | Known-item check for the sample, down the order | run log, attested encrypted output |
+| 9 | Human check of the questions; broken questions dropped; blanking recall check | counts only, until step 13 |
 | 9b | Categories are made from the questions (see [Categories](#categories)) | category run log, attested |
-| 10 | **Digest 1**: hash of the set | `digest-1.txt` |
+| 10 | **Digest 1**: hash of the questions and the known-item labels | `digest-1.txt` |
 | 11 | Engines and baselines run | run file hashes |
-| 12 | Second look: unlabelled engine finds are judged; **digest 2** | `digest-2.txt`, counts |
+| 12 | Pooled judging: every engine's and baseline's top 10 is judged blind; human check of 100 labels; **digest 2** | `digest-2.txt`, counts |
 | 13 | Reveal: set, run files, scores | everything, checked against both digests |
 
 An engine is scored in this round only in a version frozen before step 7.
@@ -122,7 +126,6 @@ only.
 
 - the prompt for collecting questions from papers,
 - the prompt for judging a dataset against a question,
-- the prompt for the first reader, which flags possible matches,
 - the prompt for the blanking check (see [Blanking](#blanking)).
 
 What the agents *see* of the datasets (cards, the metadata table, the raw
@@ -144,7 +147,7 @@ copies what is in the files without interpreting it, specified in
 
 **Task statement,** the only text from the builder, fixed in step 3:
 
-> Write instructions for four tasks. (a) Read a research paper that reused
+> Write instructions for three tasks. (a) Read a research paper that reused
 > an open neuroscience dataset and write down, in the searcher's words, what
 > data the authors needed. In the paper, the names and identifiers of each
 > dataset it names are replaced by its own placeholder, [DATASET-1],
@@ -165,7 +168,15 @@ copies what is in the files without interpreting it, specified in
 > ranges, exact ages, lists taken from the results) stays out. A number or threshold
 > goes in only if the paper states it as a criterion for choosing the
 > data, not one worked out for data already chosen; where the paper
-> only says "large" or "many", the need says so too. If the paper gives no
+> only says "large" or "many", the need says so too. Every condition names
+> something a dataset's descriptive files can show: its README and
+> description, its tables, the fields of its sidecar files and the names of
+> its files. The images and signals themselves are not read when a dataset
+> is judged, so a property only they hold (how much of the brain is
+> covered, signal quality) stays out, and a relation that would have to be
+> worked out or taken on trust (matched groups, the same scanner for
+> patients and controls) becomes the recorded variable it rests on, or
+> stays out. If the paper gives no
 > reason and its analysis implies none, or no dataset was analysed, write
 > no question and say why. If nearly any dataset of that kind would have
 > served, for example as demonstration data for a tool, also write no
@@ -173,11 +184,13 @@ copies what is in the files without interpreting it, specified in
 > example to reproduce a published result on the same data, write no
 > question and say why. Write one question for each distinct need the paper shows, at most three. (b) Decide for a dataset
 > whether it meets such a need: relevant, partially relevant, not relevant
-> or unsure, with a reason. Also write (c) instructions for a first pass
-> that reads a dataset's summary and marks which of many such needs it might
-> meet; each need is given as its sentence and the conditions a dataset must
-> meet to be at least partially relevant. The judge and the first pass see a dataset as described in the file
-> on dataset summaries and lookup tools you are given. Also write (d)
+> or unsure, with a reason. A dataset meets a condition only when its files
+> show it: where the files are silent, the condition is not met, and
+> information the dataset says is kept elsewhere does not count. Unsure is
+> only for files that speak to the point without settling it, or for a
+> listed file that would hold the answer but was not fetched. The judge sees
+> a dataset as described in the file
+> on dataset summaries and lookup tools you are given. Also write (c)
 > instructions for attacking a paper after that replacement: try to work
 > out which dataset it reused, and quote exactly every passage that gives
 > it away, such as another name for it, a link, a citation, its authors or
@@ -266,8 +279,9 @@ those are known right answers (`used`, below).
 
 ### Pool and sample
 
-Writing a question costs a model call; labelling it costs a full pass of
-the first readers over the catalogue and two judges per flagged pair. So
+Writing a question costs about a dollar; labelling it costs two judges on
+every dataset the engines return in their top 10 (see [How the labels are
+made](#how-the-labels-are-made)). So
 questions are written for the whole pool, and only a random sample of
 them is labelled. The sample is meant to be **representative of the
 pool**: a kind of need that papers show often appears often in the
@@ -398,7 +412,7 @@ by an agent.
    from that lab. So these names identify the dataset without being part of
    the need. A need that really is for one lab's data is a known-item
    search, and belongs to the known-item bench.
-2. **Two checking agents** (prompt (d) from run A), on two different
+2. **Two checking agents** (prompt (c) from run A), on two different
    models and independently of each other, read the blanked text as
    attackers: each tries to work out which dataset the paper reused. Each
    is given the accession numbers, names, authors and institutions that were
@@ -455,7 +469,7 @@ in the sidecars. Many `InstitutionName` values are scanner strings ("CBIC")
 that never appear in a paper.
 
 A rehearsal of the recall check on 10 of these papers, with AI agents
-standing in for the hand marks and for prompt (d), found 96 identifying
+standing in for the hand marks and for prompt (c), found 96 identifying
 passages: the code alone blanked 46 (48%), code and one checking agent 90
 (94%). What both missed was mostly borderline (a funder, a recruitment
 region, an ethics number); clear misses were a data paper on the dataset's
@@ -465,7 +479,7 @@ two checking models and human marks.
 
 **Dry run of the whole chain** on 10 other papers from `seen_papers.txt`,
 drawn at random (seed 20261210, 2026-12-10): code, two checking agents
-(Claude Opus and Claude Sonnet, prompt (d) as task text), then the
+(Claude Opus and Claude Sonnet, prompt (c) as task text), then the
 question writer (Claude Opus, task (a) as task text) and the quote check.
 The two checkers listed 47 distinct passages and agreed on 15; in 8 of the
 10 papers one listed passages the other missed (a study acronym, recording
@@ -574,8 +588,11 @@ and rules: [METADATA_TABLE.md](METADATA_TABLE.md)):
    Their columns also go into the table and the card.
 
 Recordings are not fetched. Every file of the dataset is listed, and a
-file whose content was not fetched is marked so: a judge then knows the
-information may exist and answers "can't tell" rather than "not met".
+file whose content was not fetched is marked so: where such a file would
+hold the answer, a judge knows the information may exist and answers
+"can't tell" rather than "not met". Plain silence is different: if no file
+states what a condition needs and no listed file would hold it, the answer
+is "not met".
 
 The judges reach layers 2 and 3 with three lookup tools: `query_table`
 (read-only SQL), `list_files` and `read_file`.
@@ -637,37 +654,49 @@ Nothing is tuned. No engine team's own baseline code is used.
 
 ## How the labels are made
 
-Run on GitHub, with run A's prompts and tools.
+Run on GitHub, with run A's prompts and tools. Labels come in two stages:
+the known answers before any engine runs, and everything else from what the
+engines return (pooling, as in TREC).
 
-1. **First reader:** reads every card, one dataset at a time against all
-   questions, and flags datasets that might answer a question. It sees each
-   question's sentence and its core conditions (those a partially relevant
-   dataset must still meet), and leaves a pair unflagged only when the card
-   clearly rules out one of them; a condition the card doesn't mention is
-   not ruled out. No search engine or index picks the candidates. Two
-   different models do this independently, and a pair flagged by either
-   goes on. In a dry run on the development set (25 questions, 74 cards,
-   2026-12-13), showing the core conditions kept every known item (32) and
-   every pair the judges had labelled relevant, partially relevant or unsure
-   (7), and flagged 30 instead of 80 of 414 same-modality pairs. One model
-   alone missed 5 of these 39; the other caught them, which is why there
-   are two.
-2. **Known-item check, first:** before any other pair of a question is
-   judged, the judges below check its `used` datasets. The authors ran
-   their analysis on these, so each must meet every condition. A condition
-   a used dataset does not meet is either wrong or not visible in the
-   catalogue; the question goes to the human check with that condition, the
-   judges' answers and the fields they cited, and is judged further only
-   once that is settled.
+**Why pooling.** Judging every dataset in the catalogue against every
+question would need a first pass over all cards and judges on every pair it
+flags. On the development set this came to $14 to $30 per question, against
+about $1 to write it. Judging only what the engines and baselines return in
+their top 10 costs about $4 to $6 per question, so for the same budget the
+set has several times more questions, and narrower intervals. The price is
+that the number of right answers per question is not known; see
+[Scoring](#scoring) and [Known limits](#known-limits).
+
+**Before the engines run (step 8):**
+
+1. **Known-item check:** the judges below check each question's `used`
+   datasets. The authors ran their analysis on these, so each must meet
+   every condition. A condition a used dataset does not meet is either
+   wrong or not visible in the catalogue; the question goes to the human
+   check with that condition, the judges' answers and the fields they
+   cited. The question is kept only once that is settled. These labels are
+   part of digest 1.
+
+**After the engines run (step 12):**
+
+2. **Pool:** for each question, every dataset in the top 10 **(to review)**
+   of any engine scored in this round or any baseline that has no label yet.
+   Code builds the pool from the run files; nobody chooses pairs.
 3. **Two judges, blind, per condition:** two different models check each
-   flagged pair. Each sees the question's sentence and its numbered
+   pair in the pool. Each sees the question's sentence and its numbered
    conditions, core ones first, and the card, and can query the metadata
    table and open any fetched file with the lookup tools. Neither sees the
-   paper, the quotes, or which dataset the authors used, nor the other's
-   answers. For each condition a judge answers `met`, `not_met` or
-   `cant_tell`, with the file and field that decide it. At the first core
-   condition that is not met, it stops: the pair is not relevant whatever
-   the rest says.
+   paper, the quotes, which dataset the authors used, which engine returned
+   the dataset or that an engine did, nor the other's answers. For each
+   condition a judge answers `met`, `not_met` or `cant_tell`, with the file
+   and field that decide it. `met` means the files show it. Silence is
+   `not_met`: what the condition needs is absent where it would be
+   recorded, and no file states it; information the dataset says is kept
+   elsewhere (a paper, a code repository, on request) does not count.
+   `cant_tell` is only for files that speak to the point without settling
+   it (two readings, a contradiction) or a listed file that would hold the
+   answer but was not fetched. At the first core condition that is not met,
+   it stops: the pair is not relevant whatever the rest says.
 4. **Deciding pass:** where the judges' answers would give different
    labels, a third call answers only the conditions they disagree on, and
    those both answered `cant_tell`. It sees both answers as A and B, in an
@@ -678,17 +707,11 @@ Run on GitHub, with run A's prompts and tools.
    `cant_tell`): partially relevant. A full hit needs every condition shown
    in the files. The number of partial labels that rest only on
    `cant_tell` is published.
-6. **Audit of unflagged pairs:** 500 pairs **(to review)** that no first
-   reader flagged are judged in full, drawn by the seed in two halves: 250
-   from pairs whose dataset shares a modality with one of the question's
-   `used` datasets in the catalogue (datasets with no modality listed count
-   as sharing one), and 250 from all other unflagged pairs. Misses are
-   expected mostly in the first half, so it gets more of the sample than
-   its share. For each half, the share that comes out relevant or partially
-   relevant estimates how many right answers the first pass missed there;
-   both are published with their confidence intervals next to the scores,
-   and the overall miss estimate weights each half by its number of
-   unflagged pairs.
+6. **Pool depth check:** for 20 questions **(to review)**, drawn by the
+   seed, every run's results 11 to 30 that have no label are judged the same
+   way. Published: how many relevant or partially relevant datasets turn up
+   there that no top 10 held. This shows how incomplete the labels are
+   below the pool depth.
 7. **Sensitivity check:** run B's judging prompt labels a sample of 200
    pairs. The agreement between A and B is published. Low agreement means
    the wording steers the labels, and the round says so.
@@ -709,33 +732,29 @@ Labels, each with a reason:
 | `relevant` | meets the need: the authors could have done their work with it | full hit (gain 2 in nDCG) |
 | `partially_relevant` | the main data is there, one secondary part is missing | half hit (gain 1) |
 | `not_relevant` | doesn't meet the need | no hit |
-| `unsure` | the files don't say enough to decide | left out |
+| `unsure` | the files speak to a core condition without settling it, or a listed file that would hold the answer was not fetched | left out |
 
-No step sees any engine's results, except the second look. Pairs nobody
-flagged count as not relevant.
+Steps 1 to 5 see no engine results except through the pool, and the
+judges are never told where a dataset came from. Datasets no pooled run
+returned stay unlabelled; scores leave them out (condensed lists).
 
-**Human check (step 9),** before any engine runs. The builder reads every
+**Human check.** Step 9, before any engine runs: the builder reads every
 question and drops a question whose rule can't be decided from a dataset's
-files, writing down why. The builder labels 100 pairs, drawn by the seed
-across labels and questions, without seeing the model labels. Published at
-the reveal: the dropped questions with reasons, the 100 human labels, and
-the agreement with the model labels (Cohen's kappa). After the reveal,
-anyone can label the same 100 pairs and compare.
+files, writing down why. Step 12, after pooled judging and before any score
+is computed: the builder labels 100 pooled pairs, drawn by the seed across
+labels and questions, without seeing the model labels. Published at the
+reveal: the dropped questions with reasons, the 100 human labels, and the
+agreement with the model labels (Cohen's kappa). After the reveal, anyone
+can label the same 100 pairs and compare.
 
-## Second look
+## Engines that run later
 
-The judges can miss a dataset whose fit only shows in a file the first
-reader had no reason to open. An engine that finds it would then be marked
-wrong. So, as in TREC, what the engines return is judged too:
-
-1. Every dataset in an engine's top 100 that has no label yet goes to the
-   judges, with the lookup tools.
-2. The judges are not told which engine returned it, or that an engine did.
-3. The second look only **adds** labels. It never changes a label from
-   digest 1, so no engine can argue its misses away. Anyone can check this
-   by comparing the set at digest 1 and digest 2.
-4. Published: how many pairs each engine sent to the second look and how
-   many of them came out relevant or partially relevant.
+An engine that sends a run after digest 2 is scored the same way: code
+pools its top 10 datasets that have no label yet, the judges label them
+blind as in steps 3 to 5, and the new labels are added, never changed. Its
+scores are marked "run after the set was public" if they come after the
+reveal. Published: how many pairs each engine added to the pool and how many
+of them came out relevant or partially relevant.
 
 ## Running the engines
 
@@ -775,7 +794,7 @@ builder's computer is in it.
   | writing instructions and tools | the model API only (inputs are downloaded beforehand by another job) |
   | catalogue, table and cards | `openneuro.org` and its public S3 bucket |
   | collecting | `www.ebi.ac.uk`, `europepmc.org` (paper search, fallback full text), `pmc-oa-opendata.s3.amazonaws.com` (full text), the model API |
-  | labelling and second look | `openneuro.org` and its S3 bucket, the model API |
+  | labelling | `openneuro.org` and its S3 bucket, the model API |
 
   Refused, among everything else: `github.com` and its content hosts,
   `bidseye.xyz`, and every other engine's site.
@@ -819,7 +838,8 @@ check that the encrypted files decrypt to the published set.
 1. **At creation**, each encrypted output gets an attestation: its hash and
    time are in a public log.
 2. **Before any engine runs**, `score.py digest` publishes the hash of the
-   set (digest 1). After the second look, digest 2.
+   questions and the known-item labels (digest 1). After pooled judging and
+   before any score is computed, the hash of all labels (digest 2).
 3. **Every score** comes with a receipt that names the hash of the set and
    of the run file.
 4. **At the reveal**, everything is published. Anyone can check that the
@@ -915,6 +935,17 @@ BIDS-Eye, or of any engine, needs a new round with new papers.
   forum requests, known item) cover that.
 - **Judges can still miss things.** What no engine and no judge finds stays
   unlabelled and counts as not relevant.
+- **A dataset counts only for what its files show.** A dataset that fits a
+  need but does not document the property in its README, tables, sidecar
+  fields or file names is labelled not relevant, and an engine that returns
+  it gets no credit. This is on purpose: the engines search the same
+  metadata, and a searcher could not tell either without downloading the
+  data. It also means conditions on what only the images or signals hold
+  (brain coverage, signal quality) cannot be asked. In the December 2026
+  dry run, 8 of 20 questions had a condition their own dataset did not
+  show, most often brain coverage; the rule above for conditions and the
+  known-item check are there to remove such conditions before labelling.
+  The share of `unsure` labels is published.
 
 ## References
 

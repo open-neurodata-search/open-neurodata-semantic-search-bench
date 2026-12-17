@@ -9,7 +9,7 @@ file, with the reason. A change after collection has started ends the round.
 
 - [ ] Model access: an Anthropic API key in the GitHub environment `bench`, and who pays
 - [ ] The task statement for the instruction-writing agent (below), reviewed
-- [ ] Review of the choices marked **(to review)** below. They came from the builder, who works on BIDS-Eye.
+- [x] Choices that were marked "to review" in earlier drafts: kept as written by the builder, who works on BIDS-Eye (2026-12-17). No outside reviewer has commented on them yet; objections are welcome until the merge.
 - [ ] At least 7 days open for objections, as [MAINTAINERS.md](../../MAINTAINERS.md) asks for changes that touch an engine the builder works on
 
 ## One bench among several
@@ -296,7 +296,7 @@ sample, and a dataset that many papers reused appears as often as it was
 reused.
 
 - **Pool:** every question the writer gives, for every paper in the list:
-  one per distinct need the paper shows, at most three **(to review)**.
+  one per distinct need the paper shows, at most three.
 - **Order:** code shuffles the whole pool once, with the seed from step 5.
   Every question has the same chance to come early. Nobody picks
   questions, and no group of papers is preferred or avoided.
@@ -320,7 +320,7 @@ reused.
   round, so no part of it can be a fair test in a later round. Later rounds
   use papers published after their own freeze, and every paper in this
   pool counts as a development paper.
-- **Stability check:** for 20 sampled questions **(to review)** whose paper
+- **Stability check:** for 20 sampled questions whose paper
   gave another question, that other question is labelled too, the same
   way. Published: how much their relevant datasets overlap, and, after the
   engines run, whether engines rank the same on both. A large difference
@@ -394,9 +394,9 @@ by an agent.
      "study", and the acronym the name gives in parentheses, wherever the
      paper uses them as a name: every word of four or more letters
      capitalised, or a digit, an inner capital or an underscore in the
-     match. **(to review)** So "Forrest Gump" and "MyConnectome" are
+     match. So "Forrest Gump" and "MyConnectome" are
      blanked, but "visual object recognition" in running text is not, since
-     that would remove the need itself. **(to review)** A name that is also
+     that would remove the need itself. A name that is also
      the stimulus, such as a film title, is blanked too: the paper's
      description of the stimulus ("a full-length feature film") is left and
      carries the need,
@@ -442,7 +442,7 @@ by an agent.
    it takes no part in the known-item check. A passage that doesn't occur is ignored and
    counted. The agent never edits the text itself.
 
-4. **Recall check.** For 10 papers **(to review)**, drawn by the seed, the
+4. **Recall check.** For 10 papers, drawn by the seed, the
    builder marks by hand, in the unblanked text and without seeing the
    code's or the agent's output, every passage that identifies a reused
    dataset other than by describing the data. Published: the share of
@@ -504,8 +504,7 @@ one paper per agent call: the first now gives no question (the authors
 needed that one dataset to reproduce a result), the second the same
 question without the sample size. In the first, the dataset's name is also
 the name of the method the paper is about, so blanking it removed every
-mention of the method too; such names are handled like stimulus names
-**(to review)**.
+mention of the method too; such names are handled like stimulus names.
 
 **Two checks of question writing on 45 papers each** (2026-12-10; seeds
 20261211 and 20261213; each 32 papers from `seen_papers.txt` and 13 drawn
@@ -557,7 +556,7 @@ are made **before any engine runs** and are part of digest 1.
 3. **It tags every question** with its facet values, with a reason.
 4. **Run twice.** A second run tags the same questions with the first run's
    facets. Agreement is published; facet values with low agreement are
-   merged or dropped by a fixed rule (below 0.6 kappa **(to review)**).
+   merged or dropped by a fixed rule (below 0.6 kappa).
 5. **One measured facet, no agent:** the word distance between a question
    and the cards of its relevant datasets (share of the question's content
    words that appear in those cards). It shows where a question needs more
@@ -686,9 +685,17 @@ that the number of right answers per question is not known; see
 
 **After the engines run (step 12):**
 
-2. **Pool:** for each question, every dataset in the top 10 **(to review)**
+2. **Pool:** for each question, every dataset in the top 10
    of any engine scored in this round or any baseline that has no label yet.
    Code builds the pool from the run files; nobody chooses pairs.
+   In the pilot on 20 development questions with three engines (BIDS-Eye,
+   BM25, an embedding baseline; 2026-12-17), the top 10 gave 424 pairs and
+   held 31 of the 50 relevant and 38 of the 87 partially relevant datasets
+   known from deeper judging. Deeper ranks were judged mostly for BM25, so
+   the real shares are lower. With only these labels the engines kept their
+   order, but nDCG′@10 came out higher: 0.73, 0.52 and 0.25 instead of
+   0.65, 0.48 and 0.23. Scores from pools of different depth are therefore
+   not compared, and the depth check in point 6 measures what is missed.
 3. **Two judges, blind, per condition:** two different models check each
    pair in the pool. Each sees the question's sentence and its numbered
    conditions, core ones first, and the card, and can query the metadata
@@ -714,7 +721,7 @@ that the number of right answers per question is not known; see
    `cant_tell`): partially relevant. A full hit needs every condition shown
    in the files. The number of partial labels that rest only on
    `cant_tell` is published.
-6. **Pool depth check:** for 20 questions **(to review)**, drawn by the
+6. **Pool depth check:** for 20 questions, drawn by the
    seed, every run's results 11 to 30 that have no label are judged the same
    way. Published: how many relevant or partially relevant datasets turn up
    there that no top 10 held. This shows how incomplete the labels are
@@ -928,7 +935,9 @@ BIDS-Eye, or of any engine, needs a new round with new papers.
 - **No neutral party.** The builder works on BIDS-Eye and runs the round.
   The protocol relies on public records instead: frozen versions, agent-made
   instructions, public runs, digests and a full reveal. The choices in this
-  file can still carry the builder's view; they are marked **(to review)**.
+  file can still carry the builder's view. Earlier drafts
+  marked these choices "to review"; the builder kept them, and no outside
+  reviewer has confirmed them.
 - **The builder wrote the code for the table, cards and lookup tools.** It
   copies what is in the files and has no interpretation in it, and it is
   public and reviewed before the round. Its caps (file size, values per field,

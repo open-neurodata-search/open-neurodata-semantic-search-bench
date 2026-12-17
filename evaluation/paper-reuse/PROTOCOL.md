@@ -140,10 +140,10 @@ copies what is in the files without interpreting it, specified in
 **Its inputs,** downloaded by a separate job and recorded with their hashes:
 
 - the TREC relevance assessment guidelines and the bioCADDIE 2016 judging
-  criteria (Hersh et al. 2017),
+  guidelines (Cohen et al. 2017),
 - the BIDS specification,
 - OpenNeuro's public API description and file layout,
-- this repository's file format (`question.yaml`, `answers.tsv`),
+- the file format the agents write ([FORMATS.md](round/FORMATS.md)),
 - [METADATA_TABLE.md](METADATA_TABLE.md), which describes the cards, the
   table and the lookup tools,
 - the task statement below.
@@ -756,7 +756,9 @@ returned stay unlabelled; scores leave them out (condensed lists).
 question and drops a question whose rule can't be decided from a dataset's
 files, writing down why. Step 12, after pooled judging and before any score
 is computed: the builder labels 100 pooled pairs, drawn by the seed across
-labels and questions, without seeing the model labels. Published at the
+labels and questions, without seeing the model labels. The four labels are
+drawn in turn, so rare ones are over-represented and the agreement is not
+that of the whole pool. Published at the
 reveal: the dropped questions with reasons, the 100 human labels, and the
 agreement with the model labels (Cohen's kappa). After the reveal, anyone
 can label the same 100 pairs and compare.
@@ -994,7 +996,7 @@ BIDS-Eye, or of any engine, needs a new round with new papers.
 
 ## References
 
-- Hersh WR et al. A publicly available benchmark for biomedical dataset
+- Cohen T et al. A publicly available benchmark for biomedical dataset
   retrieval: the reference standard for the 2016 bioCADDIE dataset retrieval
   challenge. *Database*. 2017. https://pmc.ncbi.nlm.nih.gov/articles/PMC5737202
 - Wiest IC, Leßmann M-E et al. Anonymizing medical documents with local,

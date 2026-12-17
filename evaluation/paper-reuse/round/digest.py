@@ -1,14 +1,14 @@
 """Steps 10 and 12: the question set at two moments, and the hashes that fix it.
 
     digest.py one   POOL.jsonl CATALOGUE.tsv OUT --count N --known LABELS.jsonl --check CHECK.tsv
-    digest.py two   ONE CATALOGUE.tsv OUT --pool LABELS.jsonl... --runs RUNS_DIR --human HUMAN.tsv [--checks NAME=LABELS.jsonl...]
+    digest.py two   ONE CATALOGUE.tsv OUT --pool LABELS.jsonl... --runs RUNS_DIR --human HUMAN.tsv --seed S [--checks NAME=LABELS.jsonl...]
     digest.py check DIR DIGEST.txt
 
 one: the first N questions of the order, without those the human check dropped, and the known-item labels.
 CHECK.tsv holds the human check, one line per decision: question <tab> keep or drop <tab> why. Every question whose
 used dataset misses a condition or leaves it open needs a line; the step stops without it.
 two: the same questions with the pooled labels added. It stops if a dataset in a run's top 10 has no label, or if a
-label of `one` changed. Labels of the depth check, the rejection check and the sensitivity check are hashed, but do
+label of `one` changed, or if the human labels are not for the pairs the seed draws (human.py). Labels of the depth check, the rejection check and the sensitivity check are hashed, but do
 not enter the set: they would give some questions a deeper pool than others.
 check: hashes the folder again and compares.
 Both write OUT (holds the questions: seal it) and OUT.txt (hashes and counts only: public).
@@ -25,6 +25,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent.parent))
+import human  # noqa: E402
 import label  # noqa: E402
 import score  # noqa: E402
 
@@ -129,9 +130,9 @@ def cmd_two(a):
     missing, _ = label.unlabelled(runs, ids, label.catalogue(a.catalogue), label.labelled(files), 1, 10)
     if not runs or missing:
         sys.exit(f"{len(runs)} runs, {len(missing)} pairs in a top 10 without a label: finish the pool first")
-    human = tsv(a.human, 3)
-    if any(l not in score.JUDGED + ("unsure",) for *_, l in human) or any((q, d) not in pooled for q, d, _ in human):
-        sys.exit("human labels: question, dataset and one of the four labels, for pooled pairs")
+    by_hand = tsv(a.human, 3)
+    if any(l not in human.LABELS for *_, l in by_hand) or sorted((q, d) for q, d, _ in by_hand) != sorted(human.pairs(pooled, a.seed)):
+        sys.exit("human labels: question, dataset and one of the four labels, for each pair the seed draws and no other")
     shutil.copy(a.human, f"{a.out}/human_labels.tsv")
     os.makedirs(f"{a.out}/checks")
     for c in a.checks:
@@ -143,7 +144,7 @@ def cmd_two(a):
     diff = changed(a.one, a.out)
     if diff:
         sys.exit("digest 1 no longer holds: " + ", ".join(diff))
-    finish(a.out, [f"digest 2: {len(ids)} questions, {len(pooled)} pooled labels from {len(runs)} runs, {len(human)} human labels"])
+    finish(a.out, [f"digest 2: {len(ids)} questions, {len(pooled)} pooled labels from {len(runs)} runs, {len(by_hand)} human labels"])
 
 
 def cmd_check(a):
@@ -164,7 +165,7 @@ if __name__ == "__main__":
     for x in ("one", "catalogue", "out"):
         s.add_argument(x)
     s.add_argument("--pool", nargs="+", required=True); s.add_argument("--runs", required=True)
-    s.add_argument("--human", required=True); s.add_argument("--checks", nargs="*", default=[])
+    s.add_argument("--human", required=True); s.add_argument("--seed", required=True); s.add_argument("--checks", nargs="*", default=[])
     s = sub.add_parser("check")
     s.add_argument("dir"); s.add_argument("digest")
     a = ap.parse_args()

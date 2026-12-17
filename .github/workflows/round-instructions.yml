@@ -19,11 +19,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Download the published guidelines; take the repository's own files
         run: |
-          mkdir in
-          grep -vE '^(#|$)' $PR/round/inputs.tsv | while IFS="$(printf '\t')" read -r name url; do
-            curl -fsSL --retry 3 -o "in/$name" "$url"
-          done
-          [ "$(ls in | wc -l)" -gt 0 ] || { echo "inputs.tsv lists no guideline"; exit 1; }
+          sudo apt-get update -q && sudo apt-get install -yq poppler-utils
+          python3 $PR/round/inputs.py $PR/round/inputs.tsv in | tee -a "$GITHUB_STEP_SUMMARY"
           cp $PR/round/FORMATS.md $PR/METADATA_TABLE.md in/
           (cd in && sha256sum *) | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4

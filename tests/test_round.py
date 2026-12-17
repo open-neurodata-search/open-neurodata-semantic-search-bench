@@ -13,6 +13,8 @@ import pytest
 ROUND = Path(__file__).resolve().parent.parent / "evaluation" / "paper-reuse" / "round"
 sys.path.insert(0, str(ROUND))
 import agent  # noqa: E402
+import human  # noqa: E402
+import inputs  # noqa: E402
 import label  # noqa: E402
 
 SECRET = ("PMC900", "sleep EEG", "ds0000")  # nothing of this may reach a public log
@@ -208,7 +210,7 @@ def test_hashes_engines_and_reveal(world):
     runs = sorted((w / "runs").glob("*.jsonl"))
     assert [r.name for r in runs] == ["BIDS-Eye.jsonl", "bm25.jsonl"]
 
-    two = ("digest.py", "two", w / "one", cat)
+    two = ("digest.py", "two", w / "one", cat, "--seed", "s")
     run("label.py", "pool", w / "pool.jsonl", cat, w / "pairs.json", "--runs", *runs, "--labels", known)
     labels = judged(w, w / "pairs.json", "L1")
     rows = [json.loads(l) for l in open(labels)]
@@ -216,6 +218,7 @@ def test_hashes_engines_and_reveal(world):
     (w / "some.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows[1:]))
     (w / "h0.tsv").write_text("")
     assert "without a label" in failing(*two, w / "x3", "--pool", w / "some.jsonl", "--runs", w / "runs", "--human", w / "h0.tsv")
+    assert "each pair the seed draws" in failing(*two, w / "x4", "--pool", labels, "--runs", w / "runs", "--human", w / "h0.tsv")
     run("label.py", "sample", w / "rej.json", "--labels", labels, "--n", 100, "--seed", "s", "--rejected")
     rejected = judged(w, w / "rej.json", "L2", "--both")
     run(*two, w / "two", "--pool", labels, "--runs", w / "runs", "--human", w / "human.tsv", "--checks", f"rejected={rejected}",
@@ -284,3 +287,44 @@ def test_paper_texts_are_kept_apart(world):
     assert {l.split()[1]: l.split()[0] for l in (q / "checked" / "checked.sha256").read_text().splitlines()} == want
     sh("back")
     assert {f.name: f.read_bytes() for f in (q / "checked").glob("*.checked.txt")} == texts
+
+
+def test_human_page_shows_no_label(world):
+    _, pool = questions(world)
+    rows = [{"question": q["id"], "dataset": f"ds00000{n}", "label": l, "decided_by": "SECRET-HOW"}
+            for q in pool for n, l in ((3, "not_relevant"), (4, "relevant"))]
+    (world / "labels.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    (world / "data" / "cards" / "ds000003.md").write_text("</script><script>alert(1)</script>")
+    args = ("human.py", world / "pool.jsonl", world / "labels.jsonl", world / "data" / "cards", world / "page.html", "--seed", "s")
+    assert "4 pairs, 2 questions, 2 datasets" in run(*args)
+    data = json.loads((world / "page.html").read_text().split('type="application/json">')[1].split("</script>")[0])
+    assert {(p["question_id"], p["dataset"]) for p in data["pairs"]} == {(r["question"], r["dataset"]) for r in rows}
+    assert "SECRET-HOW" not in json.dumps(data) and all(set(p) == {"id", "question_id", "dataset", "question", "conditions"} for p in data["pairs"])
+
+
+def test_human_pairs_spread_over_labels_and_questions():
+    pooled = {(f"q{q}", f"d{d}"): {"label": "relevant" if d == 0 else "unsure" if (q, d) == (0, 1) else "not_relevant"}
+              for q in range(50) for d in range(10)}
+    got = human.pairs(pooled, "s")
+    count = lambda l: sum(pooled[p]["label"] == l for p in got)
+    assert len(set(got)) == 100 and (count("relevant"), count("unsure"), count("not_relevant")) == (50, 1, 49)
+    assert got == human.pairs(dict(reversed(pooled.items())), "s") != human.pairs(pooled, "t")
+    assert max(sum(q == f"q{n}" for q, _ in got) for n in range(50)) <= 3
+
+
+def test_guidelines_become_text(tmp_path, monkeypatch, capsys):
+    import io
+    import zipfile
+    z = io.BytesIO()
+    with zipfile.ZipFile(z, "w") as f:
+        f.writestr("word/document.xml", "<w:p><w:r>Rele</w:r><w:r>vant &amp; not</w:r></w:p><w:p>next</w:p>" + "<w:p>x</w:p>" * 200)
+    pages = {"https://a.org/g.docx": z.getvalue(), "https://a.org/p": b"<head><title>T</title></head><p>One <b>wo</b>rd.</p><script>no</script>" + b"<p>y</p>" * 200,
+             "https://a.org/empty": b"<p>gone</p>"}
+    monkeypatch.setattr(inputs, "fetch", pages.__getitem__)
+    (tmp_path / "l.tsv").write_text("# c\ng.docx\thttps://a.org/g.docx\np.html\thttps://a.org/p\n")
+    inputs.main(tmp_path / "l.tsv", tmp_path / "in")
+    assert (tmp_path / "in" / "g.txt").read_text().startswith("Relevant & not\nnext\n")
+    assert (tmp_path / "in" / "p.txt").read_text().startswith("One word.\ny\n")
+    (tmp_path / "l.tsv").write_text("e.html\thttps://a.org/empty\n")
+    with pytest.raises(SystemExit, match="only"):
+        inputs.main(tmp_path / "l.tsv", tmp_path / "in2")

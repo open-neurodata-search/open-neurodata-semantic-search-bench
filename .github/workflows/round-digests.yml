@@ -11,6 +11,7 @@ on:
       count: {description: "Digest 1: questions from the top of the order that were checked", default: "180"}
       digest_run: {description: "Digest 2: run id of digest 1"}
       engines_run: {description: "Digest 2: run id of round-engines"}
+      seed: {description: "Digest 2: merge commit of run A's prompts, the seed that drew the human labels' pairs"}
 permissions:
   contents: read
   actions: read
@@ -41,6 +42,7 @@ jobs:
           COUNT: ${{ inputs.count }}
           DRUN: ${{ inputs.digest_run }}
           ERUN: ${{ inputs.engines_run }}
+          SEED: ${{ inputs.seed }}
         shell: bash
         run: |
           get() { gh run download "$1" -R "$GITHUB_REPOSITORY" -n "$2" -D "dl/$1-$2"; $PR/round/seal.sh open "dl/$1-$2/$2.age" "$3"; }
@@ -58,7 +60,7 @@ jobs:
             $PR/round/open_digest.sh 1 "$DRUN" one
             get "$ERUN" runs runs
             $PR/round/seal.sh open $PR/round/human/human_labels.age human
-            "${D[@]}" two one catalogue.tsv digest-2 --pool "${L[pool]}" --runs runs --human human/human_labels.tsv \
+            "${D[@]}" two one catalogue.tsv digest-2 --pool "${L[pool]}" --runs runs --human human/human_labels.tsv --seed "$SEED" \
               --checks "depth=${L[depth]}" "rejected=${L[rejected]}" "sensitivity=${L[sensitivity]}"
           fi
           cat "digest-$N.txt" >> "$GITHUB_STEP_SUMMARY"

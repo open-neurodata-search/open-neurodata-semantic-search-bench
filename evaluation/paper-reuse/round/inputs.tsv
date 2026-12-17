@@ -1,0 +1,31 @@
+# What the prompt-writing agent reads besides FORMATS.md and METADATA_TABLE.md (PROTOCOL.md, Independent instructions
+# and tools). One line per file: name <tab> address. inputs.py downloads each, turns it into plain text and records the
+# hash of both. Addresses are pinned to a version where the publisher has one; the TREC pages have none.
+# All pages of the BIDS specification on raw datasets are listed, so nobody chose among them.
+trec-relevance.html	https://trec.nist.gov/data/reljudge_eng.html
+trec-covid-round5.html	https://ir.nist.gov/trec-covid/round5.html
+trec-precision-medicine-guidelines.pdf	https://trec-cds.org/relevance_guidelines.pdf
+biocaddie-guidelines.docx	https://pmc-oa-opendata.s3.amazonaws.com/PMC5737202.1/bax061_appendix_a.docx
+biocaddie-paper.xml	https://pmc-oa-opendata.s3.amazonaws.com/PMC5737202.1/PMC5737202.1.xml
+openneuro-api.md	https://raw.githubusercontent.com/OpenNeuroOrg/openneuro/2e3eaa43d8c87032311dc35515140f9ebfd4ccab/docs/api.md
+openneuro-git.md	https://raw.githubusercontent.com/OpenNeuroOrg/openneuro/2e3eaa43d8c87032311dc35515140f9ebfd4ccab/docs/git.md
+bids-common-principles.md	https://raw.githubusercontent.com/bids-standard/bids-specification/fbe1af9aa1fa1bb32811d0e5f4be4bee3130bc3b/src/common-principles.md
+bids-code.md	https://raw.githubusercontent.com/bids-standard/bids-specification/fbe1af9aa1fa1bb32811d0e5f4be4bee3130bc3b/src/modality-agnostic-files/code.md
+bids-data-summary-files.md	https://raw.githubusercontent.com/bids-standard/bids-specification/fbe1af9aa1fa1bb32811d0e5f4be4bee3130bc3b/src/modality-agnostic-files/data-summary-files.md
+bids-dataset-description.md	https://raw.githubusercontent.com/bids-standard/bids-specification/fbe1af9aa1fa1bb32811d0e5f4be4bee3130bc3b/src/modality-agnostic-files/dataset-description.md
+bids-events.md	https://raw.githubusercontent.com/bids-standard/bids-specification/fbe1af9aa1fa1bb32811d0e5f4be4bee3130bc3b/src/modality-agnostic-files/events.md
+bids-phenotypic-and-assessment-data.md	https://raw.githubusercontent.com/bids-standard/bids-specification/fbe1af9aa1fa1bb32811d0e5f4be4bee3130bc3b/src/modality-agnostic-files/phenotypic-and-assessment-data.md
+bids-behavioral-experiments.md	https://raw.githubusercontent.com/bids-standard/bids-specification/fbe1af9aa1fa1bb32811d0e5f4be4bee3130bc3b/src/modality-specific-files/behavioral-experiments.md
+bids-electroencephalography.md	https://raw.githubusercontent.com/bids-standard/bids-specification/fbe1af9aa1fa1bb32811d0e5f4be4bee3130bc3b/src/modality-specific-files/electroencephalography.md
+bids-electromyography.md	https://raw.githubusercontent.com/bids-standard/bids-specification/fbe1af9aa1fa1bb32811d0e5f4be4bee3130bc3b/src/modality-specific-files/electromyography.md
+bids-genetic-descriptor.md	https://raw.githubusercontent.com/bids-standard/bids-specification/fbe1af9aa1fa1bb32811d0e5f4be4bee3130bc3b/src/modality-specific-files/genetic-descriptor.md
+bids-intracranial-electroencephalography.md	https://raw.githubusercontent.com/bids-standard/bids-specification/fbe1af9aa1fa1bb32811d0e5f4be4bee3130bc3b/src/modality-specific-files/intracranial-electroencephalography.md
+bids-magnetic-resonance-imaging-data.md	https://raw.githubusercontent.com/bids-standard/bids-specification/fbe1af9aa1fa1bb32811d0e5f4be4bee3130bc3b/src/modality-specific-files/magnetic-resonance-imaging-data.md
+bids-magnetic-resonance-spectroscopy.md	https://raw.githubusercontent.com/bids-standard/bids-specification/fbe1af9aa1fa1bb32811d0e5f4be4bee3130bc3b/src/modality-specific-files/magnetic-resonance-spectroscopy.md
+bids-magnetoencephalography.md	https://raw.githubusercontent.com/bids-standard/bids-specification/fbe1af9aa1fa1bb32811d0e5f4be4bee3130bc3b/src/modality-specific-files/magnetoencephalography.md
+bids-microscopy.md	https://raw.githubusercontent.com/bids-standard/bids-specification/fbe1af9aa1fa1bb32811d0e5f4be4bee3130bc3b/src/modality-specific-files/microscopy.md
+bids-motion.md	https://raw.githubusercontent.com/bids-standard/bids-specification/fbe1af9aa1fa1bb32811d0e5f4be4bee3130bc3b/src/modality-specific-files/motion.md
+bids-near-infrared-spectroscopy.md	https://raw.githubusercontent.com/bids-standard/bids-specification/fbe1af9aa1fa1bb32811d0e5f4be4bee3130bc3b/src/modality-specific-files/near-infrared-spectroscopy.md
+bids-physiological-recordings.md	https://raw.githubusercontent.com/bids-standard/bids-specification/fbe1af9aa1fa1bb32811d0e5f4be4bee3130bc3b/src/modality-specific-files/physiological-recordings.md
+bids-positron-emission-tomography.md	https://raw.githubusercontent.com/bids-standard/bids-specification/fbe1af9aa1fa1bb32811d0e5f4be4bee3130bc3b/src/modality-specific-files/positron-emission-tomography.md
+bids-longitudinal-and-multi-site-studies.md	https://raw.githubusercontent.com/bids-standard/bids-specification/fbe1af9aa1fa1bb32811d0e5f4be4bee3130bc3b/src/longitudinal-and-multi-site-studies.md

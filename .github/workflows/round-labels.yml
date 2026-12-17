@@ -1,0 +1,151 @@
+# Steps 8 and 12 of the paper-reuse round: the known-item check, the pooled judging, the depth check, the
+# check of the first model's rejections and the check with run B's prompt. Sealed like the questions; logs show counts.
+name: round-labels
+on:
+  workflow_dispatch:
+    inputs:
+      stage: {description: "What to judge", type: choice, options: [known, pool, depth, rejected, sensitivity], required: true}
+      questions_run: {description: "Run id of round-questions", required: true}
+      count: {description: "Questions from the top of the order", default: "180"}
+      engines_run: {description: "Run id with the sealed engine runs, artifact `runs` (pool, depth)"}
+      labels_runs: {description: "Run ids of earlier round-labels runs, space-separated (all but known)"}
+      seed: {description: "Merge commit of run A's prompts", required: true}
+      cards_release: {description: "Tag of the published cards release", required: true}
+      maxusd: {description: "Most one of the 8 shards may spend, in USD", default: "150"}
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+  attestations: write
+env:
+  PR: evaluation/paper-reuse
+  GH_TOKEN: ${{ github.token }}
+defaults:
+  run:
+    shell: bash  # with pipefail: a step that fails before `| tee` fails the job
+jobs:
+  pairs:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: bench
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -yq age python3-yaml
+      - name: Pick the pairs by code
+        env:
+          AGE_KEY: ${{ secrets.AGE_KEY }}
+          STAGE: ${{ inputs.stage }}
+          QRUN: ${{ inputs.questions_run }}
+          COUNT: ${{ inputs.count }}
+          ERUN: ${{ inputs.engines_run }}
+          LRUNS: ${{ inputs.labels_runs }}
+          SEED: ${{ inputs.seed }}
+          TAG: ${{ inputs.cards_release }}
+        shell: bash
+        run: |
+          get() { gh run download "$1" -R "$GITHUB_REPOSITORY" -n "$2" -D "dl/$1-$2"; $PR/round/seal.sh open "dl/$1-$2/$2.age" "$3"; }
+          get "$QRUN" pool q
+          mkdir -p job && head -n "$COUNT" q/pool.jsonl > job/questions.jsonl
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D job -p catalogue.tsv -p cards.tar.gz
+          for r in $LRUNS; do get "$r" labels "labels/$r"; done
+          mapfile -t have < <(find labels -name labels.jsonl 2>/dev/null)
+          if [ "$STAGE" = pool ] || [ "$STAGE" = depth ]; then get "$ERUN" runs runs; fi
+          L=(/usr/bin/python3 $PR/round/label.py)
+          case $STAGE in
+            known) "${L[@]}" known job/questions.jsonl job/catalogue.tsv job/pairs.json ;;
+            pool) "${L[@]}" pool job/questions.jsonl job/catalogue.tsv job/pairs.json --runs runs/*.jsonl --ranks 1-10 --labels "${have[@]}" ;;
+            depth) "${L[@]}" pool job/questions.jsonl job/catalogue.tsv job/pairs.json --runs runs/*.jsonl --ranks 11-30 --labels "${have[@]}" --questions 20 --seed "$SEED" ;;
+            rejected) "${L[@]}" sample job/pairs.json --labels "${have[@]}" --n 100 --seed "$SEED" --rejected ;;
+            sensitivity) "${L[@]}" sample job/pairs.json --labels "${have[@]}" --n 200 --seed "$SEED" ;;
+          esac | tee -a "$GITHUB_STEP_SUMMARY"
+          $PR/round/seal.sh seal job job.age
+      - uses: actions/upload-artifact@v4
+        with: {name: job, path: job.age, overwrite: true}
+  judge:
+    needs: pairs
+    runs-on: ubuntu-24.04
+    environment: bench
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    env:
+      SHARD: ${{ matrix.shard }}
+      STAGE: ${{ inputs.stage }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools and disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache
+          sudo apt-get update -q && sudo apt-get install -yq age
+      - uses: actions/download-artifact@v4
+        with: {name: job}
+      - name: Open the pairs, and what an earlier attempt finished
+        env:
+          AGE_KEY: ${{ secrets.AGE_KEY }}
+        run: |
+          $PR/round/seal.sh open job.age work
+          mkdir -p work/data && tar -C work/data -xzf work/cards.tar.gz && rm work/cards.tar.gz
+          if [ "$GITHUB_RUN_ATTEMPT" -gt 1 ] && gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "labels-$SHARD" -D earlier; then
+            $PR/round/seal.sh open "earlier/labels-$SHARD.age" work/out
+          fi
+      - name: Files and table of this shard's datasets (sandboxed, names kept out of the log)
+        run: |
+          python3 - <<'PY'
+          import json, os
+          pairs = sorted(map(tuple, json.load(open("work/pairs.json"))))[int(os.environ["SHARD"])::8]
+          open("work/data/ids.txt", "w").write("\n".join(sorted({d for _, d in pairs})) + "\n")
+          PY
+          cp work/catalogue.tsv work/data/
+          S=$PR/metadata_table/sandbox/run_sandboxed.sh
+          $S net work/data -- sh -c 'python /code/fetch_meta.py /work/catalogue.tsv /work/mirror $(cat /work/ids.txt)' > work/fetch.log 2>&1 || { echo "download failed"; exit 1; }
+          $S nonet work/data -- python /code/build_table.py /work/mirror /work/meta.sqlite > work/table.log 2>&1 || { echo "table failed"; exit 1; }
+          sudo chown -R "$(id -u)" work/data
+        env:
+          FETCH_GIT: github
+      - name: Judge (sandboxed)
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MAXUSD: ${{ inputs.maxusd }}
+        shell: bash
+        run: |
+          prompts=A; mode=()
+          if [ "$STAGE" = sensitivity ]; then prompts=B; fi
+          if [ "$STAGE" = known ]; then mode=(--known); fi
+          if [ "$STAGE" = rejected ]; then mode=(--both); fi
+          $PR/round/sandbox/run.sh agents work -- python3 /repo/round/label.py judge questions.jsonl pairs.json data \
+            "/repo/round/instructions/$prompts" out "${mode[@]}" --shard "$SHARD/8" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Seal
+        if: always()
+        run: |
+          mkdir -p work/out && cp -r work/proxy work/out/ || true
+          $PR/round/seal.sh seal work/out "labels-$SHARD.age" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/attest-build-provenance@v2
+        if: always()
+        with: {subject-path: "labels-${{ matrix.shard }}.age"}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "labels-${{ matrix.shard }}", path: "labels-${{ matrix.shard }}.age", retention-days: 90, overwrite: true}
+  collect:
+    needs: judge
+    runs-on: ubuntu-24.04
+    environment: bench
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -yq age
+      - uses: actions/download-artifact@v4
+        with: {pattern: "labels-*", merge-multiple: true}
+      - name: One sealed label file
+        env:
+          AGE_KEY: ${{ secrets.AGE_KEY }}
+        run: |
+          mkdir all
+          for k in $(seq 0 7); do $PR/round/seal.sh open "labels-$k.age" "l$k"; cat "l$k/labels.jsonl" >> all/labels.jsonl; done
+          echo "labels: $(wc -l < all/labels.jsonl), sha256 $(sha256sum < all/labels.jsonl)" | tee -a "$GITHUB_STEP_SUMMARY"
+          $PR/round/seal.sh seal all labels.age | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/attest-build-provenance@v2
+        with: {subject-path: labels.age}
+      - uses: actions/upload-artifact@v4
+        with: {name: labels, path: labels.age, retention-days: 90, overwrite: true}

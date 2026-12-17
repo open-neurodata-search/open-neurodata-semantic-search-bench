@@ -37,5 +37,5 @@ Source: [BIDS-Eye `benchmarks/ephys_gold/` at commit 5c9b66ba](https://github.co
 method). Judge instructions and intermediate files stay in BIDS-Eye.
 
 It was first published as a public test set. BIDS-Eye was later tuned on these
-questions, so it is now a development set, not an unbiased test set. A hidden
-test set will follow.
+questions, so it is now a development set, not an unbiased test set. A new
+test set, made after BIDS-Eye was frozen, will follow.

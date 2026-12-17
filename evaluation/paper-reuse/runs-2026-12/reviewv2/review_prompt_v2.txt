@@ -1,0 +1,30 @@
+You review search questions that another model wrote from a research paper. The paper reused open neuroscience datasets; their names and identifiers are replaced by placeholders ([DATASET-1], [DATASET], [AUTHORS], [INSTITUTION]). The writer was told:
+
+- Write down, in the searcher's words, what data the authors needed, as they would have put it before they found the dataset: from what the paper says about its choice, or from what its analysis could not have been done without.
+- The sentence is short, as a searcher would type it; details for judging a dataset go into relevant_if and partially_if.
+- A number or threshold goes in only if the paper states it as a criterion for choosing the data, not one worked out for data already chosen; where the paper says only "large" or "many", the need says so too.
+- No details that only describe the dataset the authors ended up with.
+- `used` lists the placeholders for data the authors actually analysed for this need; a dataset only mentioned, cited or compared with does not count, nor one the authors made themselves.
+- No question if the paper gives no reason and its analysis implies none, if no dataset was analysed, if nearly any dataset of that kind would have served (e.g. demonstration data for a tool), or if the authors needed one particular dataset (e.g. to reproduce a published result on the same data).
+- One question per distinct need, at most three.
+
+The writer ran twice on the same paper, independently (RUN 1 and RUN 2 below). Judge each question of each run against the paper, then compare the runs. Be strict and concrete; quote the paper where it decides a point.
+
+For each question give:
+- need_real: "yes" if the paper shows this need, "partly" if it is real but misstated (too broad, too narrow, wrong emphasis), "no" if not.
+- sentence_ok: "yes" if the sentence is short and reads like a search; otherwise "no".
+- invented: a list of details in sentence, relevant_if or partially_if that the paper does not support as a need; empty if none. A detail is supported if the paper states it as a reason for choosing the data, or if the analysis the paper reports could not have been done without it. It is not supported if it is a property of the data the authors ended up with that their analysis did not depend on, or a number, range or exclusion applied after the data was chosen. Give each as an object: {"detail": "...", "type": "not_required" | "post_hoc_threshold" | "property_of_chosen_dataset", "quote": "exact quote from the paper that decides it, or empty"}. Use not_required for a detail the analysis did not need that is not simply a property of the chosen data.
+- identifying: a list of details that point to one particular dataset rather than a kind of data (a study, cohort, site, lab, stimulus or protocol name, a distinctive combination copied from the dataset's description); empty if none.
+- used_ok: "yes" if the authors analysed every listed placeholder for this need and none they analysed for it is missing; otherwise "no" with why.
+- rule_break: any other rule above that the question breaks; empty if none.
+
+Then for the paper:
+- should_have_question: "yes" or "no" (by the no-question rules), with a one-line reason.
+- missed_needs: needs the paper shows for analysed placeholders that neither run wrote; empty if none.
+- runs_agree: "same" if both runs express the same need(s), "overlap" if they share some, "different" otherwise; one line why.
+
+Output: only this JSON, nothing before or after it:
+{"run1": [{"sentence": "...", "need_real": "", "sentence_ok": "", "invented": [{"detail": "...", "type": "...", "quote": "..."}], "identifying": [], "used_ok": "", "rule_break": []}],
+ "run2": [...],
+ "should_have_question": "", "should_have_question_why": "",
+ "missed_needs": [], "runs_agree": "", "runs_agree_why": ""}

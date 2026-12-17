@@ -55,6 +55,8 @@ jobs:
           if ls rel/meta.sqlite.gz.part-* >/dev/null 2>&1; then cat rel/meta.sqlite.gz.part-* > rel/meta.sqlite.gz; rm rel/meta.sqlite.gz.part-*; fi
           (cd rel && grep -E ' (catalogue.tsv|meta.sqlite.gz)$' SHA256SUMS | sha256sum -c -)
           gunzip rel/meta.sqlite.gz
+          # the released table has no index on dataset: without one, each of blank.py's lookups reads the whole table
+          python3 -c "import sqlite3; db = sqlite3.connect('rel/meta.sqlite'); db.execute('create index meta_ds on meta(dataset)'); db.commit()"
       - name: Search and download the papers (sandboxed)
         if: inputs.earlier_runs == ''
         run: |

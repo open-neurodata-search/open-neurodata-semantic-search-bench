@@ -15,8 +15,8 @@ The same rules apply to every maintainer:
 - **No deciding alone on your own engine's sets.** A pull request that
   changes labels or answer rules of a set, on which an engine you work on is
   scored, is merged by a maintainer without that conflict. While no such
-  maintainer exists, the pull request stays open for at least 7 days and says
-  so in its description, so others can object.
+  maintainer exists, a maintainer with the conflict may merge it, and the
+  pull request names the conflict in its description.
 - **Hidden labels are held by someone without a scored engine** where that is
   possible. Their digest is published before any scoring.
 - **Results of your own engine** are published with the run file and receipt,

@@ -117,6 +117,7 @@ jobs:
         run: $PR/round/seal.sh open papers.age work
       - name: Check the blanking and write the questions (sandboxed)
         env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           MAXUSD: ${{ inputs.maxusd }}
           SEED: ${{ inputs.seed }}

@@ -5,12 +5,13 @@ never repeated or overwritten: the same step run again reads it, so a stopped ru
 Public logs get counts only: names of calls, prompts and answers stay in the output folder, which is sealed.
 
 Environment: CLAUDE_BIN (default "claude"), MAXUSD (stop before a call once this much is spent in this process).
-LOCAL_TEST=1 leaves out --bare, so a test on a developer's computer can use a Claude plan instead of an API key. The
-workflows never set it.
+Claude Code logs in with CLAUDE_CODE_OAUTH_TOKEN (a Claude subscription) or, if set, ANTHROPIC_API_KEY. --bare would shut out the
+subscription, so the flags below and the clean container do its work: no settings, plugins, hooks, skills, memory or CLAUDE.md.
 """
 import hashlib
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -19,6 +20,8 @@ import time
 
 LOCK = threading.Lock()
 HERE = os.path.dirname(os.path.abspath(__file__))
+ISOLATION = ["--setting-sources", "", "--disable-slash-commands", "--strict-mcp-config"]
+LIMIT = re.compile(r"(usage|session|weekly|rate|5-hour|opus|sonnet) limit|hit your .*limit|out of .*usage", re.I)
 LOOKUP_TOOLS = {f"mcp__dataset__{t}" for t in ("query_table", "list_files", "read_file")}
 
 
@@ -54,9 +57,8 @@ class Agent:
             stop = self.stop or (f"budget of ${self.max:.2f} reached" if self.spent >= self.max else None)
         if stop:
             self._halt(stop)
-        bare = [] if os.environ.get("LOCAL_TEST") == "1" else ["--bare"]
-        cmd = [self.bin, "-p", *bare, "--model", model, "--effort", self.effort, "--permission-mode", "dontAsk",
-               "--no-session-persistence", "--strict-mcp-config", "--output-format", "stream-json", "--verbose",
+        cmd = [self.bin, "-p", *ISOLATION, "--model", model, "--effort", self.effort, "--permission-mode", "dontAsk",
+               "--no-session-persistence", "--output-format", "stream-json", "--verbose",
                "--tools", ""]
         if lookup:
             server = {"command": sys.executable, "args": [f"{HERE}/lookup.py", lookup], "env": {"ROUND_DATA": os.path.abspath(data)}}
@@ -64,7 +66,8 @@ class Agent:
         for attempt in range(3):
             with tempfile.TemporaryDirectory() as empty:
                 try:
-                    r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, cwd=empty, timeout=2400)
+                    r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, cwd=empty, timeout=2400,
+                                       env={**os.environ, "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"})
                     out, err = r.stdout, r.stderr
                 except subprocess.TimeoutExpired:
                     out, err = "", "timeout"
@@ -74,6 +77,8 @@ class Agent:
                 t = read_transcript(tmp)
             except ValueError as e:
                 open(tmp + ".err", "w").write(f"{e}\n{err[-2000:]}")
+                if LIMIT.search(str(e)):
+                    self._halt("the plan's usage limit is reached: run the same step again after it resets")
                 time.sleep(float(os.environ.get("RETRY_WAIT", "20")) * (attempt + 1))
                 continue
             with LOCK:
@@ -108,7 +113,7 @@ def read_transcript(path):
         elif e.get("type") == "assistant":
             used += sum(x.get("type") == "tool_use" for x in (e.get("message") or {}).get("content") or [] if isinstance(x, dict))
     if not init or not end or end.get("is_error") or not (end.get("result") or "").strip():
-        raise ValueError("no finished answer")
+        raise ValueError("no finished answer" + (f": {end.get('result')}" if end and end.get("is_error") else ""))
     return {"result": end["result"], "cost": end.get("total_cost_usd") or 0.0,
             "model": init.get("model"), "tools": init.get("tools") or [],
             "tool_calls": used, "refused": len(end.get("permission_denials") or [])}

@@ -3,6 +3,7 @@
 
 FAKE_BAD_FIRST=1: the first collect answer has a quote that is not in the paper, so the retry is exercised.
 FAKE_MODEL: the model the transcript claims, to test that another model stops the run. FAKE_REFUSED=1: a tool call was refused.
+FAKE_LIMIT=1: the plan's usage limit is reached.
 """
 import json
 import os
@@ -12,8 +13,12 @@ import sys
 
 args, prompt = sys.argv[1:], sys.stdin.read()
 opt = lambda name: args[args.index(name) + 1] if name in args else ""
-assert "--bare" in args and opt("--permission-mode") == "dontAsk", "isolation flags missing"
+assert {"--strict-mcp-config", "--disable-slash-commands"} <= set(args) and "--setting-sources" in args and opt("--permission-mode") == "dontAsk", "isolation flags missing"
 model = opt("--model")
+if os.environ.get("FAKE_LIMIT"):
+    print(json.dumps({"type": "system", "subtype": "init", "model": model, "tools": []}))
+    print(json.dumps({"type": "result", "is_error": True, "result": "You've hit your weekly limit"}))
+    raise SystemExit(1)
 
 
 def answer():

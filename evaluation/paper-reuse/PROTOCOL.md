@@ -7,7 +7,7 @@ file, with the reason. A change after collection has started ends the round.
 
 **Open before merge**
 
-- [ ] Model access: an Anthropic API key in the GitHub environment `bench`, and who pays
+- [ ] Model access: the token of the builder's Claude subscription in the GitHub environment `bench`. If its usage limits are too low, an Anthropic API key replaces it, with the same models, prompts and settings
 - [x] The task statement for the instruction-writing agent (below): read and kept as written by the builder (2026-12-17). No outside reviewer has read it yet.
 - [x] Choices that were marked "to review" in earlier drafts: kept as written by the builder, who works on BIDS-Eye (2026-12-17). No outside reviewer has commented on them yet; objections are welcome until the merge.
 
@@ -819,10 +819,11 @@ builder's computer is in it.
 - **Self-test, every run.** Before any work, the agent is asked to fetch
   `https://bidseye.xyz` and `https://github.com/paul188/BIDS-Eye`. The run
   stops unless the proxy log shows both refused.
-- **Claude Code settings,** as a second layer: `claude --bare` (no CLAUDE.md,
-  memory, skills, hooks or MCP servers), WebSearch off, WebFetch allowed only
-  for the job's domains, `--permission-mode dontAsk`, no access outside the
-  working folder.
+- **Claude Code settings,** as a second layer: no settings files,
+  CLAUDE.md, memory, skills, hooks or plugins, `--permission-mode dontAsk`, and
+  no tools except the judges' three lookup tools. A run stops if Claude Code
+  starts with any other tool or model. `--bare` is not used, because it
+  doesn't accept a subscription login.
 - **Record.** Each agent run writes its full transcript
   (`--output-format stream-json --verbose`). Its first event lists the model
   and tools loaded.

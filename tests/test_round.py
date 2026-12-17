@@ -99,6 +99,13 @@ def test_budget_stops_and_the_next_run_goes_on(world):
     assert "reused" in run(*args)
 
 
+def test_a_usage_limit_stops_at_once(world):
+    args = ("questions.py", "write", world / "blanked", world / "A", world / "catalogue.tsv", world / "q", "--seed", "abc", "--papers", "1-2")
+    assert "usage limit" in run(*args, ok=False, FAKE_LIMIT="1", PAR="1")
+    assert len(list((world / "q" / "calls").glob("*.try1"))) == 1 and not list((world / "q" / "calls").glob("*.try2"))
+    assert "calls made" in run(*args)
+
+
 def test_another_model_stops_the_run(world):
     out = run("questions.py", "write", world / "blanked", world / "A", world / "catalogue.tsv", world / "q",
               "--seed", "abc", "--papers", "1-2", ok=False, FAKE_MODEL="other")

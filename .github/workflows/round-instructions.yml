@@ -38,6 +38,7 @@ jobs:
         with: {name: inputs, path: work/in}
       - name: Write the prompts (sandboxed)
         env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           MAXUSD: "10"
           RUN: ${{ matrix.run }}

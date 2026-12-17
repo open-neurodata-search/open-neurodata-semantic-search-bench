@@ -50,9 +50,11 @@ class Agent:
         key = hashlib.sha256("\0".join([model, self.effort, lookup or "", prompt]).encode()).hexdigest()[:12]
         path = os.path.join(self.calls, f"{name}.{key}.jsonl")
         if os.path.exists(path):
-            with LOCK:
+            t = read_transcript(path)
+            with LOCK:  # a call kept from an earlier attempt counts against the budget too, so a resumed run stays within it
                 self.reused += 1
-            return read_transcript(path)["result"]
+                self.spent += t["cost"]
+            return t["result"]
         with LOCK:
             stop = self.stop or (f"budget of ${self.max:.2f} reached" if self.spent >= self.max else None)
         if stop:

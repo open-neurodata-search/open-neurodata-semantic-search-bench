@@ -99,6 +99,15 @@ def test_budget_stops_and_the_next_run_goes_on(world):
     assert "reused" in run(*args)
 
 
+def test_a_resumed_run_stays_within_the_budget(world):
+    """Calls kept from an earlier attempt count against the budget, so restarting does not give a fresh one."""
+    args = ("questions.py", "write", world / "blanked", world / "A", world / "catalogue.tsv", world / "q", "--seed", "abc", "--papers", "1-2")
+    first = run(*args, ok=False, MAXUSD="0.02", PAR="1")
+    assert "budget" in first
+    again = run(*args, ok=False, MAXUSD="0.02", PAR="1")
+    assert "0 calls made" in again and "budget" in again
+
+
 def test_a_usage_limit_stops_at_once(world):
     args = ("questions.py", "write", world / "blanked", world / "A", world / "catalogue.tsv", world / "q", "--seed", "abc", "--papers", "1-2")
     assert "usage limit" in run(*args, ok=False, FAKE_LIMIT="1", PAR="1")

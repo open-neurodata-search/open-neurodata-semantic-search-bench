@@ -301,8 +301,8 @@ reused.
   Every question has the same chance to come early. Nobody picks
   questions, and no group of papers is preferred or avoided.
 - **Sample:** labelling goes down this order, as far as the budget for
-  labels allows, and at least to 150 questions, the number that topic set
-  size design gives (see [Scoring](#scoring)). If more budget
+  labels allows, and at least to 180 questions, the number set under
+  [Scoring](#scoring). If more budget
   comes later, labelling continues down the same order, so the sample
   stays a random one.
 - **No caps.** There is no limit per dataset, per modality or per kind of
@@ -899,16 +899,18 @@ bootstrap interval and the p-value of a paired randomisation test, per
 metric (`score.py compare`). A difference whose interval includes 0 is
 reported as no difference.
 
-**How many questions.** At least 150. The number comes from topic set size
-design (Sakai 2016): it is what a paired comparison of two engines needs to
-detect a difference of 0.10 in nDCG′@10 with α = 0.05 and power 0.8. The
-input is a pilot on 20 development questions (2026-12-17), where the
-difference between BIDS-Eye and BM25 had a standard deviation of 0.41 over
-questions (95% bootstrap interval 0.26 to 0.51). That gives 132 questions
-(53 to 202); 150 detect a difference of about 0.09. A difference of 0.05
-would take about 530 questions (210 to 810), about four times the labelling.
-If the standard deviation is nearer the upper end, 150 questions
-detect only about 0.12.
+**How many questions.** At least 180, so that about 135 come from papers new
+to BIDS-Eye, the ones its headline score uses. The number comes from topic
+set size design (Sakai 2016): how many questions a paired comparison of two
+engines needs to detect a difference of 0.10 in nDCG′@10 with α = 0.05 and
+power 0.8. The input is a pilot on 20 development questions (2026-12-17),
+where the difference between BIDS-Eye and BM25 had a standard deviation of
+0.41 over questions (95% bootstrap interval 0.26 to 0.51). That gives 132
+questions (53 to 202). In the dry run about a quarter of the papers were not
+new to BIDS-Eye, so 132 new ones take about 176 in all. If the standard
+deviation is nearer the upper end, 135 questions detect only about 0.12. A
+difference of 0.05 would take about 530 new questions (210 to 810), four
+times as many.
 
 **Judges and engines that use language models.** Language-model judges have
 been found to favour engines that rank with language models (Balog et al.

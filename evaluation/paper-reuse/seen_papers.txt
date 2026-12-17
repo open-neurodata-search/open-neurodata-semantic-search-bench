@@ -2,6 +2,7 @@
 # plus the ephys set's source papers (commit 5c9b66ba). One PMCID per line, then its group:
 #   development  open for tuning the engine
 #   held_out     set aside in benchmarks/demand/held_out_ids.txt, with a rule not to tune on them
+# Checked at the freeze (commit 3155ecdb, 2026-12-17): its benchmarks and code name the same papers as at that tag.
 # These papers are not excluded. A question drawn from one gets development_for or held_out_for: [BIDS-Eye].
 # Every other paper is a new paper for BIDS-Eye.
 PMC10006907	development

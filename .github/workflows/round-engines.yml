@@ -6,6 +6,7 @@ on:
     inputs:
       digest_run: {description: "Run id of round-digests for digest 1", required: true}
       cards_release: {description: "Tag of the published cards release", required: true}
+      seed: {description: "Merge commit of run A's prompts", required: true}
       index_release: {description: "Tag of the release that holds BIDS-Eye's index, bidseye_index.dump", required: true}
 permissions:
   contents: read
@@ -74,8 +75,13 @@ jobs:
     env:
       DIGEST_RUN: ${{ inputs.digest_run }}
       INDEX: ${{ inputs.index_release }}
+      SEED: ${{ inputs.seed }}
     steps:
       - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - name: BIDS-Eye was frozen before the seed
+        run: $PR/round/check_freeze.sh "$SEED" | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
       - name: Tools and disk space
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
@@ -96,7 +102,7 @@ jobs:
         run: |
           $PR/round/bidseye.sh "one/sets/$SET" work bidseye_index.dump | tee -a "$GITHUB_STEP_SUMMARY"
           /usr/bin/python3 evaluation/run_engine.py --engine precomputed --opt file=work/ranking.jsonl --opt engine_name=BIDS-Eye \
-            --opt engine_version=9020962b --set "$SET" --sets one/sets --out run --k 100
+            --opt "engine_version=$(awk '$1 == "commit" {print $2}' $PR/round/bidseye_freeze.txt)" --set "$SET" --sets one/sets --out run --k 100
           cp -r work run/engine && $PR/round/seal.sh seal run run-BIDS-Eye.age
         shell: bash
       - name: Keep what was answered

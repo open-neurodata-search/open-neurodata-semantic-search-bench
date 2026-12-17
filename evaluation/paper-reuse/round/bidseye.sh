@@ -1,14 +1,14 @@
 #!/bin/sh
-# Frozen BIDS-Eye on the questions: its backend built from the tag's commit, next to a Postgres with its index.
+# Frozen BIDS-Eye on the questions: its backend built from the frozen commit, next to a Postgres with its index.
 #   bidseye.sh SET_DIR WORK INDEX_DUMP
-# INDEX_DUMP: pg_dump -Fc of BIDS-Eye's dataset tables, checked against bidseye_index.sha256. bidseye.env: its feature
-# switches as on bidseye.xyz, no secrets. Both files are committed before the questions exist. GEMINI_API_KEY is
-# read from the environment. Writes WORK/answers.jsonl and WORK/ranking.jsonl. The engine's log holds questions: it stays in WORK.
+# bidseye_freeze.txt names the commit and the sha256 of INDEX_DUMP, a pg_dump -Fc of BIDS-Eye's dataset tables.
+# bidseye.env holds its feature switches, no secrets. Both are committed before the seed (check_freeze.sh).
+# GEMINI_API_KEY is read from the environment. Writes WORK/answers.jsonl and WORK/ranking.jsonl. The engine's log holds questions: it stays in WORK.
 set -eu
-COMMIT=9020962b7c80554c3ab44a8195e73b3f5da53d93        # tag bench-freeze-2026-12-08
 HERE=$(cd "$(dirname "$0")" && pwd); SET=$1; mkdir -p "$2"; WORK=$(realpath "$2"); DUMP=$(realpath "$3")
-for f in bidseye.env bidseye_index.sha256; do [ -s "$HERE/$f" ] || { echo "missing: round/$f"; exit 2; }; done
-echo "$(cut -d' ' -f1 "$HERE/bidseye_index.sha256")  $DUMP" | sha256sum -c - >/dev/null || { echo "the index is not the one fixed before the round"; exit 2; }
+for f in bidseye.env bidseye_freeze.txt; do [ -s "$HERE/$f" ] || { echo "missing: round/$f"; exit 2; }; done
+COMMIT=$(awk '$1 == "commit" {print $2}' "$HERE/bidseye_freeze.txt")
+echo "$(awk '$1 == "index_sha256" {print $2}' "$HERE/bidseye_freeze.txt")  $DUMP" | sha256sum -c - >/dev/null || { echo "the index is not the one fixed before the round"; exit 2; }
 SRC=$(mktemp -d); N=bidseye-$$
 trap 'docker rm -f $N-db >/dev/null 2>&1 || true; docker network rm $N >/dev/null 2>&1 || true; rm -rf "$SRC"' EXIT
 git clone -q https://github.com/paul188/BIDS-Eye "$SRC/repo"
@@ -30,7 +30,7 @@ for try in 1 2 3; do
     -e SESSION_SECRET="$(head -c 48 /dev/urandom | base64 | tr -d '\n')" -e GITHUB_CLIENT_ID=unused -e GITHUB_CLIENT_SECRET=unused -e ALLOW_ANY_GITHUB_USER=true \
     -v "$SRC/repo:/repo:ro" -v "$OUT:/out" bidseye-frozen \
     python /repo/benchmarks/demand/record_run.py --backend-dir /app/backend --queries /out/questions.yaml --prefix "" \
-    --out /out/run.json --recording "/out/recording-$try.json" --label "bench-freeze-2026-12-08" > "$WORK/log-$try.txt" 2>&1 \
+    --out /out/run.json --recording "/out/recording-$try.json" --label "paper-reuse round" > "$WORK/log-$try.txt" 2>&1 \
     || { echo "try $try: the engine stopped"; continue; }
   cp "$OUT/run.json" "$WORK/run.json"
   if python3 "$HERE/runs.py" take "$SET" "$WORK"; then exit 0; fi

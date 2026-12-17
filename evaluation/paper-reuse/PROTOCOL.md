@@ -9,7 +9,6 @@ file, with the reason. A change after collection has started ends the round.
 
 - [ ] Model access: an Anthropic API key in the GitHub environment `bench`, and who pays
 - [ ] The task statement for the instruction-writing agent (below), reviewed
-- [ ] BIDS-Eye's freeze: an attestation of the tag's commit, and the hash of its index and its feature switches (`round/bidseye_index.sha256`, `round/bidseye.env`). The tag fixes the code only
 - [ ] What the reveal may publish of the papers: opening the sealed files publishes full texts, and some papers' licences may not allow it
 - [x] Choices that were marked "to review" in earlier drafts: kept as written by the builder, who works on BIDS-Eye (2026-12-17). No outside reviewer has commented on them yet; objections are welcome until the merge.
 - [ ] At least 7 days open for objections, as [MAINTAINERS.md](../../MAINTAINERS.md) asks for changes that touch an engine the builder works on
@@ -98,7 +97,7 @@ artifact attestation (Sigstore, in a public log).
 
 | # | Step | Public record |
 |---|---|---|
-| 1 | Engines to be scored are frozen | BIDS-Eye: tag `bench-freeze-2026-12-08` (commit `9020962b`) and the hash of its index, attested before step 7 (open, see above). Other engines: a version id, attested the same way |
+| 1 | Engines to be scored are frozen, at any time before step 5 | BIDS-Eye: `round/bidseye_freeze.txt` (its commit and the hash of its index) and `round/bidseye.env` (its feature switches), by a merge commit on `main`. Other engines: a version id, recorded the same way |
 | 2 | Engines declare their coverage (see [Tracks](#tracks)) and the papers in their own benchmarks | `coverage.yaml`, `seen_papers.txt` |
 | 3 | This protocol and the task statement are merged | merge commit on `main` |
 | 4 | The instruction-writing agent runs twice (A and B) | run logs, transcripts, attested outputs |
@@ -112,7 +111,12 @@ artifact attestation (Sigstore, in a public log).
 | 12 | Pooled judging: every engine's and baseline's top 10 is judged blind; human check of 100 labels; **digest 2** | `digest-2.txt`, counts |
 | 13 | Reveal: set, run files, scores | everything, checked against both digests |
 
-An engine is scored in this round only in a version frozen before step 7.
+An engine is scored in this round only in a version frozen before step 5. The
+seed of step 5 decides which papers are read first, so a later version could
+have been tuned on them. Until then BIDS-Eye can change: its newest version is
+frozen shortly before step 5. The workflows of steps 7 and 11 stop if the
+freeze or `seen_papers.txt` is missing in the seed's commit or changed later.
+(Earlier drafts named the tag `bench-freeze-2026-12-08`.)
 Engines that send a run after step 13 are scored too, marked "run after the
 set was public".
 
@@ -277,8 +281,9 @@ those are known right answers (`used`, below).
 
   Every other paper is a **new paper** for that engine, also one that was
   only fetched and never turned into a question. For BIDS-Eye,
-  `seen_papers.txt` lists the 572 papers named in its benchmarks at the
-  frozen tag: 412 development and 160 held-out papers. Other engine teams
+  `seen_papers.txt` lists the papers named in its benchmarks, brought up to
+  date at the freeze; on 2026-12-08 these were 572, 412 development and 160
+  held-out papers. Other engine teams
   add their own lists in step 2.
 - **Blanking:** see [Blanking](#blanking). Every paper in the list is
   blanked by code. A paper in which the code finds no OpenNeuro dataset
@@ -765,13 +770,12 @@ of them came out relevant or partially relevant.
 
 ## Running the engines
 
-- **BIDS-Eye** runs in GitHub Actions, built from the frozen tag, with its
-  index restored from a dump whose hash was committed before the questions
-  existed. The commit hash is in the run's manifest, its feature switches are
-  in `round/bidseye.env`. It gets the sentences under neutral ids, and sends
-  them to the model provider it uses. Its live features that the
-  tag doesn't fix (for example the translation cache) are written down
-  before the run.
+- **BIDS-Eye** runs in GitHub Actions, built from the frozen commit, with its
+  index restored from a dump whose hash is part of the freeze. The commit
+  hash is in the run's manifest, its feature switches are in
+  `round/bidseye.env`. Stored translations are off, and the index holds none.
+  It gets the sentences under neutral ids, and sends them to the model
+  provider it uses.
 - **Other engines** send a run file before the reveal, or a container or
   command that the workflow runs.
 - **Baselines** run in GitHub Actions.

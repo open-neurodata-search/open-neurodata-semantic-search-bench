@@ -21,9 +21,12 @@ Tests: `python -m pytest tests/test_round.py` runs the steps on made-up papers w
 
 Needed before the first run: `age.pub` (the round's public key), `inputs.tsv` (name and address of each guideline the
 prompt writer reads), the secrets `ANTHROPIC_API_KEY` and `AGE_KEY` in the environment `bench`, and run A's and B's prompts
-merged as `instructions/A/` and `instructions/B/`. For BIDS-Eye: the secret `GEMINI_API_KEY`, `bidseye.env` (its feature
-switches as on bidseye.xyz, no secrets), a release with `bidseye_index.dump` (`pg_dump -Fc` without the tables that log
-searches or users), and that file's hash in `bidseye_index.sha256`, committed before the questions exist.
+merged as `instructions/A/` and `instructions/B/`. For BIDS-Eye: the secret `GEMINI_API_KEY`, and a release with
+`bidseye_index.dump` (`pg_dump -Fc` without the contents of the tables that log searches or users).
+
+Freezing BIDS-Eye, shortly before run A's prompts are merged: choose the commit, make the dump, read the switches again
+(`bidseye.env`), add papers used in development since to `../seen_papers.txt`, and commit `bidseye_freeze.txt` with the lines
+`commit <40 hex>` and `index_sha256 <64 hex>`. `check_freeze.sh` stops the round if any of these changes after the seed.
 
 The human check goes in as sealed files, made with `seal.sh seal DIR FILE.age` and committed in `human/`:
 `question_check.age` holds `question_check.tsv` (question, keep or drop, why) for digest 1, `human_labels.age` holds

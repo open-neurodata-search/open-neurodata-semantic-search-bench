@@ -24,6 +24,12 @@ jobs:
     environment: bench
     steps:
       - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - name: BIDS-Eye was frozen before the seed
+        env:
+          SEED: ${{ inputs.seed }}
+        run: $PR/round/check_freeze.sh "$SEED" | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
       - name: Reuse the papers of the first range
         if: inputs.earlier_runs != ''
         env:

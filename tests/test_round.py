@@ -1,6 +1,7 @@
 """The round's steps (evaluation/paper-reuse/round) end to end on made-up papers, with a stand-in for Claude."""
 import json
 import os
+import shutil
 import sqlite3
 import subprocess
 import sys
@@ -239,3 +240,31 @@ def test_hashes_engines_and_reveal(world):
     a = next((b / "two" / "sets").rglob("answers.tsv"))
     a.write_text(a.read_text().replace("not_relevant", "relevant"))
     assert "not the ones that were hashed" in failing(*args)
+
+
+def test_engine_is_frozen_before_the_seed(tmp_path):
+    base = tmp_path / "evaluation" / "paper-reuse"
+    (base / "round").mkdir(parents=True)
+    shutil.copy(ROUND / "check_freeze.sh", base / "round")
+    git = lambda *a: subprocess.run(["git", "-C", str(tmp_path), "-c", "user.name=t", "-c", "user.email=t@example.org", "-c", "commit.gpgsign=false",
+                                     "-c", "core.hooksPath=/dev/null", *a], check=True, capture_output=True, text=True).stdout.strip()
+
+    def commit():
+        git("add", "-A"), git("commit", "-qm", "x")
+        return git("rev-parse", "HEAD")
+
+    def check(seed):
+        r = subprocess.run([str(base / "round" / "check_freeze.sh"), seed], capture_output=True, text=True)
+        return r.returncode, r.stdout
+
+    git("init", "-q")
+    (base / "seen_papers.txt").write_text("# none\n")
+    (base / "round" / "bidseye.env").write_text("SAVED_SQL=false\n")
+    early = commit()
+    (base / "round" / "bidseye_freeze.txt").write_text(f"commit {'a' * 40}\nindex_sha256 {'b' * 64}\n")
+    seed = commit()
+    assert check(seed)[0] == 0
+    assert "did not exist" in check(early)[1]
+    (base / "round" / "bidseye.env").write_text("SAVED_SQL=true\n")
+    commit()
+    assert "changed after" in check(seed)[1]

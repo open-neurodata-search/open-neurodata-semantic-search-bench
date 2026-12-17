@@ -25,8 +25,7 @@ env:
   SHARDS: 16
   # Earlier runs of this workflow whose finished shards and parts are reused (the catalogue
   # comes from the first), so only what didn't finish there is done again. Empty: all new.
-  # Empty for the round: its catalogue snapshot comes after the seed (PROTOCOL.md, step 6), so
-  # nothing from the builds of 13 and 14 December 2026 is reused.
+  # Round 2026-12 uses the finished build of 14 December 2026 (PROTOCOL.md, version 2).
   REUSE_RUNS: ""
   # Only these shards (space-separated); the cards are then not made. Empty: all shards.
   ONLY_SHARDS: ""

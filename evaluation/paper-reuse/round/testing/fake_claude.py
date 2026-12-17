@@ -2,7 +2,7 @@
 """Stands in for the claude command in tests: reads the prompt, prints a transcript with a fixed answer. No network.
 
 FAKE_BAD_FIRST=1: the first collect answer has a quote that is not in the paper, so the retry is exercised.
-FAKE_MODEL: the model the transcript claims, to test that another model stops the run.
+FAKE_MODEL: the model the transcript claims, to test that another model stops the run. FAKE_REFUSED=1: a tool call was refused.
 """
 import json
 import os
@@ -18,7 +18,7 @@ model = opt("--model")
 
 def answer():
     if '{"collect": "..."' in prompt:
-        return json.dumps({"collect": "COLLECT " + "x " * 120, "judge": "JUDGE with python3 LOOKUP " + "x " * 120,
+        return json.dumps({"collect": "COLLECT " + "x " * 120, "judge": "JUDGE with query_table list_files read_file " + "x " * 120,
                            "attack": "ATTACK " + "x " * 120})
     if prompt.startswith("ATTACK"):
         hit = re.search(r"the \w+ cohort", prompt)
@@ -33,9 +33,11 @@ def answer():
                 {"text": "age recorded", "level": "secondary", "quote": line}],
             "used": ["[DATASET-1]"], "evidence": [line]}]}) + "\n```"
     if prompt.startswith("JUDGE"):
-        tool = re.search(r"Bash\((.*):\*\)", opt("--allowedTools")).group(1)
-        seen = subprocess.run(tool.split() + ["query", "select value from meta where field='verdict'"],
-                              capture_output=True, text=True).stdout.strip()  # what the fake judge "finds"
+        server = json.loads(opt("--mcp-config"))["mcpServers"]["dataset"]
+        ask = {"name": "query_table", "arguments": {"sql": "select value from meta where field='verdict'"}}
+        r = subprocess.run([server["command"], *server["args"]], env={**os.environ, **server["env"]}, capture_output=True, text=True,
+                           input=json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": ask}) + "\n")
+        seen = json.loads(r.stdout)["result"]["content"][0]["text"]  # what the fake judge "finds"
         ask = [int(n) for n in re.findall(r"^(\d+)\. ", prompt.split("CONDITIONS:\n")[-1].split("THE DATASET")[0], re.M)]
         if "DISPUTED CONDITIONS" in prompt:
             ask = json.loads(re.search(r"DISPUTED CONDITIONS: (\[.*?\])", prompt).group(1))
@@ -47,5 +49,6 @@ def answer():
 
 
 print(json.dumps({"type": "system", "subtype": "init", "model": os.environ.get("FAKE_MODEL", model),
-                  "tools": [t for t in opt("--tools").split(",") if t]}))
-print(json.dumps({"type": "result", "is_error": False, "result": answer(), "total_cost_usd": 0.01}))
+                  "tools": [t for t in opt("--allowedTools").split(",") if t]}))
+print(json.dumps({"type": "result", "is_error": False, "result": answer(), "total_cost_usd": 0.01,
+                  "permission_denials": [{}] if os.environ.get("FAKE_REFUSED") else []}))

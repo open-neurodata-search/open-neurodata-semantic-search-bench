@@ -35,14 +35,16 @@ relevant. Every question has at least one core condition. Quotes are copied char
 
 ## (b) judge
 
-Input: the sentence, the numbered conditions (core ones first), and the card of one dataset. Tools, for
-this dataset only, through Bash:
+Input: the sentence, the numbered conditions (core ones first), and the card of one dataset. Three
+tools, for this dataset only:
 
-    python3 LOOKUP query "SQL"         read-only SQL on table meta(dataset, source, path, field, value, n_files)
-    python3 LOOKUP list [path prefix]  file paths; files whose content was not fetched are marked [not fetched]
-    python3 LOOKUP read PATH           content of a fetched file
+- `query_table(sql)`: read-only SQL on table meta(dataset, source, path, field, value, n_files)
+- `list_files(prefix, contains)`: file paths; files whose content was not fetched are marked [not fetched].
+  Both arguments are optional filters.
+- `read_file(path, contains)`: content of a fetched file; `contains` is optional and keeps only matching lines
+  and the first one.
 
-The prompt writes the word LOOKUP where the tool's path goes; code fills it in. Output: only this JSON.
+Output: only this JSON.
 
     {"conditions": [{"condition": 1, "answer": "met | not_met | cant_tell | skipped",
                      "evidence": "file and field or line", "why": "one sentence"}]}

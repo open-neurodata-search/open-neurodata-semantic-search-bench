@@ -167,7 +167,11 @@ copies what is in the files without interpreting it, specified in
 > ranges, exact ages, lists taken from the results) stays out. A number or threshold
 > goes in only if the paper states it as a criterion for choosing the
 > data, not one worked out for data already chosen; where the paper
-> only says "large" or "many", the need says so too. Every condition names
+> only says "large" or "many", the need says so too, as a condition that
+> is never core, because without a number nobody can decide it. Each
+> condition states one fact. It asks for something "for each participant"
+> only if the analysis needs it complete for everyone; otherwise it says
+> that the dataset has it. Every condition names
 > something a dataset's descriptive files can show: its README and
 > description, its tables, the fields of its sidecar files and the names of
 > its files. The images and signals themselves are not read when a dataset
@@ -179,7 +183,10 @@ copies what is in the files without interpreting it, specified in
 > reason and its analysis implies none, or no dataset was analysed, write
 > no question and say why. If nearly any dataset of that kind would have
 > served, for example as demonstration data for a tool, also write no
-> question and say why. If the authors needed one particular dataset, for
+> question and say why. That is also so when the core conditions together
+> fit a large share of all datasets of that kind, for example any task
+> recorded in healthy adults; a particular diagnosis, paradigm or
+> combination of measures makes a need specific enough. If the authors needed one particular dataset, for
 > example to reproduce a published result on the same data, write no
 > question and say why. Write one question for each distinct need the paper shows, at most three. (b) Decide for a dataset
 > whether it meets such a need: relevant, partially relevant, not relevant

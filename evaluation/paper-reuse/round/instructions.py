@@ -3,7 +3,7 @@
 Usage: instructions.py INPUTS_DIR OUT_DIR
 INPUTS_DIR: the downloaded guidelines and repository files (.txt, .md), recorded with their hashes.
 Writes OUT_DIR/collect.md, judge.md, attack.md and inputs.sha256. The output is checked for form only: three texts,
-and LOOKUP in the judging prompt. It is public, unlike everything the later steps write.
+and the three lookup tools named in the judging prompt. It is public, unlike everything the later steps write.
 """
 import hashlib
 import os
@@ -37,8 +37,8 @@ def main(inputs, out):
     agent = Agent(out, cfg["effort"])
     got = last_json(agent.call("instructions", cfg["instructions"], "\n\n".join(parts)), "collect") or {}
     bad = [k for k in ("collect", "judge", "attack") if not isinstance(got.get(k), str) or len(got[k]) < 200]
-    if bad or "LOOKUP" not in got["judge"]:
-        sys.exit(f"rejected: {bad or 'judge prompt without LOOKUP'}. The transcript is kept; write down why and run again.")
+    if bad or not all(t in got["judge"] for t in ("query_table", "list_files", "read_file")):
+        sys.exit(f"rejected: {bad or 'the judge prompt does not name the three tools'}. The transcript is kept; write down why and run again.")
     for k in ("collect", "judge", "attack"):
         open(f"{out}/{k}.md", "w").write(got[k].strip() + "\n")
     print("three prompts written;", agent.summary())

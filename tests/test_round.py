@@ -118,6 +118,27 @@ def test_labels_and_set(world):
     assert r.returncode == 0, r.stdout + r.stderr
 
 
+def test_a_refused_lookup_stops_the_run(world):
+    questions(world)
+    run("label.py", "known", world / "pool.jsonl", world / "catalogue.tsv", world / "k.json")
+    out = run("label.py", "judge", world / "pool.jsonl", world / "k.json", world / "data", world / "A", world / "L", "--known",
+              ok=False, FAKE_REFUSED="1")
+    assert "refused" in out
+
+
+def test_lookup_tools_stay_in_the_dataset(world):
+    import lookup
+    (world / "data" / "mirror" / "ds000001").mkdir(parents=True)
+    (world / "data" / "mirror" / "ds000001" / "participants.tsv").write_text("id\tage\nsub-01\t20\nsub-02\t30\n")
+    (world / "data" / "secret.txt").write_text("secret")
+    d = lookup.Dataset(str(world / "data"), "ds000001")
+    assert d.query_table("select count(*) from meta") == "1"
+    assert all("error" in d.query_table(q) for q in ("attach 'x.db' as y", "delete from meta", "select 1; select 2"))
+    assert d.read_file("../../secret.txt") == "no such file"
+    assert d.read_file("participants.tsv", "sub-02") == "id\tage\nsub-02\t30"
+    assert d.list_files(contains="PART") == "participants.tsv"
+
+
 def test_label_rule():
     c = [{"level": "core"}, {"level": "core"}, {"level": "secondary"}]
     assert label.label(c, {0: "met", 1: "met", 2: "met"}) == "relevant"

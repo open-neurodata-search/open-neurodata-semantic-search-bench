@@ -8,7 +8,7 @@ file, with the reason. A change after collection has started ends the round.
 **Open before merge**
 
 - [ ] Model access: an Anthropic API key in the GitHub environment `bench`, and who pays
-- [ ] The task statement for the instruction-writing agent (below), reviewed
+- [x] The task statement for the instruction-writing agent (below): read and kept as written by the builder (2026-12-17). No outside reviewer has read it yet.
 - [x] Choices that were marked "to review" in earlier drafts: kept as written by the builder, who works on BIDS-Eye (2026-12-17). No outside reviewer has commented on them yet; objections are welcome until the merge.
 
 ## One bench among several

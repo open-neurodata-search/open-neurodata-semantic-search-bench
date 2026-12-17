@@ -1,0 +1,71 @@
+# Steps 10 and 12 of the paper-reuse round. Digest 1 fixes the questions and known-item labels before any engine runs,
+# digest 2 all labels before any score is computed. Public: hashes and counts, attested. The files behind them are sealed.
+name: round-digests
+on:
+  workflow_dispatch:
+    inputs:
+      which: {description: "Digest", type: choice, options: ["1", "2"], required: true}
+      cards_release: {description: "Tag of the published cards release", required: true}
+      labels_runs: {description: "round-labels runs: known=ID for digest 1; pool=ID depth=ID rejected=ID sensitivity=ID for digest 2", required: true}
+      questions_run: {description: "Digest 1: run id of round-questions"}
+      count: {description: "Digest 1: questions from the top of the order that were checked", default: "180"}
+      digest_run: {description: "Digest 2: run id of digest 1"}
+      engines_run: {description: "Digest 2: run id of round-engines"}
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+  attestations: write
+env:
+  PR: evaluation/paper-reuse
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  digest:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: bench
+    env:
+      N: ${{ inputs.which }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -yq age python3-yaml
+      - name: Build the set and hash it
+        env:
+          AGE_KEY: ${{ secrets.AGE_KEY }}
+          TAG: ${{ inputs.cards_release }}
+          LRUNS: ${{ inputs.labels_runs }}
+          QRUN: ${{ inputs.questions_run }}
+          COUNT: ${{ inputs.count }}
+          DRUN: ${{ inputs.digest_run }}
+          ERUN: ${{ inputs.engines_run }}
+        shell: bash
+        run: |
+          get() { gh run download "$1" -R "$GITHUB_REPOSITORY" -n "$2" -D "dl/$1-$2"; $PR/round/seal.sh open "dl/$1-$2/$2.age" "$3"; }
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p catalogue.tsv -p SHA256SUMS
+          grep ' catalogue.tsv$' SHA256SUMS | sha256sum -c -
+          declare -A L
+          for x in $LRUNS; do get "${x#*=}" labels "labels/${x%%=*}"; L[${x%%=*}]=labels/${x%%=*}/labels.jsonl; done
+          D=(/usr/bin/python3 $PR/round/digest.py)
+          if [ "$N" = 1 ]; then
+            get "$QRUN" pool q
+            $PR/round/seal.sh open $PR/round/human/question_check.age human
+            "${D[@]}" one q/pool.jsonl catalogue.tsv digest-1 --count "$COUNT" --known "${L[known]}" --check human/question_check.tsv
+          else
+            for s in depth rejected sensitivity; do [ -n "${L[$s]:-}" ] || { echo "no $s run given"; exit 1; }; done
+            $PR/round/open_digest.sh 1 "$DRUN" one
+            get "$ERUN" runs runs
+            $PR/round/seal.sh open $PR/round/human/human_labels.age human
+            "${D[@]}" two one catalogue.tsv digest-2 --pool "${L[pool]}" --runs runs --human human/human_labels.tsv \
+              --checks "depth=${L[depth]}" "rejected=${L[rejected]}" "sensitivity=${L[sensitivity]}"
+          fi
+          cat "digest-$N.txt" >> "$GITHUB_STEP_SUMMARY"
+          $PR/round/seal.sh seal "digest-$N" "digest-$N.age"
+      - uses: actions/attest-build-provenance@v2
+        with: {subject-path: "digest-${{ inputs.which }}.txt, digest-${{ inputs.which }}.age"}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digest-${{ inputs.which }}
+          path: |
+            digest-${{ inputs.which }}.txt
+            digest-${{ inputs.which }}.age
+          retention-days: 90

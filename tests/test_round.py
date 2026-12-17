@@ -24,6 +24,13 @@ def run(script, *args, ok=True, **env):
     return r.stdout
 
 
+def failing(script, *args):
+    """What a step that has to stop says."""
+    r = subprocess.run([sys.executable, str(ROUND / script), *map(str, args)], capture_output=True, text=True)
+    assert r.returncode and "Traceback" not in r.stderr and not any(s in r.stdout + r.stderr for s in SECRET), r.stdout + r.stderr
+    return r.stdout + r.stderr
+
+
 @pytest.fixture
 def world(tmp_path):
     (tmp_path / "in").mkdir()
@@ -149,3 +156,86 @@ def test_label_rule():
 
 def test_last_json_takes_the_corrected_copy():
     assert agent.last_json('{"conditions": [1], broken} then {"conditions": [2]}', "conditions") == {"conditions": [2]}
+
+
+def judged(w, pairs, out, *flags):
+    run("label.py", "judge", w / "pool.jsonl", pairs, w / "data", w / "A", w / out, *flags)
+    return w / out / "labels.jsonl"
+
+
+def test_hashes_engines_and_reveal(world):
+    """Steps 8 to 13: digest 1, a BIDS-Eye run with a failed send, pooling, digest 2, scores."""
+    w, cat = world, world / "catalogue.tsv"
+    cat.write_text("# id\n" + "".join(f"ds00000{n}\t1.0.0\tx\tx\t1\t{'eeg' if n == 1 else 'mri'}\n" for n in range(1, 6)))
+    _, pool = questions(w)
+    run("label.py", "known", w / "pool.jsonl", cat, w / "known.json")
+    known = judged(w, w / "known.json", "L0", "--known")
+    one = ("digest.py", "one", w / "pool.jsonl", cat)
+    (w / "empty.tsv").write_text("# question\tdecision\twhy\n")
+    (w / "dropped.tsv").write_text("".join(f"{q['id']}\tdrop\ttoo vague\n" for q in pool))
+    half = [json.loads(l) for l in open(known)]
+    half[0]["not_met_or_unclear"] = [1]
+    (w / "half.jsonl").write_text("".join(json.dumps(r) + "\n" for r in half))
+    assert "not settled" in failing(*one, w / "x1", "--count", 2, "--known", w / "half.jsonl", "--check", w / "empty.tsv")
+    assert "holds only 2" in failing(*one, w / "x2", "--count", 3, "--known", known, "--check", w / "empty.tsv")
+    run(*one, w / "one", "--count", 2, "--known", known, "--check", w / "empty.tsv")
+    run("digest.py", "check", w / "one", w / "one.txt")
+    the_set = w / "one" / "sets" / "openneuro-paper-reuse-2026-12"
+    assert "ephys" in (the_set / "questions" / "PMC9000001_q1" / "question.yaml").read_text()
+    assert "ephys" not in (the_set / "questions" / "PMC9000002_q1" / "question.yaml").read_text()
+
+    be = w / "be"
+    be.mkdir()
+    run("runs.py", "ask", the_set, be)
+    assert "PMC" not in (be / "questions.yaml").read_text()          # the ids of the set name the papers
+    ok, bad = {"returned": ["ds000001", "ds000002", "ds000003"]}, {"returned": [], "error": "timeout"}
+    (be / "run.json").write_text(json.dumps({"meta": {"started": "t"}, "results": [{"id": "q001", **ok}, {"id": "q002", **bad}]}))
+    run("runs.py", "take", the_set, be, ok=False)
+    run("runs.py", "ask", the_set, be)
+    assert "q001" not in (be / "questions.yaml").read_text() and "q002" in (be / "questions.yaml").read_text()
+    (be / "run.json").write_text(json.dumps({"meta": {"started": "t"}, "results": [{"id": "q002", **ok}]}))
+    run("runs.py", "take", the_set, be)
+    assert len((be / "answers.jsonl").read_text().splitlines()) == 2
+
+    ev = ROUND.parent.parent
+    engine = lambda out, *opt: subprocess.run([sys.executable, str(ev / "run_engine.py"), "--set", the_set.name, "--sets", str(the_set.parent),
+                                               "--cards", str(w / "data" / "cards"), "--out", str(w / out), *opt], check=True, capture_output=True)
+    engine("rb", "--engine", "precomputed", "--opt", f"file={be / 'ranking.jsonl'}", "--opt", "engine_name=BIDS-Eye")
+    engine("rk", "--engine", "bm25-lite")
+    run("runs.py", "gather", w / "runs", f"BIDS-Eye={w / 'rb'}", f"bm25={w / 'rk'}")
+    runs = sorted((w / "runs").glob("*.jsonl"))
+    assert [r.name for r in runs] == ["BIDS-Eye.jsonl", "bm25.jsonl"]
+
+    two = ("digest.py", "two", w / "one", cat)
+    run("label.py", "pool", w / "pool.jsonl", cat, w / "pairs.json", "--runs", *runs, "--labels", known)
+    labels = judged(w, w / "pairs.json", "L1")
+    rows = [json.loads(l) for l in open(labels)]
+    (w / "human.tsv").write_text("".join(f"{r['question']}\t{r['dataset']}\t{r['label']}\n" for r in rows))
+    (w / "some.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows[1:]))
+    (w / "h0.tsv").write_text("")
+    assert "without a label" in failing(*two, w / "x3", "--pool", w / "some.jsonl", "--runs", w / "runs", "--human", w / "h0.tsv")
+    run("label.py", "sample", w / "rej.json", "--labels", labels, "--n", 100, "--seed", "s", "--rejected")
+    rejected = judged(w, w / "rej.json", "L2", "--both")
+    run(*two, w / "two", "--pool", labels, "--runs", w / "runs", "--human", w / "human.tsv", "--checks", f"rejected={rejected}",
+        f"sensitivity={labels}")
+
+    b = w / "bundle"
+    b.mkdir()
+    for d in ("one", "two", "runs"):
+        (w / d).rename(b / d)
+    (w / "one.txt").rename(b / "digest-1.txt")
+    (w / "two.txt").rename(b / "digest-2.txt")
+    args = ("reveal.py", b, w / "out", "--cards", w / "data" / "cards", "--bm25-all", b / "runs" / "bm25.jsonl")
+    run(*args)
+    rep = json.loads((w / "out" / "report.json").read_text())
+    assert rep["human_check"]["all"]["agree"] == 1 and rep["prompt_a_against_prompt_b"]["agree"] == 1
+    assert rep["first_judges_rejections_again"] == {"pairs": len(rows) - sum(r["label"] != "not_relevant" for r in rows),
+                                                    "second_judge_agrees": sum(r["label"] == "not_relevant" for r in rows)}
+    assert list(rep["comparisons"]) == ["BIDS-Eye minus bm25"] and "PMC" not in (w / "out" / "report.md").read_text()
+
+    f = b / "runs" / "bm25.jsonl"
+    f.write_text(f.read_text() + "\n")
+    assert "not the ones digest 2 names" in failing(*args)
+    a = next((b / "two" / "sets").rglob("answers.tsv"))
+    a.write_text(a.read_text().replace("not_relevant", "relevant"))
+    assert "not the ones that were hashed" in failing(*args)

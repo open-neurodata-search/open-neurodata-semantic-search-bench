@@ -47,6 +47,12 @@ def catalogue(path):
     return {l.split("\t")[0].strip() for l in open(path) if not l.startswith("#")}
 
 
+def electrophysiology(path):
+    """Datasets OpenNeuro lists with EEG, MEG or iEEG (catalogue.tsv, column modalities)."""
+    rows = [l.rstrip("\n").split("\t") for l in open(path) if not l.startswith("#")]
+    return {r[0] for r in rows if len(r) > 5 and {"eeg", "meg", "ieeg"} & set(r[5].lower().split(","))}
+
+
 def labelled(paths):
     return {(r["question"], r["dataset"]): r for p in paths or [] for r in load(p)}
 
@@ -140,22 +146,30 @@ def cmd_known(a):
     print(len(pairs), "pairs of a question and a dataset its authors used")
 
 
-def cmd_pool(a):
-    cat, have = catalogue(a.catalogue), labelled(a.labels)
-    qs = {q["id"]: q for q in load(a.questions)}
-    if a.questions_n:
-        qs = {i: qs[i] for i in draw(qs, a.questions_n, a.seed)}
-    lo, hi = map(int, a.ranks.split("-"))
-    pairs = set()
-    for run in a.runs:
+def unlabelled(runs, ids, cat, have, lo, hi):
+    """(pairs in ranks lo to hi of any run without a label, questions that any run answered)."""
+    pairs, asked = set(), set()
+    for run in runs:
         for r in load(run):
-            if r["question"] in qs:
+            if r["question"] in ids:
+                asked.add(r["question"])
                 for d in list(dict.fromkeys(r["ranking"]))[lo - 1:hi]:
                     ds = d.split(":")[-1]
                     if ds in cat and (r["question"], ds) not in have:
                         pairs.add((r["question"], ds))
-    json.dump(sorted(pairs), open(a.pairs, "w"))
-    print(f"{len(pairs)} pairs without a label in ranks {a.ranks} of {len(a.runs)} runs, {len(qs)} questions")
+    return sorted(pairs), asked
+
+
+def cmd_pool(a):
+    cat, have = catalogue(a.catalogue), labelled(a.labels)
+    lo, hi = map(int, a.ranks.split("-"))
+    ids = {q["id"] for q in load(a.questions)}
+    pairs, ids = unlabelled(a.runs, ids, cat, have, lo, hi)      # questions the human check dropped are in no run
+    if a.questions_n:
+        ids = set(draw(ids, a.questions_n, a.seed))
+        pairs = [p for p in pairs if p[0] in ids]
+    json.dump(pairs, open(a.pairs, "w"))
+    print(f"{len(pairs)} pairs without a label in ranks {a.ranks} of {len(a.runs)} runs, {len(ids)} questions")
 
 
 def cmd_sample(a):
@@ -197,6 +211,7 @@ def cmd_judge(a):
 def cmd_set(a):
     """The set in the layout score.py reads. A used dataset counts as relevant: the authors analysed it for this need."""
     cat, have, qs = catalogue(a.catalogue), labelled(a.labels), load(a.questions)
+    ephys = electrophysiology(a.catalogue)
     if os.path.exists(a.set_dir):
         shutil.rmtree(a.set_dir)
     for q in qs:
@@ -209,6 +224,7 @@ def cmd_set(a):
                 "kind": "paper_need", "paper": q["paper"], "question": q["sentence"],
                 "relevant_if": "Every condition holds: " + " | ".join(core + rest),
                 "conditions": [{k: c[k] for k in ("text", "level")} for c in q["conditions"]], "used": q["used"],
+                "track": ["openneuro"] + (["ephys"] if ephys & set(q["used"]) else []),
                 "development_for": q["development_for"], "held_out_for": q["held_out_for"], "scored": True}
         if rest:
             meta["partially_if"] = "Every core condition holds and at least one secondary does not. Secondary: " + " | ".join(rest)

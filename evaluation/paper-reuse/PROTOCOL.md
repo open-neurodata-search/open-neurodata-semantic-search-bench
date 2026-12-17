@@ -9,6 +9,8 @@ file, with the reason. A change after collection has started ends the round.
 
 - [ ] Model access: an Anthropic API key in the GitHub environment `bench`, and who pays
 - [ ] The task statement for the instruction-writing agent (below), reviewed
+- [ ] BIDS-Eye's freeze: an attestation of the tag's commit, and the hash of its index and its feature switches (`round/bidseye_index.sha256`, `round/bidseye.env`). The tag fixes the code only
+- [ ] What the reveal may publish of the papers: opening the sealed files publishes full texts, and some papers' licences may not allow it
 - [x] Choices that were marked "to review" in earlier drafts: kept as written by the builder, who works on BIDS-Eye (2026-12-17). No outside reviewer has commented on them yet; objections are welcome until the merge.
 - [ ] At least 7 days open for objections, as [MAINTAINERS.md](../../MAINTAINERS.md) asks for changes that touch an engine the builder works on
 
@@ -96,7 +98,7 @@ artifact attestation (Sigstore, in a public log).
 
 | # | Step | Public record |
 |---|---|---|
-| 1 | Engines to be scored are frozen | BIDS-Eye: tag `bench-freeze-2026-12-08` (commit `9020962b`), attested by `attest-freeze.yml`. Other engines: a version id, attested the same way |
+| 1 | Engines to be scored are frozen | BIDS-Eye: tag `bench-freeze-2026-12-08` (commit `9020962b`) and the hash of its index, attested before step 7 (open, see above). Other engines: a version id, attested the same way |
 | 2 | Engines declare their coverage (see [Tracks](#tracks)) and the papers in their own benchmarks | `coverage.yaml`, `seen_papers.txt` |
 | 3 | This protocol and the task statement are merged | merge commit on `main` |
 | 4 | The instruction-writing agent runs twice (A and B) | run logs, transcripts, attested outputs |
@@ -106,7 +108,7 @@ artifact attestation (Sigstore, in a public log).
 | 8 | Known-item check for the sample, down the order | run log, attested encrypted output |
 | 9 | Human check of the questions; broken questions dropped; blanking recall check | counts only, until step 13 |
 | 10 | **Digest 1**: hash of the questions and the known-item labels | `digest-1.txt` |
-| 11 | Engines and baselines run | run file hashes |
+| 11 | Engines and baselines run | `runs.sha256`, attested |
 | 12 | Pooled judging: every engine's and baseline's top 10 is judged blind; human check of 100 labels; **digest 2** | `digest-2.txt`, counts |
 | 13 | Reveal: set, run files, scores | everything, checked against both digests |
 
@@ -763,8 +765,11 @@ of them came out relevant or partially relevant.
 
 ## Running the engines
 
-- **BIDS-Eye** runs in GitHub Actions, built from the frozen tag, with the
-  commit hash and its settings in the run file. Its live features that the
+- **BIDS-Eye** runs in GitHub Actions, built from the frozen tag, with its
+  index restored from a dump whose hash was committed before the questions
+  existed. The commit hash is in the run's manifest, its feature switches are
+  in `round/bidseye.env`. It gets the sentences under neutral ids, and sends
+  them to the model provider it uses. Its live features that the
   tag doesn't fix (for example the translation cache) are written down
   before the run.
 - **Other engines** send a run file before the reveal, or a container or
@@ -832,8 +837,9 @@ environment `bench`.
 
 The builder makes one [`age`](https://age-encryption.org) key pair for this
 round only; its public key is committed with this protocol. Outputs are
-encrypted to it inside the run, before they are written to disk, and committed under
-`data/sets/openneuro-paper-reuse-2026-12/`. Each encrypted file gets an
+encrypted to it before they leave the runner, and kept as artifacts of the
+public run (90 days). At the reveal they go into a release, together with the
+key, and the set goes into `data/sets/openneuro-paper-reuse-2026-12/`. Each encrypted file gets an
 artifact attestation, which records its hash, the workflow commit and the
 time in a public log. At the reveal the key is published, so anyone can
 check that the encrypted files decrypt to the published set.
@@ -842,15 +848,19 @@ check that the encrypted files decrypt to the published set.
 
 1. **At creation**, each encrypted output gets an attestation: its hash and
    time are in a public log.
-2. **Before any engine runs**, `score.py digest` publishes the hash of the
-   questions and the known-item labels (digest 1). After pooled judging and
-   before any score is computed, the hash of all labels (digest 2).
+2. **Before any engine runs**, `round/digest.py` publishes the hash of the
+   questions and the known-item labels (digest 1); the engine jobs start only
+   with the set it names. After pooled judging and before any score is
+   computed, the hash of all labels and of the run files (digest 2). Labels
+   from the depth, rejection and sensitivity checks are hashed there too, but
+   do not enter the set: some questions would be judged deeper than others.
 3. **Every score** comes with a receipt that names the hash of the set and
    of the run file.
 4. **At the reveal**, everything is published. Anyone can check that the
    encrypted files decrypt to the set, that the set matches the digests,
    that digest 2 only adds labels to digest 1, and that every score comes
-   out again (`score.py verify`).
+   out again (`round/digest.py check`, `score.py verify`). `round/reveal.py`
+   does the same and scores nothing if one of these checks fails.
 
 So the set can't be swapped, and no label can be changed after the scores
 are known, without it showing.

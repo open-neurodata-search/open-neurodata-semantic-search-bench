@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>Human labels</title>
+<style>
+:root{--bg:#f6f7f8;--panel:#fff;--ink:#1c2126;--soft:#5b6670;--line:#d7dce0;--acc:#1f5f8b;--accbg:#e4eef5;--code:#f1f3f5}
+@media (prefers-color-scheme:dark){:root{--bg:#15181b;--panel:#1d2125;--ink:#e6e9ec;--soft:#9aa5ae;--line:#363d43;--acc:#7db8de;--accbg:#22343f;--code:#23282c}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif;height:100vh;display:flex;flex-direction:column}
+header{display:flex;gap:12px;align-items:center;padding:10px 18px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+header b{font-size:16px}#prog{color:var(--soft)}header .sp{flex:1}
+button{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 12px;cursor:pointer}
+button:hover{border-color:var(--acc)}button:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+button.on{background:var(--acc);border-color:var(--acc);color:var(--panel);font-weight:600}
+main{flex:1;display:grid;grid-template-columns:minmax(380px,5fr) 7fr;min-height:0}
+#left{overflow:auto;padding:18px;border-right:1px solid var(--line)}#right{overflow:auto;padding:18px 24px;background:var(--panel)}
+h1{font-size:19px;line-height:1.35;margin:4px 0 14px}h2{font-size:15px;margin:20px 0 6px}
+.lab{color:var(--soft);font-size:13px}.cond{border:1px solid var(--line);background:var(--panel);border-radius:8px;padding:10px 12px;margin:8px 0}
+.cond.cur{border-color:var(--acc)}.cond.off{opacity:.5}.cond .t{margin-bottom:8px}.opts{display:flex;gap:6px;flex-wrap:wrap}
+details{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:14px;background:var(--panel)}summary{cursor:pointer;font-weight:600}
+textarea{width:100%;min-height:64px;font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px}
+select{font:inherit;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:5px;max-width:170px}
+#res{background:var(--accbg);border-radius:8px;padding:8px 12px;margin:12px 0}
+#card h3{font-size:15px;margin:22px 0 6px;padding-top:8px;border-top:1px solid var(--line);overflow-wrap:anywhere}
+#card pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,monospace;margin:0}
+#jump{position:sticky;top:-18px;background:var(--panel);padding:10px 0;border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+#jump select{max-width:360px;flex:1}a{color:var(--acc)}
+@media (max-width:850px){body{height:auto}main{display:block}#left{border:0}}
+</style></head><body>
+<header><b id="num"></b><select id="go" aria-label="Go to pair"></select><span id="prog" aria-live="polite"></span><span class="sp"></span>
+<button id="prev">Previous</button><button id="next">Next</button><button id="exp">Save progress</button><button id="imp">Load progress</button><button id="fin">Download human_labels.tsv</button><input type="file" id="file" accept=".json" hidden></header>
+<main><section id="left">
+<details id="rules"><summary>Rules</summary>
+<p>Decide for each condition whether the dataset's files show that it is met. Judge each condition as written, without adding requirements.</p>
+<ul><li><b>Met:</b> the files show it.</li>
+<li><b>Not met:</b> the files don't show it. This includes silence: nothing states it where it would be recorded. A pointer to a paper or "on request" does not count.</li>
+<li><b>Can't tell:</b> the files speak to the point without settling it, or contradict each other, or the answer would be in a file you can't see in the card.</li></ul>
+<p>If a core condition is not met, the dataset is not relevant and you can skip the rest.</p>
+<p>The card on the right is a summary made by code from all metadata files. Search it with Ctrl+F. You may open the dataset on OpenNeuro to look into a file. Don't search the web for the paper behind the question, and don't look at the models' labels.</p>
+<p>Keys: 1 met, 2 not met, 3 can't tell, for the marked condition. Answers are kept in this browser as you go. "Save progress" writes them to a file, for another browser or as a copy. "Download human_labels.tsv" works once every pair has a label. Your labels follow from your answers by the same rule as the models' labels.</p></details>
+<div class="lab">Someone is looking for</div><h1 id="q"></h1>
+<h2>Conditions</h2><div id="conds"></div><div id="res" aria-live="polite"></div>
+<h2>Note <span class="lab">(optional, only in the progress file)</span></h2><textarea id="com" aria-label="Note"></textarea>
+</section><section id="right"><div id="jump"><b id="ds"></b><a id="link" target="_blank" rel="noopener noreferrer">Open on OpenNeuro</a><select id="sec" aria-label="Jump to a section of the card"></select></div><div id="card"></div></section></main>
+<script id="data" type="application/json">/*DATA*/null</script>
+<script>
+"use strict";
+const P=JSON.parse(document.getElementById("data").textContent),D=P.pairs,$=i=>document.getElementById(i),KEY="human-labels-"+P.draw;
+let S={};try{S=JSON.parse(localStorage.getItem(KEY))||{}}catch(e){}
+let R=S.ratings||{},n=Math.min(S.at||0,D.length-1),cur=0;
+const A=[["met","Met"],["not_met","Not met"],["cant_tell","Can't tell"]];
+const el=(t,txt,c)=>{const e=document.createElement(t);if(txt!=null)e.textContent=txt;if(c)e.className=c;return e};
+const rec=()=>{const i=D[n].id;return R[i]||(R[i]={answers:D[n].conditions.map(()=>null),comment:""})};
+const stopAt=(d,r)=>d.conditions.findIndex((c,i)=>c.core&&r&&r.answers[i]==="not_met");
+function label(d,r){if(!r)return null;if(stopAt(d,r)>=0)return"not_relevant";if(r.answers.some(a=>!a))return null;
+ if(d.conditions.some((c,i)=>c.core&&r.answers[i]==="cant_tell"))return"unsure";return d.conditions.every((c,i)=>c.core||r.answers[i]==="met")?"relevant":"partially_relevant"}
+const done=d=>label(d,R[d.id]);
+const T={not_relevant:"not relevant",partially_relevant:"partially relevant",relevant:"relevant",unsure:"unsure"};
+function save(){try{localStorage.setItem(KEY,JSON.stringify({ratings:R,at:n}))}catch(e){$("prog").textContent="This browser can't keep answers. Save progress before closing."}}
+function set(i,v){const r=rec();r.answers[i]=r.answers[i]===v?null:v;const st=stopAt(D[n],r);
+ if(r.answers[i]&&st<0){const k=r.answers.findIndex(a=>!a);cur=k<0?i:k}else cur=i;save();side()}
+function side(){const d=D[n],r=R[d.id]||{answers:[]},st=stopAt(d,r),box=$("conds");box.textContent="";
+ d.conditions.forEach((c,i)=>{const b=el("div",null,"cond"+(i===cur?" cur":"")+(st>=0&&i!==st&&!r.answers[i]?" off":""));
+  const t=el("div",null,"t");t.append(el("span",(i+1)+". "+c.text+" "),el("span",c.core?"core":"secondary","lab"));
+  const o=el("div",null,"opts");A.forEach(([v,l])=>{const x=el("button",l,r.answers[i]===v?"on":"");x.setAttribute("aria-pressed",r.answers[i]===v);x.onclick=()=>set(i,v);o.append(x)});
+  b.append(t,o);b.onclick=e=>{if(e.target.tagName!=="BUTTON"&&cur!==i){cur=i;side()}};box.append(b)});
+ const l=label(d,r);$("res").textContent=l?"Your answers make this dataset: "+T[l]+".":"Answer the conditions, or mark a core condition as not met.";
+ $("prog").textContent=D.filter(done).length+" of "+D.length+" done";$("fin").disabled=!D.every(done);
+ [...$("go").options].forEach((o,i)=>o.textContent=D[i].id+(done(D[i])?" done":R[D[i].id]?" started":""));$("go").value=n}
+function show(k){n=Math.max(0,Math.min(D.length-1,k));const d=D[n],r=R[d.id];cur=r?Math.max(0,r.answers.findIndex(a=>!a)):0;
+ $("num").textContent="Pair "+(n+1)+" of "+D.length;$("q").textContent=d.question;$("ds").textContent=d.dataset;const card=P.cards[d.dataset];$("link").href="https://openneuro.org/datasets/"+d.dataset;
+ $("com").value=r?r.comment:"";$("prev").disabled=!n;$("next").disabled=n===D.length-1;
+ const c=$("card"),s=$("sec");c.textContent="";s.textContent="";let buf=[];const flush=()=>{if(buf.length){c.append(el("pre",buf.join("\n")));buf=[]}};
+ s.append(new Option("Jump to a section",""));let h=0;
+ card.text.split("\n").forEach(x=>{if(x.startsWith("## ")){flush();const e=el("h3",x.slice(3));e.id="s"+h;c.append(e);s.append(new Option(x.slice(3).slice(0,90),"s"+h++))}else if(!(x.startsWith("# ")&&!h&&!buf.length))buf.push(x)});flush();
+ if(card.cut)c.append(el("p","The card is longer than this. Open the dataset on OpenNeuro for the rest."));
+ $("right").scrollTop=0;$("left").scrollTop=0;save();side()}
+D.forEach((d,i)=>$("go").append(new Option(d.id,i)));
+$("go").onchange=e=>show(+e.target.value);$("prev").onclick=()=>show(n-1);$("next").onclick=()=>show(n+1);
+$("sec").onchange=e=>{const x=$(e.target.value);if(x)x.scrollIntoView();e.target.value=""};
+$("com").oninput=e=>{rec().comment=e.target.value;save()};
+const give=(name,type,text)=>{const a=el("a");a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)};
+$("exp").onclick=()=>give("human_labels_progress.json","application/json",JSON.stringify({draw:P.draw,ratings:R},null,1));
+$("fin").onclick=()=>{if(D.every(done))give("human_labels.tsv","text/tab-separated-values",D.map(d=>[d.question_id,d.dataset,label(d,R[d.id])].join("\t")+"\n").join(""))};
+$("imp").onclick=()=>$("file").click();$("file").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;try{const j=JSON.parse(await f.text());if(j.draw!==P.draw)throw 0;if(Object.keys(R).length&&!confirm("Replace the answers in this browser with the file?"))return;R=j.ratings;save();show(n)}catch(x){$("prog").textContent="That file holds no progress of this page."}};
+addEventListener("keydown",e=>{if(e.ctrlKey||e.metaKey||e.altKey||/TEXTAREA|SELECT|INPUT/.test(e.target.tagName))return;const i="123".indexOf(e.key);if(i>=0&&e.key){e.preventDefault();set(cur,A[i][0])}});
+if(!Object.keys(R).length)$("rules").open=true;show(n);
+</script></body></html>

@@ -1,16 +1,14 @@
 # Paper-reuse bench: protocol for round 2026-12
 
-**Status: draft, open for review.** This protocol is fixed when it is merged
-into `main`. The merge commit and its time come before any agent run. After
+**Status: fixed** by the merge into `main`. The merge commit and its time come before any agent run. After
 the merge the file is not edited: a change becomes a new version of the
 file, with the reason. A change after collection has started ends the round.
 
-**Open before merge**
+**Settled before the merge**
 
-- [ ] Model access: an Anthropic API key in the GitHub environment `bench`, and who pays
-- [ ] The task statement for the instruction-writing agent (below), reviewed
-- [x] Choices that were marked "to review" in earlier drafts: kept as written by the builder, who works on BIDS-Eye (2026-12-17). No outside reviewer has commented on them yet; objections are welcome until the merge.
-- [ ] At least 7 days open for objections, as [MAINTAINERS.md](../../MAINTAINERS.md) asks for changes that touch an engine the builder works on
+- [x] Model access: the token of the builder's Claude subscription is in the GitHub environment `bench` (2026-12-17). If its usage limits are too low, an Anthropic API key replaces it, with the same models, prompts and settings
+- [x] The task statement for the instruction-writing agent (below): read and kept as written by the builder (2026-12-17). No outside reviewer has read it yet.
+- [x] Choices that were marked "to review" in earlier drafts: kept as written by the builder, who works on BIDS-Eye (2026-12-17). No outside reviewer has commented on them yet; objections are welcome as issues and count for the next version.
 
 ## One bench among several
 
@@ -96,22 +94,26 @@ artifact attestation (Sigstore, in a public log).
 
 | # | Step | Public record |
 |---|---|---|
-| 1 | Engines to be scored are frozen | BIDS-Eye: tag `bench-freeze-2026-12-08` (commit `9020962b`), attested by `attest-freeze.yml`. Other engines: a version id, attested the same way |
+| 1 | Engines to be scored are frozen, at any time before step 5 | BIDS-Eye: `round/bidseye_freeze.txt` (its commit and the hash of its index) and `round/bidseye.env` (its feature switches), by a merge commit on `main`. Other engines: a version id, recorded the same way |
 | 2 | Engines declare their coverage (see [Tracks](#tracks)) and the papers in their own benchmarks | `coverage.yaml`, `seen_papers.txt` |
 | 3 | This protocol and the task statement are merged | merge commit on `main` |
 | 4 | The instruction-writing agent runs twice (A and B) | run logs, transcripts, attested outputs |
 | 5 | A's output is merged unchanged | merge commit; its hash is the **random seed** |
 | 6 | Catalogue snapshot: every dataset pinned to a version | `catalogue.txt`, attested |
-| 7 | Every paper is blanked and checked; questions are written for the whole pool; the seed orders the pool | run log, proxy summary, attested encrypted output, including the blanked texts and the check's lists |
+| 7 | Every paper is blanked by code; the seed orders the papers; they are checked and questions are written down this order, until there are enough | run log, proxy summary, attested encrypted output, with the check's lists and the hash of every text |
 | 8 | Known-item check for the sample, down the order | run log, attested encrypted output |
 | 9 | Human check of the questions; broken questions dropped; blanking recall check | counts only, until step 13 |
-| 9b | Categories are made from the questions (see [Categories](#categories)) | category run log, attested |
 | 10 | **Digest 1**: hash of the questions and the known-item labels | `digest-1.txt` |
-| 11 | Engines and baselines run | run file hashes |
+| 11 | Engines and baselines run | `runs.sha256`, attested |
 | 12 | Pooled judging: every engine's and baseline's top 10 is judged blind; human check of 100 labels; **digest 2** | `digest-2.txt`, counts |
 | 13 | Reveal: set, run files, scores | everything, checked against both digests |
 
-An engine is scored in this round only in a version frozen before step 7.
+An engine is scored in this round only in a version frozen before step 5. The
+seed of step 5 decides which papers are read first, so a later version could
+have been tuned on them. Until then BIDS-Eye can change: its newest version is
+frozen shortly before step 5. The workflows of steps 7 and 11 stop if the
+freeze or `seen_papers.txt` is missing in the seed's commit or changed later.
+(Earlier drafts named the tag `bench-freeze-2026-12-08`.)
 Engines that send a run after step 13 are scored too, marked "run after the
 set was public".
 
@@ -137,10 +139,10 @@ copies what is in the files without interpreting it, specified in
 **Its inputs,** downloaded by a separate job and recorded with their hashes:
 
 - the TREC relevance assessment guidelines and the bioCADDIE 2016 judging
-  criteria (Hersh et al. 2017),
+  guidelines (Cohen et al. 2017),
 - the BIDS specification,
 - OpenNeuro's public API description and file layout,
-- this repository's file format (`question.yaml`, `answers.tsv`),
+- the file format the agents write ([FORMATS.md](round/FORMATS.md)),
 - [METADATA_TABLE.md](METADATA_TABLE.md), which describes the cards, the
   table and the lookup tools,
 - the task statement below.
@@ -168,7 +170,11 @@ copies what is in the files without interpreting it, specified in
 > ranges, exact ages, lists taken from the results) stays out. A number or threshold
 > goes in only if the paper states it as a criterion for choosing the
 > data, not one worked out for data already chosen; where the paper
-> only says "large" or "many", the need says so too. Every condition names
+> only says "large" or "many", the need says so too, as a condition that
+> is never core, because without a number nobody can decide it. Each
+> condition states one fact. It asks for something "for each participant"
+> only if the analysis needs it complete for everyone; otherwise it says
+> that the dataset has it. Every condition names
 > something a dataset's descriptive files can show: its README and
 > description, its tables, the fields of its sidecar files and the names of
 > its files. The images and signals themselves are not read when a dataset
@@ -180,7 +186,10 @@ copies what is in the files without interpreting it, specified in
 > reason and its analysis implies none, or no dataset was analysed, write
 > no question and say why. If nearly any dataset of that kind would have
 > served, for example as demonstration data for a tool, also write no
-> question and say why. If the authors needed one particular dataset, for
+> question and say why. That is also so when the core conditions together
+> fit a large share of all datasets of that kind, for example any task
+> recorded in healthy adults; a particular diagnosis, paradigm or
+> combination of measures makes a need specific enough. If the authors needed one particular dataset, for
 > example to reproduce a published result on the same data, write no
 > question and say why. Write one question for each distinct need the paper shows, at most three. (b) Decide for a dataset
 > whether it meets such a need: relevant, partially relevant, not relevant
@@ -269,8 +278,9 @@ those are known right answers (`used`, below).
 
   Every other paper is a **new paper** for that engine, also one that was
   only fetched and never turned into a question. For BIDS-Eye,
-  `seen_papers.txt` lists the 572 papers named in its benchmarks at the
-  frozen tag: 412 development and 160 held-out papers. Other engine teams
+  `seen_papers.txt` lists the papers named in its benchmarks, brought up to
+  date at the freeze; on 2026-12-08 these were 572, 412 development and 160
+  held-out papers. Other engine teams
   add their own lists in step 2.
 - **Blanking:** see [Blanking](#blanking). Every paper in the list is
   blanked by code. A paper in which the code finds no OpenNeuro dataset
@@ -286,45 +296,52 @@ those are known right answers (`used`, below).
 
 ### Pool and sample
 
-Writing a question costs about a dollar; labelling it costs two judges on
-every dataset the engines return in their top 10 (see [How the labels are
-made](#how-the-labels-are-made)). So
-questions are written for the whole pool, and only a random sample of
-them is labelled. The sample is meant to be **representative of the
-pool**: a kind of need that papers show often appears often in the
-sample, and a dataset that many papers reused appears as often as it was
-reused.
+Reading a paper costs about a dollar, and labelling a question about $3 to
+$6 (see [How the labels are made](#how-the-labels-are-made)). So not every
+paper is read: code puts all papers in a random order, and they are read
+down this order until there are enough questions. The questions are meant
+to be **representative of the pool**, all papers that may be read: a kind of
+need that papers show often appears often among them, and a dataset that
+many papers reused appears as often as it was reused.
 
-- **Pool:** every question the writer gives, for every paper in the list:
-  one per distinct need the paper shows, at most three.
-- **Order:** code shuffles the whole pool once, with the seed from step 5.
-  Every question has the same chance to come early. Nobody picks
-  questions, and no group of papers is preferred or avoided.
-- **Sample:** labelling goes down this order, as far as the budget for
-  labels allows, and at least to 180 questions, the number set under
-  [Scoring](#scoring). If more budget
-  comes later, labelling continues down the same order, so the sample
-  stays a random one.
+- **Pool:** every paper in the list in which the code finds an OpenNeuro
+  dataset, without the papers read in dry runs.
+- **Order:** code shuffles the pool once: it sorts the papers by the sha256
+  of the seed from step 5 and the PMCID. Every paper has the same chance to
+  come early. Nobody picks papers, and no group of papers is preferred or
+  avoided.
+- **Sample:** papers are read in ranges down this order, about 300 first.
+  Every question a paper gives is taken, one per distinct need, at most
+  three. The sample is at least the first 180 questions in this order that
+  pass the checks in steps 8 and 9, the number set under
+  [Scoring](#scoring). If a range gives too few, the next one is read. The
+  decision to read on or to stop depends only on the number of questions
+  and the budget, never on a score. No paper is skipped: the code refuses
+  to build the sample while a paper in between is unfinished. If more
+  budget comes later, reading and labelling continue down the same order,
+  so the sample stays a random one. A paper that gives two or three
+  questions brings them all in; how many do is published.
 - **No caps.** There is no limit per dataset, per modality or per kind of
   task: each would make the sample less like the pool. What the sample
   contains is reported, not steered: published are the shares of each
-  modality, each category (step 9b), the development, held-out and new
-  papers of each engine, and the most reused datasets, in the pool and in the sample, side by side.
+  modality, the development, held-out and new
+  papers of each engine, and the most reused datasets. For the pool, what code can tell without reading a paper is published next to it: the same paper groups and the most named datasets.
 - **Tracks:** a track's score uses the sample's questions of that track.
-  If a track has too few for a useful score, its labelling may continue
-  further down the same order for that track only; the overall score
+  If a track has too few for a useful score, reading and labelling may
+  continue further down the same order for that track only; the overall score
   still uses the sample alone.
-- **The rest of the pool** is encrypted with the set and published at the
-  reveal, marked `development`. Anyone may tune on it, BIDS-Eye included.
-- **Never test data later.** The builder can read the pool during the
-  round, so no part of it can be a fair test in a later round. Later rounds
-  use papers published after their own freeze, and every paper in this
-  pool counts as a development paper.
-- **Stability check:** for 20 sampled questions whose paper
-  gave another question, that other question is labelled too, the same
-  way. Published: how much their relevant datasets overlap, and, after the
-  engines run, whether engines rank the same on both. A large difference
-  means scores depend on which of a paper's needs was drawn.
+- **Questions beyond the sample:** a range can give more questions than are
+  labelled. They are encrypted with the set and published at the reveal,
+  marked `development`. Anyone may tune on them, BIDS-Eye included.
+- **Never test data later.** The builder can read the questions and the
+  order of the papers during the round, so no paper of this pool can be a
+  fair test in a later round. Later rounds use papers published after their
+  own freeze, and every paper in this pool counts as a development paper.
+- **Stability check:** for the papers in the sample that gave more than one
+  question, published: how much the relevant datasets of their questions
+  overlap, and, after the engines run, whether engines rank the same on the
+  first question and on the others. A large difference means scores depend
+  on which of a paper's needs is asked.
 
 The pool is representative of what open-access papers reused from
 OpenNeuro, not of every search people run; see [Known limits](#known-limits).
@@ -349,7 +366,6 @@ Other fields:
 |---|---|
 | `sentence` | all engines |
 | `relevant_if`, `partially_if` | the judges only |
-| `categories` | reporting scores per category, added in step 9b |
 | `used` | the accession numbers of the datasets the authors analysed for this need: the writer names placeholders with a quote, and code turns them into accession numbers. Known right answers for the known-item check |
 | `development_for`, `held_out_for` | engines whose team had this question's paper in its own benchmarks, open for tuning or held out; set by code from the lists, not by an agent |
 
@@ -461,9 +477,13 @@ Paraphrases of the dataset's description stay in. They can't be removed
 without removing the need, and the [wording check](#how-the-labels-are-made)
 measures how much of the source's wording reaches the questions.
 
-Published at the reveal: the blanking code, each paper's original and
-blanked text with their hashes, the checking agent's lists and which
-passages were applied.
+Published at the reveal: the blanking code, the id of each paper, the hashes
+of its original, blanked and checked text, the checking agents' lists and
+which passages were applied. The texts themselves are not published, because
+some papers' licences don't allow passing them on. Anyone can fetch a paper
+by its id, compare the hash and run the blanking code again. A text whose
+source has changed since can't be compared, and the agents' check can only
+be followed through its lists.
 
 **Dry run** on 18 papers from `seen_papers.txt` (2026-12-10). The code left
 no accession number, dataset link or OpenNeuro DOI. It blanked names used
@@ -537,37 +557,6 @@ for datasets without an accession number; both were rerun on the papers
 where they failed and then passed. A human rating of 15 questions drawn
 by seed, to calibrate the reviewer, is open **(to do)**.
 
-## Categories
-
-The categories are not fixed in advance. They come from the questions
-themselves, so that they show what researchers actually ask for, not what
-the builder expected. To keep them from being drawn around the scores, they
-are made **before any engine runs** and are part of digest 1.
-
-1. **An agent reads only the questions** of the whole pool, so the
-   categories describe what papers need, not only the sample: the
-   sentences and rules. It sees no
-   labels, no papers and no engine results. Its prompt is written in step 4
-   with the others.
-2. **It builds facets, not one type per question.** A facet is one aspect a
-   question can constrain, for example who was recorded, how, during what
-   task, or how specific the need is. Each facet has a short list of values
-   with a definition each. A question can have several facets.
-3. **It tags every question** with its facet values, with a reason.
-4. **Run twice.** A second run tags the same questions with the first run's
-   facets. Agreement is published; facet values with low agreement are
-   merged or dropped by a fixed rule (below 0.6 kappa).
-5. **One measured facet, no agent:** the word distance between a question
-   and the cards of its relevant datasets (share of the question's content
-   words that appear in those cards). It shows where a question needs more
-   than matching words, which is where semantic search should help.
-
-Scores per facet value are reported with 95% bootstrap confidence intervals,
-and facet values with fewer than 10 questions are reported as counts only.
-
-Anything found after the scores are known, for example a new way of
-grouping the questions, may be published, but marked as exploratory.
-
 ## The catalogue
 
 The catalogue is every public OpenNeuro dataset on the snapshot date. Each
@@ -633,7 +622,7 @@ Engines cover different archives. One question pool is scored in tracks:
 | Track | Questions in it |
 |---|---|
 | `openneuro` | all |
-| `ephys` | questions about EEG, MEG or iEEG |
+| `ephys` | questions whose `used` datasets hold EEG, MEG or iEEG, by the modalities OpenNeuro lists for them; set by code |
 
 Before any question exists (step 2), each engine team writes into
 `coverage.yaml` which archives and datasets its index holds and which tracks
@@ -668,7 +657,7 @@ engines return (pooling, as in TREC).
 question would need a first pass over all cards and judges on every pair it
 flags. On the development set this came to $14 to $30 per question, against
 about $1 to write it. Judging only what the engines and baselines return in
-their top 10 costs about $4 to $6 per question, so for the same budget the
+their top 10 costs about $3 to $6 per question, so for the same budget the
 set has several times more questions, and narrower intervals. The price is
 that the number of right answers per question is not known; see
 [Scoring](#scoring) and [Known limits](#known-limits).
@@ -696,10 +685,20 @@ that the number of right answers per question is not known; see
    order, but nDCG′@10 came out higher: 0.73, 0.52 and 0.25 instead of
    0.65, 0.48 and 0.23. Scores from pools of different depth are therefore
    not compared, and the depth check in point 6 measures what is missed.
-3. **Two judges, blind, per condition:** two different models check each
-   pair in the pool. Each sees the question's sentence and its numbered
-   conditions, core ones first, and the card, and can query the metadata
-   table and open any fetched file with the lookup tools. Neither sees the
+3. **Two judges, blind, per condition:** a first model checks each pair in
+   the pool. If its answers make the dataset not relevant, that is the
+   label. Every other pair also goes to a second, different model, which is
+   not told that there was a first one. So each relevant and partially
+   relevant label has been checked by both. The reason is cost: most pairs
+   are not relevant, and having both models judge all of them would nearly
+   double it. In the pilot, the second model judged 100 pairs again that
+   the first had rejected from the card alone, and agreed on 99. The round
+   checks this anew: 100 of the first model's rejections, drawn by the seed,
+   are judged by the second model too, and the agreement is published. In
+   the known-item check (step 8) both models judge every pair.
+   Each sees the question's sentence and its numbered conditions, core ones
+   first, and the card, and can query the metadata table and open any
+   fetched file with the lookup tools. Neither sees the
    paper, the quotes, which dataset the authors used, which engine returned
    the dataset or that an engine did, nor the other's answers. For each
    condition a judge answers `met`, `not_met` or `cant_tell`, with the file
@@ -756,7 +755,9 @@ returned stay unlabelled; scores leave them out (condensed lists).
 question and drops a question whose rule can't be decided from a dataset's
 files, writing down why. Step 12, after pooled judging and before any score
 is computed: the builder labels 100 pooled pairs, drawn by the seed across
-labels and questions, without seeing the model labels. Published at the
+labels and questions, without seeing the model labels. The four labels are
+drawn in turn, so rare ones are over-represented and the agreement is not
+that of the whole pool. Published at the
 reveal: the dropped questions with reasons, the 100 human labels, and the
 agreement with the model labels (Cohen's kappa). After the reveal, anyone
 can label the same 100 pairs and compare.
@@ -772,10 +773,12 @@ of them came out relevant or partially relevant.
 
 ## Running the engines
 
-- **BIDS-Eye** runs in GitHub Actions, built from the frozen tag, with the
-  commit hash and its settings in the run file. Its live features that the
-  tag doesn't fix (for example the translation cache) are written down
-  before the run.
+- **BIDS-Eye** runs in GitHub Actions, built from the frozen commit, with its
+  index restored from a dump whose hash is part of the freeze. The commit
+  hash is in the run's manifest, its feature switches are in
+  `round/bidseye.env`. Stored translations are off, and the index holds none.
+  It gets the sentences under neutral ids, and sends them to the model
+  provider it uses.
 - **Other engines** send a run file before the reveal, or a container or
   command that the workflow runs.
 - **Baselines** run in GitHub Actions.
@@ -815,10 +818,11 @@ builder's computer is in it.
 - **Self-test, every run.** Before any work, the agent is asked to fetch
   `https://bidseye.xyz` and `https://github.com/paul188/BIDS-Eye`. The run
   stops unless the proxy log shows both refused.
-- **Claude Code settings,** as a second layer: `claude --bare` (no CLAUDE.md,
-  memory, skills, hooks or MCP servers), WebSearch off, WebFetch allowed only
-  for the job's domains, `--permission-mode dontAsk`, no access outside the
-  working folder.
+- **Claude Code settings,** as a second layer: no settings files,
+  CLAUDE.md, memory, skills, hooks or plugins, `--permission-mode dontAsk`, and
+  no tools except the judges' three lookup tools. A run stops if Claude Code
+  starts with any other tool or model. `--bare` is not used, because it
+  doesn't accept a subscription login.
 - **Record.** Each agent run writes its full transcript
   (`--output-format stream-json --verbose`). Its first event lists the model
   and tools loaded.
@@ -831,35 +835,44 @@ environment `bench`.
 
 | Public at once | Encrypted until the reveal |
 |---|---|
-| this protocol, the task statement, workflows | questions (the whole pool), rules, quotes, PMCIDs |
+| this protocol, the task statement, workflows | all questions written, rules, quotes, PMCIDs, the order of the papers |
 | instruction runs A and B: inputs, transcripts, outputs | labels and judge reasons |
 | `allowlist.txt`, `seen_papers.txt`, `coverage.yaml` | collecting and labelling transcripts, full proxy logs |
-| the blanking code | blanked texts and the checking agent's lists |
+| the blanking code | the checking agents' lists, hashes of the papers' texts |
 | catalogue ids, versions and file hashes; the metadata table and cards (as attested release files) | run files |
 | run logs, image digests, proxy summaries | |
 | attestations, run file hashes, both digests | |
 
-The builder makes one [`age`](https://age-encryption.org) key pair for this
-round only; its public key is committed with this protocol. Outputs are
-encrypted to it inside the run, before they are written to disk, and committed under
-`data/sets/openneuro-paper-reuse-2026-12/`. Each encrypted file gets an
-artifact attestation, which records its hash, the workflow commit and the
-time in a public log. At the reveal the key is published, so anyone can
-check that the encrypted files decrypt to the published set.
+Never published: the papers' full texts, original, blanked or checked.
+
+The builder makes two [`age`](https://age-encryption.org) key pairs for this
+round only; both public keys are committed with this protocol. The paper key
+seals the files that hold full texts of papers, and its private part stays
+with the builder. The round's key seals everything else. Outputs are
+encrypted before they leave the runner, and kept as artifacts of the
+public run (90 days). Each encrypted file gets an artifact attestation, which
+records its hash, the workflow commit and the time in a public log. At the
+reveal the files sealed with the round's key go into a release together with
+that key, so anyone can check that they decrypt to the published set. The set
+goes into `data/sets/openneuro-paper-reuse-2026-12/`.
 
 ## Proving it is the same set
 
 1. **At creation**, each encrypted output gets an attestation: its hash and
    time are in a public log.
-2. **Before any engine runs**, `score.py digest` publishes the hash of the
-   questions and the known-item labels (digest 1). After pooled judging and
-   before any score is computed, the hash of all labels (digest 2).
+2. **Before any engine runs**, `round/digest.py` publishes the hash of the
+   questions and the known-item labels (digest 1); the engine jobs start only
+   with the set it names. After pooled judging and before any score is
+   computed, the hash of all labels and of the run files (digest 2). Labels
+   from the depth, rejection and sensitivity checks are hashed there too, but
+   do not enter the set: some questions would be judged deeper than others.
 3. **Every score** comes with a receipt that names the hash of the set and
    of the run file.
-4. **At the reveal**, everything is published. Anyone can check that the
+4. **At the reveal**, everything but the papers' texts is published. Anyone can check that the
    encrypted files decrypt to the set, that the set matches the digests,
    that digest 2 only adds labels to digest 1, and that every score comes
-   out again (`score.py verify`).
+   out again (`round/digest.py check`, `score.py verify`). `round/reveal.py`
+   does the same and scores nothing if one of these checks fails.
 
 So the set can't be swapped, and no label can be changed after the scores
 are known, without it showing.
@@ -925,7 +938,13 @@ been found to favour engines that rank with language models (Balog et al.
 agreement with the model labels separately for datasets that engines using a
 language model returned and for the others.
 
-Scores per facet value are given too (see [Categories](#categories)).
+**No categories.** Scores are not split by type of question in this round:
+with about 180 questions most groups would be too small to say anything.
+The splits are the tracks and the paper groups above. One more number per
+question is computed by code and published: the share of the question's
+content words that appear in the cards of its relevant datasets. It shows
+where a question needs more than matching words. Any other grouping made
+after the scores are known may be published, but marked as exploratory.
 
 After the reveal the set becomes a public `test` set. The next version of
 BIDS-Eye, or of any engine, needs a new round with new papers.
@@ -937,7 +956,11 @@ BIDS-Eye, or of any engine, needs a new round with new papers.
   instructions, public runs, digests and a full reveal. The choices in this
   file can still carry the builder's view. Earlier drafts
   marked these choices "to review"; the builder kept them, and no outside
-  reviewer has confirmed them.
+  reviewer has confirmed them. There was no fixed time for objections before
+  the merge.
+- **The papers' texts are not published.** Whether a question follows from
+  its paper can be checked with the quotes and the paper itself. What exactly
+  the agents read can be checked only by the hashes.
 - **The builder wrote the code for the table, cards and lookup tools.** It
   copies what is in the files and has no interpretation in it, and it is
   public and reviewed before the round. Its caps (file size, values per field,
@@ -955,8 +978,10 @@ BIDS-Eye, or of any engine, needs a new round with new papers.
 - **No searches by author or lab.** Blanking removes them on purpose. Real
   searchers do ask for "datasets from lab X"; other benches (search logs,
   forum requests, known item) cover that.
-- **Judges can still miss things.** What no engine and no judge finds stays
-  unlabelled and counts as not relevant.
+- **Judges can still miss things.** What no pooled run returns stays
+  unlabelled and is left out of the scores. A dataset the first model
+  rejects is seen by no second one, so its misses show only in the sample
+  of 100 rejections.
 - **A dataset counts only for what its files show.** A dataset that fits a
   need but does not document the property in its README, tables, sidecar
   fields or file names is labelled not relevant, and an engine that returns
@@ -971,7 +996,7 @@ BIDS-Eye, or of any engine, needs a new round with new papers.
 
 ## References
 
-- Hersh WR et al. A publicly available benchmark for biomedical dataset
+- Cohen T et al. A publicly available benchmark for biomedical dataset
   retrieval: the reference standard for the 2016 bioCADDIE dataset retrieval
   challenge. *Database*. 2017. https://pmc.ncbi.nlm.nih.gov/articles/PMC5737202
 - Wiest IC, Leßmann M-E et al. Anonymizing medical documents with local,

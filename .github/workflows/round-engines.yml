@@ -1,0 +1,141 @@
+# Step 11 of the paper-reuse round: the frozen engine and the two baselines answer the questions of digest 1, each once.
+# Starts only if the sealed set is the one digest 1 names. The run files are sealed, their hashes are public at once.
+name: round-engines
+on:
+  workflow_dispatch:
+    inputs:
+      digest_run: {description: "Run id of round-digests for digest 1", required: true}
+      cards_release: {description: "Tag of the published cards release", required: true}
+      seed: {description: "Merge commit of run A's prompts", required: true}
+      index_release: {description: "Tag of the release that holds BIDS-Eye's index, bidseye_index.dump", required: true}
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+  attestations: write
+env:
+  PR: evaluation/paper-reuse
+  GH_TOKEN: ${{ github.token }}
+  SET: openneuro-paper-reuse-2026-12
+defaults:
+  run:
+    shell: bash  # with pipefail: a step that fails before `| tee` fails the job
+jobs:
+  baselines:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: bench
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [bm25, embedding]
+    env:
+      ENGINE: ${{ matrix.engine }}
+      MODEL: BAAI/bge-base-en-v1.5
+      REVISION: a5beb1e3e68b9ab74eb54cfd186867f64f240e1a
+      DIGEST_RUN: ${{ inputs.digest_run }}
+      TAG: ${{ inputs.cards_release }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - uses: actions/setup-java@v4
+        if: matrix.engine == 'bm25'
+        with: {distribution: temurin, java-version: "21"}
+      - run: sudo apt-get update -q && sudo apt-get install -yq age && pip install -q pyyaml==6.0.2
+      - name: Embedding model, at one exact revision
+        if: matrix.engine == 'embedding'
+        run: |
+          pip install -q torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q sentence-transformers==6.3.0 transformers==5.27.1 numpy==2.5.5 huggingface_hub==2.7.0
+          python -c "import os; from sentence_transformers import SentenceTransformer as S; S(os.environ['MODEL'], revision=os.environ['REVISION'])"
+      - name: Cards of the release
+        run: |
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p cards.tar.gz -p SHA256SUMS
+          grep ' cards.tar.gz$' SHA256SUMS | sha256sum -c - && tar -xzf cards.tar.gz
+      - name: The set of digest 1
+        env:
+          AGE_KEY: ${{ secrets.AGE_KEY }}
+        run: $PR/round/open_digest.sh 1 "$DIGEST_RUN" one
+      - name: Run
+        run: |
+          if [ "$ENGINE" = bm25 ]; then
+            $PR/round/bm25.sh one/sets "$SET" cards run 100
+          else
+            HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 python evaluation/run_engine.py --engine embedding --opt "model=$MODEL" --opt "revision=$REVISION" \
+              --opt "query_prefix=Represent this sentence for searching relevant passages: " --opt device=cpu \
+              --set "$SET" --sets one/sets --cards cards --out run --k 100
+          fi
+          $PR/round/seal.sh seal run "run-$ENGINE.age"
+      - uses: actions/upload-artifact@v4
+        with: {name: "run-${{ matrix.engine }}", path: "run-${{ matrix.engine }}.age", retention-days: 90, overwrite: true}
+  bidseye:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: bench
+    timeout-minutes: 350
+    env:
+      DIGEST_RUN: ${{ inputs.digest_run }}
+      INDEX: ${{ inputs.index_release }}
+      SEED: ${{ inputs.seed }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - name: BIDS-Eye was frozen before the seed
+        run: $PR/round/check_freeze.sh "$SEED" | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - name: Tools and disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          sudo apt-get update -q && sudo apt-get install -yq age python3-yaml
+      - name: BIDS-Eye's index
+        run: gh release download "$INDEX" -R "$GITHUB_REPOSITORY" -p bidseye_index.dump
+      - name: The set of digest 1, and what an earlier attempt answered
+        env:
+          AGE_KEY: ${{ secrets.AGE_KEY }}
+        run: |
+          $PR/round/open_digest.sh 1 "$DIGEST_RUN" one
+          if [ "$GITHUB_RUN_ATTEMPT" -gt 1 ] && gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n bidseye-work -D earlier; then
+            $PR/round/seal.sh open earlier/bidseye-work.age work
+          fi
+      - name: Run the frozen version
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          $PR/round/bidseye.sh "one/sets/$SET" work bidseye_index.dump | tee -a "$GITHUB_STEP_SUMMARY"
+          /usr/bin/python3 evaluation/run_engine.py --engine precomputed --opt file=work/ranking.jsonl --opt engine_name=BIDS-Eye \
+            --opt "engine_version=$(awk '$1 == "commit" {print $2}' $PR/round/bidseye_freeze.txt)" --set "$SET" --sets one/sets --out run --k 100
+          cp -r work run/engine && $PR/round/seal.sh seal run run-BIDS-Eye.age
+        shell: bash
+      - name: Keep what was answered
+        if: always()
+        run: if [ -d work ]; then sudo chown -R "$(id -u)" work; $PR/round/seal.sh seal work bidseye-work.age; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: bidseye-work, path: bidseye-work.age, retention-days: 90, overwrite: true, if-no-files-found: ignore}
+      - uses: actions/upload-artifact@v4
+        with: {name: run-BIDS-Eye, path: run-BIDS-Eye.age, retention-days: 90, overwrite: true}
+  gather:
+    needs: [baselines, bidseye]
+    runs-on: ubuntu-24.04
+    environment: bench
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -yq age python3-yaml
+      - uses: actions/download-artifact@v4
+        with: {pattern: "run-*", merge-multiple: true}
+      - name: One sealed folder of runs, and their hashes
+        env:
+          AGE_KEY: ${{ secrets.AGE_KEY }}
+        run: |
+          for e in BIDS-Eye bm25 embedding; do $PR/round/seal.sh open "run-$e.age" "in/$e"; done
+          /usr/bin/python3 $PR/round/runs.py gather runs BIDS-Eye=in/BIDS-Eye bm25=in/bm25 embedding=in/embedding
+          /usr/bin/python3 $PR/round/runs.py hashes runs | tee runs.sha256 | tee -a "$GITHUB_STEP_SUMMARY"
+          $PR/round/seal.sh seal runs runs.age
+      - uses: actions/attest-build-provenance@v2
+        with: {subject-path: "runs.age, runs.sha256"}
+      - uses: actions/upload-artifact@v4
+        with: {name: runs, path: runs.age, retention-days: 90, overwrite: true}
+      - uses: actions/upload-artifact@v4
+        with: {name: runs-sha256, path: runs.sha256, retention-days: 90, overwrite: true}

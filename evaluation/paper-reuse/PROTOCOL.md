@@ -301,8 +301,8 @@ reused.
   Every question has the same chance to come early. Nobody picks
   questions, and no group of papers is preferred or avoided.
 - **Sample:** labelling goes down this order, as far as the budget for
-  labels allows, and at least as far as the number that topic set size
-  design gives (see [Scoring](#scoring)). If more budget
+  labels allows, and at least to 150 questions, the number that topic set
+  size design gives (see [Scoring](#scoring)). If more budget
   comes later, labelling continues down the same order, so the sample
   stays a random one.
 - **No caps.** There is no limit per dataset, per modality or per kind of
@@ -899,13 +899,16 @@ bootstrap interval and the p-value of a paired randomisation test, per
 metric (`score.py compare`). A difference whose interval includes 0 is
 reported as no difference.
 
-**How many questions.** The sample size is set by topic set size design
-(Sakai 2016) rather than fixed: from the per-question variance of the
-nDCG′@10 difference between engines, measured in the judge dry run and a
-pilot with the baselines, the number of questions that detects a difference
-of 0.05 with α = 0.05 and power 0.8 **(to review)**. The number replaces the
-150 under [Pool and sample](#pool-and-sample) and is published with its
-inputs before the draw.
+**How many questions.** At least 150. The number comes from topic set size
+design (Sakai 2016): it is what a paired comparison of two engines needs to
+detect a difference of 0.10 in nDCG′@10 with α = 0.05 and power 0.8. The
+input is a pilot on 20 development questions (2026-12-17), where the
+difference between BIDS-Eye and BM25 had a standard deviation of 0.41 over
+questions (95% bootstrap interval 0.26 to 0.51). That gives 132 questions
+(53 to 202); 150 detect a difference of about 0.09. A difference of 0.05
+would take about 530 questions (210 to 810), about four times the labelling.
+If the standard deviation is nearer the upper end, 150 questions
+detect only about 0.12.
 
 **Judges and engines that use language models.** Language-model judges have
 been found to favour engines that rank with language models (Balog et al.

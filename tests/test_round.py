@@ -1,4 +1,5 @@
 """The round's steps (evaluation/paper-reuse/round) end to end on made-up papers, with a stand-in for Claude."""
+import hashlib
 import json
 import os
 import shutil
@@ -268,3 +269,18 @@ def test_engine_is_frozen_before_the_seed(tmp_path):
     (base / "round" / "bidseye.env").write_text("SAVED_SQL=true\n")
     commit()
     assert "changed after" in check(seed)[1]
+
+
+def test_paper_texts_are_kept_apart(world):
+    """What is sealed for the published key holds no checked text, only its hash; a stopped run gets the texts back."""
+    questions(world)
+    q, t = world / "q0", world / "texts"
+    texts = {f.name: f.read_bytes() for f in (q / "checked").glob("*.checked.txt")}
+    assert texts
+    sh = lambda what: subprocess.run([str(ROUND / "texts.sh"), what, str(q), str(t)], check=True, capture_output=True)
+    sh("out")
+    assert not list(q.rglob("*.checked.txt")) and {f.name for f in t.iterdir()} == set(texts)
+    want = {n: hashlib.sha256(b).hexdigest() for n, b in texts.items()}
+    assert {l.split()[1]: l.split()[0] for l in (q / "checked" / "checked.sha256").read_text().splitlines()} == want
+    sh("back")
+    assert {f.name: f.read_bytes() for f in (q / "checked").glob("*.checked.txt")} == texts

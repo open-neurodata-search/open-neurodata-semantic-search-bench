@@ -19,8 +19,9 @@ out is a logging proxy. `seal.sh` encrypts what must stay closed until the revea
 Tests: `python -m pytest tests/test_round.py` runs the steps on made-up papers with a stand-in for Claude
 (`testing/fake_claude.py`), without network or cost.
 
-Needed before the first run: `age.pub` (the round's public key), `inputs.tsv` (name and address of each guideline the
-prompt writer reads), the secrets `ANTHROPIC_API_KEY` and `AGE_KEY` in the environment `bench`, and run A's and B's prompts
+Needed before the first run: `age.pub` and `age-papers.pub` (the public keys of the round and of the paper texts; the second
+private key is never published), `inputs.tsv` (name and address of each guideline the
+prompt writer reads), the secrets `ANTHROPIC_API_KEY`, `AGE_KEY` and `AGE_PAPERS_KEY` in the environment `bench`, and run A's and B's prompts
 merged as `instructions/A/` and `instructions/B/`. For BIDS-Eye: the secret `GEMINI_API_KEY`, and a release with
 `bidseye_index.dump` (`pg_dump -Fc` without the contents of the tables that log searches or users).
 

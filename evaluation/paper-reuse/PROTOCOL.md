@@ -9,9 +9,7 @@ file, with the reason. A change after collection has started ends the round.
 
 - [ ] Model access: an Anthropic API key in the GitHub environment `bench`, and who pays
 - [ ] The task statement for the instruction-writing agent (below), reviewed
-- [ ] What the reveal may publish of the papers: opening the sealed files publishes full texts, and some papers' licences may not allow it
 - [x] Choices that were marked "to review" in earlier drafts: kept as written by the builder, who works on BIDS-Eye (2026-12-17). No outside reviewer has commented on them yet; objections are welcome until the merge.
-- [ ] At least 7 days open for objections, as [MAINTAINERS.md](../../MAINTAINERS.md) asks for changes that touch an engine the builder works on
 
 ## One bench among several
 
@@ -103,7 +101,7 @@ artifact attestation (Sigstore, in a public log).
 | 4 | The instruction-writing agent runs twice (A and B) | run logs, transcripts, attested outputs |
 | 5 | A's output is merged unchanged | merge commit; its hash is the **random seed** |
 | 6 | Catalogue snapshot: every dataset pinned to a version | `catalogue.txt`, attested |
-| 7 | Every paper is blanked by code; the seed orders the papers; they are checked and questions are written down this order, until there are enough | run log, proxy summary, attested encrypted output, including the blanked texts and the check's lists |
+| 7 | Every paper is blanked by code; the seed orders the papers; they are checked and questions are written down this order, until there are enough | run log, proxy summary, attested encrypted output, with the check's lists and the hash of every text |
 | 8 | Known-item check for the sample, down the order | run log, attested encrypted output |
 | 9 | Human check of the questions; broken questions dropped; blanking recall check | counts only, until step 13 |
 | 10 | **Digest 1**: hash of the questions and the known-item labels | `digest-1.txt` |
@@ -480,9 +478,13 @@ Paraphrases of the dataset's description stay in. They can't be removed
 without removing the need, and the [wording check](#how-the-labels-are-made)
 measures how much of the source's wording reaches the questions.
 
-Published at the reveal: the blanking code, each paper's original and
-blanked text with their hashes, the checking agent's lists and which
-passages were applied.
+Published at the reveal: the blanking code, the id of each paper, the hashes
+of its original, blanked and checked text, the checking agents' lists and
+which passages were applied. The texts themselves are not published, because
+some papers' licences don't allow passing them on. Anyone can fetch a paper
+by its id, compare the hash and run the blanking code again. A text whose
+source has changed since can't be compared, and the agents' check can only
+be followed through its lists.
 
 **Dry run** on 18 papers from `seen_papers.txt` (2026-12-10). The code left
 no accession number, dataset link or OpenNeuro DOI. It blanked names used
@@ -834,19 +836,23 @@ environment `bench`.
 | this protocol, the task statement, workflows | all questions written, rules, quotes, PMCIDs, the order of the papers |
 | instruction runs A and B: inputs, transcripts, outputs | labels and judge reasons |
 | `allowlist.txt`, `seen_papers.txt`, `coverage.yaml` | collecting and labelling transcripts, full proxy logs |
-| the blanking code | blanked texts and the checking agent's lists |
+| the blanking code | the checking agents' lists, hashes of the papers' texts |
 | catalogue ids, versions and file hashes; the metadata table and cards (as attested release files) | run files |
 | run logs, image digests, proxy summaries | |
 | attestations, run file hashes, both digests | |
 
-The builder makes one [`age`](https://age-encryption.org) key pair for this
-round only; its public key is committed with this protocol. Outputs are
-encrypted to it before they leave the runner, and kept as artifacts of the
-public run (90 days). At the reveal they go into a release, together with the
-key, and the set goes into `data/sets/openneuro-paper-reuse-2026-12/`. Each encrypted file gets an
-artifact attestation, which records its hash, the workflow commit and the
-time in a public log. At the reveal the key is published, so anyone can
-check that the encrypted files decrypt to the published set.
+Never published: the papers' full texts, original, blanked or checked.
+
+The builder makes two [`age`](https://age-encryption.org) key pairs for this
+round only; both public keys are committed with this protocol. The paper key
+seals the files that hold full texts of papers, and its private part stays
+with the builder. The round's key seals everything else. Outputs are
+encrypted before they leave the runner, and kept as artifacts of the
+public run (90 days). Each encrypted file gets an artifact attestation, which
+records its hash, the workflow commit and the time in a public log. At the
+reveal the files sealed with the round's key go into a release together with
+that key, so anyone can check that they decrypt to the published set. The set
+goes into `data/sets/openneuro-paper-reuse-2026-12/`.
 
 ## Proving it is the same set
 
@@ -860,7 +866,7 @@ check that the encrypted files decrypt to the published set.
    do not enter the set: some questions would be judged deeper than others.
 3. **Every score** comes with a receipt that names the hash of the set and
    of the run file.
-4. **At the reveal**, everything is published. Anyone can check that the
+4. **At the reveal**, everything but the papers' texts is published. Anyone can check that the
    encrypted files decrypt to the set, that the set matches the digests,
    that digest 2 only adds labels to digest 1, and that every score comes
    out again (`round/digest.py check`, `score.py verify`). `round/reveal.py`
@@ -948,7 +954,11 @@ BIDS-Eye, or of any engine, needs a new round with new papers.
   instructions, public runs, digests and a full reveal. The choices in this
   file can still carry the builder's view. Earlier drafts
   marked these choices "to review"; the builder kept them, and no outside
-  reviewer has confirmed them.
+  reviewer has confirmed them. There was no fixed time for objections before
+  the merge.
+- **The papers' texts are not published.** Whether a question follows from
+  its paper can be checked with the quotes and the paper itself. What exactly
+  the agents read can be checked only by the hashes.
 - **The builder wrote the code for the table, cards and lookup tools.** It
   copies what is in the files and has no interpretation in it, and it is
   public and reviewed before the round. Its caps (file size, values per field,

@@ -1,6 +1,7 @@
 # Step 7 of the paper-reuse round: papers are collected, blanked, checked, and questions are
 # written for a range of papers in the seed's order. Run it again with the next range until there are enough.
-# Whatever names a paper or holds a question leaves a runner only sealed (round/seal.sh); logs show counts.
+# Whatever names a paper or holds a question leaves a runner only sealed (round/seal.sh); logs show counts. Full texts of
+# papers (artifacts papers and texts-N) are sealed for the paper key, which is never published; everything else for the round's key.
 name: round-questions
 on:
   workflow_dispatch:
@@ -69,9 +70,16 @@ jobs:
           echo "papers blanked: $(ls work/blanked/*.blanked.txt | wc -l)" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Seal
         if: inputs.earlier_runs == ''
-        run: $PR/round/seal.sh seal work papers.age | tee -a "$GITHUB_STEP_SUMMARY"
+        run: |
+          $PR/round/seal.sh seal work papers.age papers | tee -a "$GITHUB_STEP_SUMMARY"
+          mkdir log && cp work/list.txt work/papers/papers.tsv work/blanked/blank_log.jsonl log/    # ids and hashes, no texts
+          $PR/round/seal.sh seal log paper-log.age | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/attest-build-provenance@v2
-        with: {subject-path: papers.age}
+        if: inputs.earlier_runs == ''
+        with: {subject-path: "papers.age, paper-log.age"}
+      - uses: actions/upload-artifact@v4
+        if: inputs.earlier_runs == ''
+        with: {name: paper-log, path: paper-log.age, retention-days: 90, overwrite: true}
       - uses: actions/upload-artifact@v4
         with: {name: papers, path: papers.age, retention-days: 90, overwrite: true}
   write:
@@ -95,13 +103,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           AGE_KEY: ${{ secrets.AGE_KEY }}
+          AGE_PAPERS_KEY: ${{ secrets.AGE_PAPERS_KEY }}
         run: |
           if gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "questions-$SHARD" -D earlier; then
+            gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "texts-$SHARD" -D earlier
             $PR/round/seal.sh open "earlier/questions-$SHARD.age" "work/q$SHARD"
+            $PR/round/seal.sh open "earlier/texts-$SHARD.age" texts-earlier
+            $PR/round/texts.sh back "work/q$SHARD" texts-earlier
           fi
       - name: Open the papers
         env:
-          AGE_KEY: ${{ secrets.AGE_KEY }}
+          AGE_PAPERS_KEY: ${{ secrets.AGE_PAPERS_KEY }}
         run: $PR/round/seal.sh open papers.age work
       - name: Check the blanking and write the questions (sandboxed)
         env:
@@ -117,10 +129,15 @@ jobs:
         if: always()
         run: |
           mkdir -p "work/q$SHARD" && cp -r work/proxy "work/q$SHARD/"
+          $PR/round/texts.sh out "work/q$SHARD" texts
+          $PR/round/seal.sh seal texts "texts-$SHARD.age" papers | tee -a "$GITHUB_STEP_SUMMARY"
           $PR/round/seal.sh seal "work/q$SHARD" "questions-$SHARD.age" | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/attest-build-provenance@v2
         if: always()
-        with: {subject-path: "questions-${{ matrix.shard }}.age"}
+        with: {subject-path: "questions-${{ matrix.shard }}.age, texts-${{ matrix.shard }}.age"}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "texts-${{ matrix.shard }}", path: "texts-${{ matrix.shard }}.age", retention-days: 90, overwrite: true}
       - uses: actions/upload-artifact@v4
         if: always()
         with: {name: "questions-${{ matrix.shard }}", path: "questions-${{ matrix.shard }}.age", retention-days: 90, overwrite: true}

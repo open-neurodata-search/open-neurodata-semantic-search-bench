@@ -1,5 +1,6 @@
 # Step 13 of the paper-reuse round: check both digests, score, and prepare the release with the set, the runs, the scores,
-# every sealed file and the key that opens them. The release is a draft: a maintainer reads it and publishes it.
+# the sealed files and the round's key. Papers' full texts stay out: they are sealed for another key, and their files are
+# not fetched here. The release is a draft: a maintainer reads it and publishes it.
 name: round-reveal
 on:
   workflow_dispatch:
@@ -65,7 +66,9 @@ jobs:
           tar -czf release/scores.tar.gz scores
           cp scores/report.md bundle/digest-1.txt bundle/digest-2.txt release/
           mkdir sealed && cp dl-runs/runs.age dl-digest-1/digest-1.age dl-digest-2/digest-2.age sealed/
-          for r in $SEALED; do gh run download "$r" -R "$GITHUB_REPOSITORY" -D "sealed/$r"; done
+          for r in $SEALED; do
+            gh run download "$r" -R "$GITHUB_REPOSITORY" -D "sealed/$r" -p 'questions-*' -p pool -p paper-log -p 'labels*'
+          done
           tar -cf - sealed | split -b 1900M -d - release/sealed.tar.part-
           printf '%s\n' "$AGE_KEY" > release/age-key.txt
           (cd release && sha256sum -- * > ../SHA256SUMS) && mv SHA256SUMS release/
@@ -74,5 +77,5 @@ jobs:
       - name: Draft release
         run: |
           gh release create "$TAG" release/* -R "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "Paper-reuse round 2026-12" \
-            --notes "Questions, labels, run files and scores of the round, with both digests, every sealed file and the key that opens them (age-key.txt). Put the parts together with: cat sealed.tar.part-* | tar -x. How to check it: evaluation/paper-reuse/PROTOCOL.md, Proving it is the same set."
+            --notes "Questions, labels, run files and scores of the round, with both digests, the sealed files and the key that opens them (age-key.txt). Papers are named by id and hash; their full texts are not included. Put the parts together with: cat sealed.tar.part-* | tar -x. How to check it: evaluation/paper-reuse/PROTOCOL.md, Proving it is the same set."
           echo "A draft release waits for a maintainer." >> "$GITHUB_STEP_SUMMARY"

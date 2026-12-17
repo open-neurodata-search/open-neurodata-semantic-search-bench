@@ -887,8 +887,8 @@ number hides what an engine is bad at:
 
 Condensed lists (Sakai 2007) leave out datasets nobody judged instead of
 counting them wrong; nDCG′ and Q′ stay the most discriminative metrics when
-judgments are incomplete, which they are here beyond what the judges and the
-second look covered. P@10 and average precision are not used: P@10 adds
+judgments are incomplete, which they are here beyond the pooled top 10 and
+the pool depth check. P@10 and average precision are not used: P@10 adds
 little next to nDCG@10 and cannot exceed 0.1 on a question with one right
 answer, and average precision depends most on the number of right answers,
 which is the least certain part of the labels.

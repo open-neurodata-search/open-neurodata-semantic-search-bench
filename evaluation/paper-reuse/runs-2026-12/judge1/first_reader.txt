@@ -1,0 +1,6 @@
+Below is the summary (card) of one open neuroscience dataset, and a numbered list of search needs, each a short sentence as a researcher would type it. Mark every need this dataset might meet, fully or in part. Be generous: a later step checks each marked pair in detail, and a need you leave unmarked is lost. Leave a need unmarked only when the card clearly rules it out (wrong kind of data, wrong population, missing the essential recording or task).
+
+The card is built by fixed code from the dataset's files: README and other text first, then every file path pattern with its fields and up to 20 values. A card may be cut off at its end; that is stated there.
+
+Output: only this JSON, nothing before or after it:
+{"might_meet": [need numbers], "why": {"<number>": "one short reason"}}

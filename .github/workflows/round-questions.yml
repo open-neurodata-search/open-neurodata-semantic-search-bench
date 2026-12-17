@@ -1,0 +1,172 @@
+# Step 7 of the paper-reuse round: papers are collected, blanked, checked, and questions are
+# written for a range of papers in the seed's order. Run it again with the next range until there are enough.
+# Whatever names a paper or holds a question leaves a runner only sealed (round/seal.sh); logs show counts. Full texts of
+# papers (artifacts papers and texts-N) are sealed for the paper key, which is never published; everything else for the round's key.
+name: round-questions
+on:
+  workflow_dispatch:
+    inputs:
+      cards_release: {description: "Tag of the published cards release (catalogue and metadata table)", required: true}
+      seed: {description: "Merge commit of run A's prompts", required: true}
+      papers: {description: "Places in the order to read", default: "1-300"}
+      earlier_runs: {description: "Run ids of the earlier ranges, first one first; its papers and order are reused"}
+      maxusd: {description: "Most one of the 12 shards may spend, in USD", default: "150"}
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+  attestations: write
+env:
+  PR: evaluation/paper-reuse
+defaults:
+  run:
+    shell: bash  # with pipefail: a step that fails before `| tee` fails the job
+jobs:
+  papers:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: bench
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - name: BIDS-Eye was frozen before the seed
+        env:
+          SEED: ${{ inputs.seed }}
+        run: $PR/round/check_freeze.sh "$SEED" | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - name: Reuse the papers of the first range
+        if: inputs.earlier_runs != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EARLIER: ${{ inputs.earlier_runs }}
+        run: gh run download "${EARLIER%% *}" -R "$GITHUB_REPOSITORY" -n papers && sha256sum papers.age | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Tools and disk space
+        if: inputs.earlier_runs == ''
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache
+          sudo apt-get update -q && sudo apt-get install -yq age
+      - name: Catalogue and metadata table of the release
+        if: inputs.earlier_runs == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.cards_release }}
+        run: |
+          mkdir rel && gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D rel -p 'catalogue.tsv' -p 'meta.sqlite.gz*' -p SHA256SUMS
+          if ls rel/meta.sqlite.gz.part-* >/dev/null 2>&1; then cat rel/meta.sqlite.gz.part-* > rel/meta.sqlite.gz; rm rel/meta.sqlite.gz.part-*; fi
+          (cd rel && grep -E ' (catalogue.tsv|meta.sqlite.gz)$' SHA256SUMS | sha256sum -c -)
+          gunzip rel/meta.sqlite.gz
+      - name: Search and download the papers (sandboxed)
+        if: inputs.earlier_runs == ''
+        run: |
+          mkdir -p work
+          $PR/round/sandbox/run.sh papers work -- python3 /repo/blanking/search_papers.py list.txt
+          $PR/round/sandbox/run.sh papers work -- sh -c 'python3 /repo/blanking/fetch_papers.py papers --from list.txt > fetch.log 2>&1 || { echo "fetch failed"; exit 1; }'
+          cut -f2 work/papers/papers.tsv | sort | uniq -c | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Blank the papers by code
+        if: inputs.earlier_runs == ''
+        run: |
+          python3 $PR/blanking/blank.py work/papers rel/meta.sqlite work/blanked > work/blank.log 2>&1 || { echo "blanking failed"; exit 1; }
+          cp rel/catalogue.tsv work/
+          echo "papers blanked: $(ls work/blanked/*.blanked.txt | wc -l)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Seal
+        if: inputs.earlier_runs == ''
+        run: |
+          $PR/round/seal.sh seal work papers.age papers | tee -a "$GITHUB_STEP_SUMMARY"
+          mkdir log && cp work/list.txt work/papers/papers.tsv work/blanked/blank_log.jsonl log/    # ids and hashes, no texts
+          $PR/round/seal.sh seal log paper-log.age | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/attest-build-provenance@v2
+        if: inputs.earlier_runs == ''
+        with: {subject-path: "papers.age, paper-log.age"}
+      - uses: actions/upload-artifact@v4
+        if: inputs.earlier_runs == ''
+        with: {name: paper-log, path: paper-log.age, retention-days: 90, overwrite: true}
+      - uses: actions/upload-artifact@v4
+        with: {name: papers, path: papers.age, retention-days: 90, overwrite: true}
+  write:
+    needs: papers
+    runs-on: ubuntu-24.04
+    environment: bench
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    env:
+      SHARD: ${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -yq age
+      - uses: actions/download-artifact@v4
+        with: {name: papers}
+      - name: Take up what an earlier attempt finished
+        if: github.run_attempt > 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          AGE_KEY: ${{ secrets.AGE_KEY }}
+          AGE_PAPERS_KEY: ${{ secrets.AGE_PAPERS_KEY }}
+        run: |
+          if gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "questions-$SHARD" -D earlier; then
+            gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "texts-$SHARD" -D earlier
+            $PR/round/seal.sh open "earlier/questions-$SHARD.age" "work/q$SHARD"
+            $PR/round/seal.sh open "earlier/texts-$SHARD.age" texts-earlier
+            $PR/round/texts.sh back "work/q$SHARD" texts-earlier
+          fi
+      - name: Open the papers
+        env:
+          AGE_PAPERS_KEY: ${{ secrets.AGE_PAPERS_KEY }}
+        run: $PR/round/seal.sh open papers.age work
+      - name: Check the blanking and write the questions (sandboxed)
+        env:
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MAXUSD: ${{ inputs.maxusd }}
+          SEED: ${{ inputs.seed }}
+          PAPERS: ${{ inputs.papers }}
+        run: |
+          $PR/round/sandbox/run.sh agents work -- python3 /repo/round/questions.py write \
+            blanked /repo/round/instructions/A catalogue.tsv "q$SHARD" --seed "$SEED" --papers "$PAPERS" --shard "$SHARD/12" | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - name: Seal
+        if: always()
+        run: |
+          mkdir -p "work/q$SHARD" && cp -r work/proxy "work/q$SHARD/"
+          $PR/round/texts.sh out "work/q$SHARD" texts
+          $PR/round/seal.sh seal texts "texts-$SHARD.age" papers | tee -a "$GITHUB_STEP_SUMMARY"
+          $PR/round/seal.sh seal "work/q$SHARD" "questions-$SHARD.age" | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/attest-build-provenance@v2
+        if: always()
+        with: {subject-path: "questions-${{ matrix.shard }}.age, texts-${{ matrix.shard }}.age"}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "texts-${{ matrix.shard }}", path: "texts-${{ matrix.shard }}.age", retention-days: 90, overwrite: true}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "questions-${{ matrix.shard }}", path: "questions-${{ matrix.shard }}.age", retention-days: 90, overwrite: true}
+  order:
+    needs: write
+    runs-on: ubuntu-24.04
+    environment: bench
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -yq age python3-yaml
+      - uses: actions/download-artifact@v4
+        with: {pattern: "questions-*", merge-multiple: true}
+      - name: Put this range after the earlier ones and seal the pool
+        env:
+          AGE_KEY: ${{ secrets.AGE_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          EARLIER: ${{ inputs.earlier_runs }}
+        run: |
+          for k in $(seq 0 11); do $PR/round/seal.sh open "questions-$k.age" "ranges/this/$k"; done
+          for r in $EARLIER; do
+            gh run download "$r" -R "$GITHUB_REPOSITORY" -p 'questions-*' -D "dl/$r"
+            for k in $(seq 0 11); do $PR/round/seal.sh open "dl/$r/questions-$k/questions-$k.age" "ranges/$r/$k"; done
+          done
+          mkdir pool && /usr/bin/python3 $PR/round/questions.py order pool/pool.jsonl ranges/*/* | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "sha256 of the ordered pool: $(sha256sum < pool/pool.jsonl)" | tee -a "$GITHUB_STEP_SUMMARY"
+          $PR/round/seal.sh seal pool pool.age
+        shell: bash
+      - uses: actions/attest-build-provenance@v2
+        with: {subject-path: pool.age}
+      - uses: actions/upload-artifact@v4
+        with: {name: pool, path: pool.age, retention-days: 90, overwrite: true}

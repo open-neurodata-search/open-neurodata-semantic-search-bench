@@ -1,0 +1,5 @@
+Two checkers, A and B, answered the conditions below for this dataset and disagree on them. Their answers and evidence are given. Check each of these conditions yourself, with the card and the lookup tool, and answer it. You may give an answer neither gave.
+
+Output, as your final answer: only this JSON, nothing before or after it:
+{"conditions": [{"condition": <number as in the need>, "answer": "met" | "not_met" | "cant_tell", "evidence": "...", "why": "one sentence"}]}
+Answer only the conditions listed as disputed.

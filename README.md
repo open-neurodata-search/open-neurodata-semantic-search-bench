@@ -61,6 +61,36 @@ snapshot, count neither way and are reported separately. Details are in the
 docstring of [`evaluation/score.py`](evaluation/score.py). The run format and the
 scorer are a first proposal, open for change.
 
+With `--engine NAME` the score is also split into the questions that engine
+was not tuned on (the headline) and those it was; `--by FIELD` gives a score
+per value of a question field; and a set whose labels carry a `confidence` is
+scored a second time on the surer labels only. A new metric is one function
+registered with `@metric`.
+
+### Running an engine
+
+An engine does not have to write the run file by hand.
+[`evaluation/run_engine.py`](evaluation/run_engine.py) runs any engine that has
+an adapter on any set, writes the run file with a manifest (engine version and
+settings, digests of the set and of the indexed cards), keeps every answer as
+it arrives so a stopped run goes on where it was, and lists the results no
+judge has read yet:
+
+```
+python3 evaluation/run_engine.py --list
+python3 evaluation/run_engine.py --engine bm25-lite --set openneuro-ephys-2026-12 \
+    --cards CARDS_DIR --out results/bm25-lite-1 --score
+```
+
+Adapters exist for BM25 (plain Python, and Lucene through the Anserini jar),
+an embedding model, an engine with a command line, an engine with an HTTP API
+and rankings another program already wrote. An adapter for a further engine is
+one class with a `search(query, k)` method
+([`evaluation/engines/`](evaluation/engines/__init__.py)); it can live in a file
+of its own and be named as `FILE.py:Class`. An adapter that sends the questions
+to another machine runs only with `--allow-remote`, because that publishes a
+set whose questions are still hidden.
+
 The summary carries a receipt: sha256 of the run file, the scorer and each
 set's files. `python3 evaluation/score.py verify SUMMARY RUN` recomputes a published
 score from the run file. For a hidden set, its digest

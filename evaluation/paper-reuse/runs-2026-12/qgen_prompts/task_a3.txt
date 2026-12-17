@@ -1,0 +1,22 @@
+Read a research paper that reused an open neuroscience dataset and write down, in the searcher's words, what data the authors needed. In the paper, the names and identifiers of each dataset it names are replaced by its own placeholder, [DATASET-1], [DATASET-2] and so on, the names of their authors by [AUTHORS] and the institutions that recorded them by [INSTITUTION]. For each need, say which placeholders stand for data the authors actually analysed for it, and quote two passages: one that names the placeholder and one that shows the analysis (one passage may do both). A dataset the paper only mentions, cites or compares with does not count, nor one the authors made themselves. Write the need as the authors would have put it before they found the dataset: from what the paper says about its choice, or from what its analysis could not have been done without. It may include what they needed before the search, such as a minimum number of participants or a standard protocol, but not details that only describe the dataset they ended up with. A number or threshold goes in only if the paper states it as a requirement; where the paper only says "large" or "many", the need says so too. If the paper gives no reason and its analysis implies none, or no dataset was analysed, write no question and say why. If nearly any dataset of that kind would have served, for example as demonstration data for a tool, also write no question and say why. Write one question for each distinct need the paper shows, at most three.
+
+About the sentence: The sentence is short, as a searcher would type it. The details a judge needs to decide a dataset (trial-level files, required scans, sample limits the paper states) go into `relevant_if` and `partially_if`, not into the sentence.
+
+
+Output format (YAML), written to the file named below:
+
+questions:
+  - sentence: "..."
+    relevant_if: >-
+      ...
+    partially_if: >-
+      ...
+    used: ["[DATASET-1]"]
+    evidence:
+      - "exact quote that names [DATASET-1]"
+      - "exact quote that shows the analysis"
+    why_this_need: >-
+      ...
+no_question: "reason, if the paper gives no question, or a need you left out and why"
+
+Quotes are copied character for character from the paper; use "..." inside a quote only to skip text between two exact parts. A placeholder in `used` must appear in one of the quotes.

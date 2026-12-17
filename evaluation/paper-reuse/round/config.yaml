@@ -1,0 +1,10 @@
+# Models of the round, by exact id (PROTOCOL.md, Isolation of the agents). Fixed at the merge.
+effort: medium
+instructions: claude-opus-5-5
+attack: [claude-opus-5-5, claude-sonnet-5-5]
+collect: claude-opus-5-5
+judge: [claude-sonnet-5-5, claude-opus-5-5]  # the second reads what the first does not reject
+decide: claude-opus-5-5
+# Engines (run_engine.py). The run files are named like this.
+paper_groups_of: BIDS-Eye                 # whose new, held-out and development papers split the scores
+language_model_engines: [BIDS-Eye]        # the human check reports agreement on their results separately

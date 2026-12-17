@@ -1,0 +1,81 @@
+# Step 13 of the paper-reuse round: check both digests, score, and prepare the release with the set, the runs, the scores,
+# the sealed files and the round's key. Papers' full texts stay out: they are sealed for another key, and their files are
+# not fetched here. The release is a draft: a maintainer reads it and publishes it.
+name: round-reveal
+on:
+  workflow_dispatch:
+    inputs:
+      digest1_run: {description: "Run id of digest 1", required: true}
+      digest2_run: {description: "Run id of digest 2", required: true}
+      engines_run: {description: "Run id of round-engines", required: true}
+      cards_release: {description: "Tag of the published cards release", required: true}
+      sealed_runs: {description: "Run ids of round-questions and round-labels, space-separated: their sealed files go into the release", required: true}
+      tag: {description: "Tag of the release", default: "paper-reuse-2026-12"}
+permissions:
+  contents: write
+  actions: read
+  id-token: write
+  attestations: write
+env:
+  PR: evaluation/paper-reuse
+  GH_TOKEN: ${{ github.token }}
+  SET: openneuro-paper-reuse-2026-12
+defaults:
+  run:
+    shell: bash  # with pipefail: a step that fails before `| tee` fails the job
+jobs:
+  reveal:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: bench
+    env:
+      D1: ${{ inputs.digest1_run }}
+      D2: ${{ inputs.digest2_run }}
+      ERUN: ${{ inputs.engines_run }}
+      CARDS: ${{ inputs.cards_release }}
+      SEALED: ${{ inputs.sealed_runs }}
+      TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: "21"}
+      - run: sudo apt-get update -q && sudo apt-get install -yq age python3-yaml
+      - name: Open both digests and the runs
+        env:
+          AGE_KEY: ${{ secrets.AGE_KEY }}
+        run: |
+          mkdir bundle
+          $PR/round/open_digest.sh 1 "$D1" bundle/one
+          $PR/round/open_digest.sh 2 "$D2" bundle/two
+          mv digest-1.txt digest-2.txt bundle/
+          gh run download "$ERUN" -R "$GITHUB_REPOSITORY" -n runs -D dl-runs
+          $PR/round/seal.sh open dl-runs/runs.age bundle/runs
+      - name: Score
+        run: |
+          gh release download "$CARDS" -R "$GITHUB_REPOSITORY" -p cards.tar.gz -p SHA256SUMS
+          grep ' cards.tar.gz$' SHA256SUMS | sha256sum -c - && tar -xzf cards.tar.gz
+          $PR/round/bm25.sh bundle/two/sets "$SET" cards bm25-all 100000
+          /usr/bin/python3 $PR/round/reveal.py bundle scores --cards cards --bm25-all "bm25-all/$SET.jsonl"
+          cat scores/report.md >> "$GITHUB_STEP_SUMMARY"
+      - name: Everything the release holds
+        env:
+          AGE_KEY: ${{ secrets.AGE_KEY }}
+        run: |
+          mkdir release
+          tar -czf release/set-runs-labels.tar.gz bundle
+          tar -czf release/scores.tar.gz scores
+          cp scores/report.md bundle/digest-1.txt bundle/digest-2.txt release/
+          mkdir sealed && cp dl-runs/runs.age dl-digest-1/digest-1.age dl-digest-2/digest-2.age sealed/
+          for r in $SEALED; do
+            gh run download "$r" -R "$GITHUB_REPOSITORY" -D "sealed/$r" -p 'questions-*' -p pool -p paper-log -p 'labels*'
+          done
+          tar -cf - sealed | split -b 1900M -d - release/sealed.tar.part-
+          printf '%s\n' "$AGE_KEY" > release/age-key.txt
+          (cd release && sha256sum -- * > ../SHA256SUMS) && mv SHA256SUMS release/
+      - uses: actions/attest-build-provenance@v2
+        with: {subject-path: "release/*"}
+      - name: Draft release
+        run: |
+          gh release create "$TAG" release/* -R "$GITHUB_REPOSITORY" --draft --target "$GITHUB_SHA" --title "Paper-reuse round 2026-12" \
+            --notes "Questions, labels, run files and scores of the round, with both digests, the sealed files and the key that opens them (age-key.txt). Papers are named by id and hash; their full texts are not included. Put the parts together with: cat sealed.tar.part-* | tar -x. How to check it: evaluation/paper-reuse/PROTOCOL.md, Proving it is the same set."
+          echo "A draft release waits for a maintainer." >> "$GITHUB_STEP_SUMMARY"

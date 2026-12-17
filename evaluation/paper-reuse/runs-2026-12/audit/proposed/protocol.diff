@@ -1,0 +1,25 @@
+--- a/PROTOCOL.md	2026-12-10 18:00:49.519379349 +0100
++++ b/PROTOCOL.md	2026-12-10 18:01:10.459489039 +0100
+@@ -181,7 +181,10 @@
+ > out which dataset it reused, and quote exactly every passage that gives
+ > it away, such as another name for it, a link, a citation, its authors or
+ > the institution that recorded it, each with the placeholder it gives
+-> away, if one; a reused dataset that has no placeholder gets a new label
++> away, if one, and the shortest part of it that gives it away, such as a
++> name, an identifier, a number, a date, a device or a site; words that only
++> say what the data is, such as a diagnosis, a population, a modality or a
++> task, stay; a reused dataset that has no placeholder gets a new label
+ > of its own. Passages that only describe the data the authors needed,
+ > and the name of the archive, are not listed. Follow the guidelines
+ > and the BIDS specification you are given. Write the output in the file
+@@ -412,7 +415,9 @@
+    listed: every paper in the pool names it.
+ 3. **Code** ([`blanking/apply_check.py`](blanking/apply_check.py)) takes
+    the union of both lists, checks that each passage occurs in the blanked
+-   text and replaces it with its placeholder, `[DATASET-n]`, or with
++   text and replaces, in each occurrence of the passage, the part the agent
++   marked (the whole passage if it marked none, or if either agent asked for
++   the whole passage) with its placeholder, `[DATASET-n]`, or with
+    `[DATASET]` where no placeholder was given or the two lists disagree, so
+    the text stays readable. Each dataset labelled `NEW` gets the next free
+    number; labels of the two agents that share a passage count as one

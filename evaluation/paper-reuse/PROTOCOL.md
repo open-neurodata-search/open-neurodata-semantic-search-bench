@@ -1,15 +1,14 @@
 # Paper-reuse bench: protocol for round 2026-12
 
-**Status: draft, open for review.** This protocol is fixed when it is merged
-into `main`. The merge commit and its time come before any agent run. After
+**Status: fixed** by the merge into `main`. The merge commit and its time come before any agent run. After
 the merge the file is not edited: a change becomes a new version of the
 file, with the reason. A change after collection has started ends the round.
 
-**Open before merge**
+**Settled before the merge**
 
-- [ ] Model access: the token of the builder's Claude subscription in the GitHub environment `bench`. If its usage limits are too low, an Anthropic API key replaces it, with the same models, prompts and settings
+- [x] Model access: the token of the builder's Claude subscription is in the GitHub environment `bench` (2026-12-17). If its usage limits are too low, an Anthropic API key replaces it, with the same models, prompts and settings
 - [x] The task statement for the instruction-writing agent (below): read and kept as written by the builder (2026-12-17). No outside reviewer has read it yet.
-- [x] Choices that were marked "to review" in earlier drafts: kept as written by the builder, who works on BIDS-Eye (2026-12-17). No outside reviewer has commented on them yet; objections are welcome until the merge.
+- [x] Choices that were marked "to review" in earlier drafts: kept as written by the builder, who works on BIDS-Eye (2026-12-17). No outside reviewer has commented on them yet; objections are welcome as issues and count for the next version.
 
 ## One bench among several
 

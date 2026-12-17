@@ -17,6 +17,9 @@ env:
   PR: evaluation/paper-reuse
   GH_TOKEN: ${{ github.token }}
   SET: openneuro-paper-reuse-2026-12
+defaults:
+  run:
+    shell: bash  # with pipefail: a step that fails before `| tee` fails the job
 jobs:
   baselines:
     if: github.ref == 'refs/heads/main'

@@ -17,6 +17,9 @@ permissions:
   attestations: write
 env:
   PR: evaluation/paper-reuse
+defaults:
+  run:
+    shell: bash  # with pipefail: a step that fails before `| tee` fails the job
 jobs:
   papers:
     if: github.ref == 'refs/heads/main'

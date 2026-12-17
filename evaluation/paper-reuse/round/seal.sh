@@ -1,9 +1,9 @@
-#!/bin/sh
+#!/bin/bash
 # Encrypt a folder for the round's key, or open it again. Everything that names papers or holds questions, labels or
 # transcripts leaves the runner only sealed. The public key is in this folder (age.pub); the private one is the secret
 # AGE_KEY of the GitHub environment `bench` and is published at the reveal.
 #   seal.sh seal DIR FILE.age      seal.sh open FILE.age DIR      (open reads the private key from AGE_KEY)
-set -eu
+set -euo pipefail   # a failed tar must not leave a sealed file that looks fine
 HERE=$(cd "$(dirname "$0")" && pwd)
 case $1 in
   seal) [ -s "$HERE/age.pub" ] || { echo "no age.pub: make the round's key first"; exit 2; }

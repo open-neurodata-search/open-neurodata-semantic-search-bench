@@ -19,6 +19,9 @@ permissions:
 env:
   PR: evaluation/paper-reuse
   GH_TOKEN: ${{ github.token }}
+defaults:
+  run:
+    shell: bash  # with pipefail: a step that fails before `| tee` fails the job
 jobs:
   digest:
     if: github.ref == 'refs/heads/main'

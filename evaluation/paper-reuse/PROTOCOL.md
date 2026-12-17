@@ -4,9 +4,21 @@
 the merge the file is not edited: a change becomes a new version of the
 file, with the reason. A change after collection has started ends the round.
 
+**Version 2 (2026-12-17, after the seed, before any paper was collected).** Two changes:
+
+- The catalogue is the build of 14 December 2026 (run 49334689544, release
+  `cards-2026-12-14`), made three days before the seed, not after it as
+  version 1 said. Reason: a new build takes hours, and the code that builds it has not
+  changed since. The catalogue holds every public dataset OpenNeuro could
+  serve, so its date selects nothing by hand. Datasets published after it are
+  missing.
+- The Claude token is a secret of the repository, not of the environment
+  `bench`. Reason: version 1 named the wrong place. The workflows of the
+  round still run only from `main`, in `bench`.
+
 **Settled before the merge**
 
-- [x] Model access: the token of the builder's Claude subscription is in the GitHub environment `bench` (2026-12-17). If its usage limits are too low, an Anthropic API key replaces it, with the same models, prompts and settings
+- [x] Model access: the token of the builder's Claude subscription is a secret of the GitHub repository (2026-12-17). If its usage limits are too low, an Anthropic API key replaces it, with the same models, prompts and settings
 - [x] The task statement for the instruction-writing agent (below): read and kept as written by the builder (2026-12-17). No outside reviewer has read it yet.
 - [x] Choices that were marked "to review" in earlier drafts: kept as written by the builder, who works on BIDS-Eye (2026-12-17). No outside reviewer has commented on them yet; objections are welcome as issues and count for the next version.
 
@@ -99,7 +111,7 @@ artifact attestation (Sigstore, in a public log).
 | 3 | This protocol and the task statement are merged | merge commit on `main` |
 | 4 | The instruction-writing agent runs twice (A and B) | run logs, transcripts, attested outputs |
 | 5 | A's output is merged unchanged | merge commit; its hash is the **random seed** |
-| 6 | Catalogue snapshot: every dataset pinned to a version | `catalogue.txt`, attested |
+| 6 | Catalogue snapshot: every dataset pinned to a version. In this round it was built on 2026-12-14, before step 5 (see version 2 above) | `catalogue.tsv`, attested |
 | 7 | Every paper is blanked by code; the seed orders the papers; they are checked and questions are written down this order, until there are enough | run log, proxy summary, attested encrypted output, with the check's lists and the hash of every text |
 | 8 | Known-item check for the sample, down the order | run log, attested encrypted output |
 | 9 | Human check of the questions; broken questions dropped; blanking recall check | counts only, until step 13 |

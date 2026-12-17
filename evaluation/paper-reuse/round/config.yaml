@@ -1,0 +1,7 @@
+# Models of the round, by exact id (PROTOCOL.md, Isolation of the agents). Fixed at the merge.
+effort: medium
+instructions: claude-opus-5-5
+attack: [claude-opus-5-5, claude-sonnet-5-5]
+collect: claude-opus-5-5
+judge: [claude-sonnet-5-5, claude-opus-5-5]  # the second reads what the first does not reject
+decide: claude-opus-5-5

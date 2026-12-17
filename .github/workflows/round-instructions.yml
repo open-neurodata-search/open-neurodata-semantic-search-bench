@@ -1,0 +1,53 @@
+# Step 4 of the paper-reuse round: an agent writes the prompts, twice (runs A and B). Public: inputs, transcripts, outputs.
+name: round-instructions
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+env:
+  PR: evaluation/paper-reuse
+jobs:
+  inputs:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the published guidelines; take the repository's own files
+        run: |
+          mkdir in
+          grep -vE '^(#|$)' $PR/round/inputs.tsv | while IFS="$(printf '\t')" read -r name url; do
+            curl -fsSL --retry 3 -o "in/$name" "$url"
+          done
+          [ "$(ls in | wc -l)" -gt 0 ] || { echo "inputs.tsv lists no guideline"; exit 1; }
+          cp $PR/round/FORMATS.md $PR/METADATA_TABLE.md in/
+          (cd in && sha256sum *) | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: {name: inputs, path: in/}
+  write:
+    needs: inputs
+    runs-on: ubuntu-24.04
+    environment: bench
+    strategy:
+      matrix:
+        run: [A, B]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: inputs, path: work/in}
+      - name: Write the prompts (sandboxed)
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MAXUSD: "10"
+          RUN: ${{ matrix.run }}
+        run: $PR/round/sandbox/run.sh agents work -- python3 /repo/round/instructions.py in "$RUN"
+      - name: Hashes
+        if: always()
+        run: (cd work && find . -type f | sort | xargs sha256sum) | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: work/${{ matrix.run }}/*.md
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: "instructions-${{ matrix.run }}", path: work/, retention-days: 90}

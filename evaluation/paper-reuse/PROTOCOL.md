@@ -102,10 +102,9 @@ artifact attestation (Sigstore, in a public log).
 | 4 | The instruction-writing agent runs twice (A and B) | run logs, transcripts, attested outputs |
 | 5 | A's output is merged unchanged | merge commit; its hash is the **random seed** |
 | 6 | Catalogue snapshot: every dataset pinned to a version | `catalogue.txt`, attested |
-| 7 | Every paper is blanked and checked; questions are written for the whole pool; the seed orders the pool | run log, proxy summary, attested encrypted output, including the blanked texts and the check's lists |
+| 7 | Every paper is blanked by code; the seed orders the papers; they are checked and questions are written down this order, until there are enough | run log, proxy summary, attested encrypted output, including the blanked texts and the check's lists |
 | 8 | Known-item check for the sample, down the order | run log, attested encrypted output |
 | 9 | Human check of the questions; broken questions dropped; blanking recall check | counts only, until step 13 |
-| 9b | Categories are made from the questions (see [Categories](#categories)) | category run log, attested |
 | 10 | **Digest 1**: hash of the questions and the known-item labels | `digest-1.txt` |
 | 11 | Engines and baselines run | run file hashes |
 | 12 | Pooled judging: every engine's and baseline's top 10 is judged blind; human check of 100 labels; **digest 2** | `digest-2.txt`, counts |
@@ -286,45 +285,52 @@ those are known right answers (`used`, below).
 
 ### Pool and sample
 
-Writing a question costs about a dollar; labelling it costs two judges on
-every dataset the engines return in their top 10 (see [How the labels are
-made](#how-the-labels-are-made)). So
-questions are written for the whole pool, and only a random sample of
-them is labelled. The sample is meant to be **representative of the
-pool**: a kind of need that papers show often appears often in the
-sample, and a dataset that many papers reused appears as often as it was
-reused.
+Reading a paper costs about a dollar, and labelling a question about $3 to
+$6 (see [How the labels are made](#how-the-labels-are-made)). So not every
+paper is read: code puts all papers in a random order, and they are read
+down this order until there are enough questions. The questions are meant
+to be **representative of the pool**, all papers that may be read: a kind of
+need that papers show often appears often among them, and a dataset that
+many papers reused appears as often as it was reused.
 
-- **Pool:** every question the writer gives, for every paper in the list:
-  one per distinct need the paper shows, at most three.
-- **Order:** code shuffles the whole pool once, with the seed from step 5.
-  Every question has the same chance to come early. Nobody picks
-  questions, and no group of papers is preferred or avoided.
-- **Sample:** labelling goes down this order, as far as the budget for
-  labels allows, and at least to 180 questions, the number set under
-  [Scoring](#scoring). If more budget
-  comes later, labelling continues down the same order, so the sample
-  stays a random one.
+- **Pool:** every paper in the list in which the code finds an OpenNeuro
+  dataset, without the papers read in dry runs.
+- **Order:** code shuffles the pool once: it sorts the papers by the sha256
+  of the seed from step 5 and the PMCID. Every paper has the same chance to
+  come early. Nobody picks papers, and no group of papers is preferred or
+  avoided.
+- **Sample:** papers are read in ranges down this order, about 300 first.
+  Every question a paper gives is taken, one per distinct need, at most
+  three. The sample is at least the first 180 questions in this order that
+  pass the checks in steps 8 and 9, the number set under
+  [Scoring](#scoring). If a range gives too few, the next one is read. The
+  decision to read on or to stop depends only on the number of questions
+  and the budget, never on a score. No paper is skipped: the code refuses
+  to build the sample while a paper in between is unfinished. If more
+  budget comes later, reading and labelling continue down the same order,
+  so the sample stays a random one. A paper that gives two or three
+  questions brings them all in; how many do is published.
 - **No caps.** There is no limit per dataset, per modality or per kind of
   task: each would make the sample less like the pool. What the sample
   contains is reported, not steered: published are the shares of each
-  modality, each category (step 9b), the development, held-out and new
-  papers of each engine, and the most reused datasets, in the pool and in the sample, side by side.
+  modality, the development, held-out and new
+  papers of each engine, and the most reused datasets. For the pool, what code can tell without reading a paper is published next to it: the same paper groups and the most named datasets.
 - **Tracks:** a track's score uses the sample's questions of that track.
-  If a track has too few for a useful score, its labelling may continue
-  further down the same order for that track only; the overall score
+  If a track has too few for a useful score, reading and labelling may
+  continue further down the same order for that track only; the overall score
   still uses the sample alone.
-- **The rest of the pool** is encrypted with the set and published at the
-  reveal, marked `development`. Anyone may tune on it, BIDS-Eye included.
-- **Never test data later.** The builder can read the pool during the
-  round, so no part of it can be a fair test in a later round. Later rounds
-  use papers published after their own freeze, and every paper in this
-  pool counts as a development paper.
-- **Stability check:** for 20 sampled questions whose paper
-  gave another question, that other question is labelled too, the same
-  way. Published: how much their relevant datasets overlap, and, after the
-  engines run, whether engines rank the same on both. A large difference
-  means scores depend on which of a paper's needs was drawn.
+- **Questions beyond the sample:** a range can give more questions than are
+  labelled. They are encrypted with the set and published at the reveal,
+  marked `development`. Anyone may tune on them, BIDS-Eye included.
+- **Never test data later.** The builder can read the questions and the
+  order of the papers during the round, so no paper of this pool can be a
+  fair test in a later round. Later rounds use papers published after their
+  own freeze, and every paper in this pool counts as a development paper.
+- **Stability check:** for the papers in the sample that gave more than one
+  question, published: how much the relevant datasets of their questions
+  overlap, and, after the engines run, whether engines rank the same on the
+  first question and on the others. A large difference means scores depend
+  on which of a paper's needs is asked.
 
 The pool is representative of what open-access papers reused from
 OpenNeuro, not of every search people run; see [Known limits](#known-limits).
@@ -349,7 +355,6 @@ Other fields:
 |---|---|
 | `sentence` | all engines |
 | `relevant_if`, `partially_if` | the judges only |
-| `categories` | reporting scores per category, added in step 9b |
 | `used` | the accession numbers of the datasets the authors analysed for this need: the writer names placeholders with a quote, and code turns them into accession numbers. Known right answers for the known-item check |
 | `development_for`, `held_out_for` | engines whose team had this question's paper in its own benchmarks, open for tuning or held out; set by code from the lists, not by an agent |
 
@@ -537,37 +542,6 @@ for datasets without an accession number; both were rerun on the papers
 where they failed and then passed. A human rating of 15 questions drawn
 by seed, to calibrate the reviewer, is open **(to do)**.
 
-## Categories
-
-The categories are not fixed in advance. They come from the questions
-themselves, so that they show what researchers actually ask for, not what
-the builder expected. To keep them from being drawn around the scores, they
-are made **before any engine runs** and are part of digest 1.
-
-1. **An agent reads only the questions** of the whole pool, so the
-   categories describe what papers need, not only the sample: the
-   sentences and rules. It sees no
-   labels, no papers and no engine results. Its prompt is written in step 4
-   with the others.
-2. **It builds facets, not one type per question.** A facet is one aspect a
-   question can constrain, for example who was recorded, how, during what
-   task, or how specific the need is. Each facet has a short list of values
-   with a definition each. A question can have several facets.
-3. **It tags every question** with its facet values, with a reason.
-4. **Run twice.** A second run tags the same questions with the first run's
-   facets. Agreement is published; facet values with low agreement are
-   merged or dropped by a fixed rule (below 0.6 kappa).
-5. **One measured facet, no agent:** the word distance between a question
-   and the cards of its relevant datasets (share of the question's content
-   words that appear in those cards). It shows where a question needs more
-   than matching words, which is where semantic search should help.
-
-Scores per facet value are reported with 95% bootstrap confidence intervals,
-and facet values with fewer than 10 questions are reported as counts only.
-
-Anything found after the scores are known, for example a new way of
-grouping the questions, may be published, but marked as exploratory.
-
 ## The catalogue
 
 The catalogue is every public OpenNeuro dataset on the snapshot date. Each
@@ -633,7 +607,7 @@ Engines cover different archives. One question pool is scored in tracks:
 | Track | Questions in it |
 |---|---|
 | `openneuro` | all |
-| `ephys` | questions about EEG, MEG or iEEG |
+| `ephys` | questions whose `used` datasets hold EEG, MEG or iEEG, by the modalities OpenNeuro lists for them; set by code |
 
 Before any question exists (step 2), each engine team writes into
 `coverage.yaml` which archives and datasets its index holds and which tracks
@@ -668,7 +642,7 @@ engines return (pooling, as in TREC).
 question would need a first pass over all cards and judges on every pair it
 flags. On the development set this came to $14 to $30 per question, against
 about $1 to write it. Judging only what the engines and baselines return in
-their top 10 costs about $4 to $6 per question, so for the same budget the
+their top 10 costs about $3 to $6 per question, so for the same budget the
 set has several times more questions, and narrower intervals. The price is
 that the number of right answers per question is not known; see
 [Scoring](#scoring) and [Known limits](#known-limits).
@@ -696,10 +670,20 @@ that the number of right answers per question is not known; see
    order, but nDCG′@10 came out higher: 0.73, 0.52 and 0.25 instead of
    0.65, 0.48 and 0.23. Scores from pools of different depth are therefore
    not compared, and the depth check in point 6 measures what is missed.
-3. **Two judges, blind, per condition:** two different models check each
-   pair in the pool. Each sees the question's sentence and its numbered
-   conditions, core ones first, and the card, and can query the metadata
-   table and open any fetched file with the lookup tools. Neither sees the
+3. **Two judges, blind, per condition:** a first model checks each pair in
+   the pool. If its answers make the dataset not relevant, that is the
+   label. Every other pair also goes to a second, different model, which is
+   not told that there was a first one. So each relevant and partially
+   relevant label has been checked by both. The reason is cost: most pairs
+   are not relevant, and having both models judge all of them would nearly
+   double it. In the pilot, the second model judged 100 pairs again that
+   the first had rejected from the card alone, and agreed on 99. The round
+   checks this anew: 100 of the first model's rejections, drawn by the seed,
+   are judged by the second model too, and the agreement is published. In
+   the known-item check (step 8) both models judge every pair.
+   Each sees the question's sentence and its numbered conditions, core ones
+   first, and the card, and can query the metadata table and open any
+   fetched file with the lookup tools. Neither sees the
    paper, the quotes, which dataset the authors used, which engine returned
    the dataset or that an engine did, nor the other's answers. For each
    condition a judge answers `met`, `not_met` or `cant_tell`, with the file
@@ -831,7 +815,7 @@ environment `bench`.
 
 | Public at once | Encrypted until the reveal |
 |---|---|
-| this protocol, the task statement, workflows | questions (the whole pool), rules, quotes, PMCIDs |
+| this protocol, the task statement, workflows | all questions written, rules, quotes, PMCIDs, the order of the papers |
 | instruction runs A and B: inputs, transcripts, outputs | labels and judge reasons |
 | `allowlist.txt`, `seen_papers.txt`, `coverage.yaml` | collecting and labelling transcripts, full proxy logs |
 | the blanking code | blanked texts and the checking agent's lists |
@@ -925,7 +909,13 @@ been found to favour engines that rank with language models (Balog et al.
 agreement with the model labels separately for datasets that engines using a
 language model returned and for the others.
 
-Scores per facet value are given too (see [Categories](#categories)).
+**No categories.** Scores are not split by type of question in this round:
+with about 180 questions most groups would be too small to say anything.
+The splits are the tracks and the paper groups above. One more number per
+question is computed by code and published: the share of the question's
+content words that appear in the cards of its relevant datasets. It shows
+where a question needs more than matching words. Any other grouping made
+after the scores are known may be published, but marked as exploratory.
 
 After the reveal the set becomes a public `test` set. The next version of
 BIDS-Eye, or of any engine, needs a new round with new papers.
@@ -955,8 +945,10 @@ BIDS-Eye, or of any engine, needs a new round with new papers.
 - **No searches by author or lab.** Blanking removes them on purpose. Real
   searchers do ask for "datasets from lab X"; other benches (search logs,
   forum requests, known item) cover that.
-- **Judges can still miss things.** What no engine and no judge finds stays
-  unlabelled and counts as not relevant.
+- **Judges can still miss things.** What no pooled run returns stays
+  unlabelled and is left out of the scores. A dataset the first model
+  rejects is seen by no second one, so its misses show only in the sample
+  of 100 rejections.
 - **A dataset counts only for what its files show.** A dataset that fits a
   need but does not document the property in its README, tables, sidecar
   fields or file names is labelled not relevant, and an engine that returns

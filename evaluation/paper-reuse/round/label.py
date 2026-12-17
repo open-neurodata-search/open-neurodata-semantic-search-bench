@@ -44,7 +44,7 @@ def load(path):
 
 
 def catalogue(path):
-    return {l.split("\t")[0] for l in open(path) if not l.startswith("#")}
+    return {l.split("\t")[0].strip() for l in open(path) if not l.startswith("#")}
 
 
 def labelled(paths):

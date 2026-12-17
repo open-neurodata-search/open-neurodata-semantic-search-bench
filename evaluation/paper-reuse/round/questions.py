@@ -92,7 +92,7 @@ class Writer:
     def __init__(self, blanked, prompts, catalogue, out, cfg):
         self.blanked, self.out, self.cfg = blanked, out, cfg
         self.prompt = {k: open(f"{prompts}/{k}.md").read() for k in ("attack", "collect")}
-        self.catalogue = {l.split("\t")[0] for l in open(catalogue) if not l.startswith("#")}
+        self.catalogue = {l.split("\t")[0].strip() for l in open(catalogue) if not l.startswith("#")}
         self.seen = listed(f"{HERE}/../seen_papers.txt")
         self.agent = Agent(out, cfg["effort"])
         for d in ("papers", "checked"):

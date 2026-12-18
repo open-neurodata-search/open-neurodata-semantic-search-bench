@@ -4,7 +4,7 @@
     python3 evaluation/score.py check                     oracle scores 1, empty run scores 0
     python3 evaluation/score.py score RUN.jsonl [...]     score runs, one table per run
         [--k 10] [--depth 100] [--out DIR]
-        [--engine NAME] [--by FIELD ...] [--metrics FILE.py]
+        [--engine NAME] [--by FIELD ...] [--metrics FILE.py] [--coverage FILE.yaml]
     python3 evaluation/score.py metrics                   list the metrics
     python3 evaluation/score.py compare RUN_A.jsonl RUN_B.jsonl
                                                      paired differences with 95% intervals
@@ -37,6 +37,12 @@ How a returned dataset counts, from the question's answers.tsv:
 A set whose labels come from pooling (only what some engine returned was
 judged) says `unlisted: unjudged` in its set.yaml: a catalogue dataset with no
 row is then left out too, instead of counting as a miss.
+
+With --coverage (an engine's declared index, as in coverage.yaml) the engine is
+scored inside its index only: a dataset outside it counts neither way, as if
+it were outside the catalogue, and a question whose right answers all lie
+outside it is left out. Coverage is reported separately: how many of the
+right answers (relevant and partially relevant) are in the index at all.
 
 Left-out datasets are removed before scoring ("condensed list"), so an engine
 is neither punished nor rewarded for datasets nobody judged. Their number is
@@ -591,6 +597,47 @@ def check(sets: Dict[str, QuestionSet], k: int, depth: int) -> List[str]:
     return problems
 
 
+# ── an engine's declared index ─────────────────────────────────────────────
+
+def read_coverage(path: Path, engine: str) -> Optional[Set[str]]:
+    """The datasets an engine declares in coverage.yaml, as archive:id; None if it declares no list."""
+    entry = (yaml.safe_load(path.read_text()) or {}).get(engine)
+    if entry is None:
+        raise ValueError(f"{path}: no entry for engine {engine!r}")
+    if not entry.get("datasets"):
+        return None
+    archives = entry.get("archives") or []
+    if len(archives) != 1:
+        raise ValueError(f"{path}: {engine} lists datasets for {len(archives)} archives; name exactly one")
+    return {d if ":" in str(d) else f"{archives[0]}:{d}" for d in entry["datasets"]}
+
+
+def within_index(qs: QuestionSet, index: Set[str]) -> QuestionSet:
+    """The set as one engine is scored on it: catalogue datasets outside its index count neither way (they move
+    to `outside`), and a question whose right answers all lie outside the index is not scored for it."""
+    questions = {}
+    for q in qs.questions.values():
+        labels = {d: l for d, l in q.labels.items() if d in index}
+        outside = {**q.outside, **{d: l for d, l in q.labels.items() if d not in index}}
+        had_answer = any(l in GAIN for l in q.labels.values())
+        meta = dict(q.meta)
+        if had_answer and not any(l in GAIN for l in labels.values()):
+            meta["scored"] = False
+        if meta.get("used"):
+            meta["used"] = [u for u in meta["used"] if (u if ":" in str(u) else f"{qs.meta.get('archive', '')}:{u}") in index]
+        questions[q.id] = Question(q.id, meta, labels, outside, {d: c for d, c in q.confidence.items() if d in index})
+    return QuestionSet(qs.id, qs.meta, qs.catalogue & index, questions)
+
+
+def coverage_report(qs: QuestionSet, index: Set[str]) -> dict:
+    """How many of the right answers are in the index, and how many questions keep at least one."""
+    right = [(q.id, d) for q in qs.questions.values() if q.scored for d, l in q.labels.items() if l in GAIN]
+    asked = {q.id for q in qs.questions.values() if q.scored and any(l in GAIN for l in q.labels.values())}
+    kept = {qid for qid, d in right if d in index}
+    return {"right_answers": len(right), "in_index": sum(d in index for _, d in right),
+            "questions_with_an_answer": len(asked), "with_an_answer_in_index": len(kept)}
+
+
 # ── breakdowns: paper groups, groups of questions, sure labels only ────────
 
 def group_summary(scores: List[QuestionScore], min_group: int = MIN_GROUP) -> dict:
@@ -709,15 +756,28 @@ def manifest_engine(run_path: Path) -> Optional[str]:
 
 def score_file(path: Path, sets: Dict[str, QuestionSet], root: Path, k: int, depth: int,
                engine: Optional[str] = None, by: Iterable[str] = (), min_group: int = MIN_GROUP,
-               metrics_file: Optional[Path] = None):
+               metrics_file: Optional[Path] = None, coverage: Optional[Path] = None):
     """Scores per question, and the summary with its receipt. `sets` in the summary is the mean over
     all scored questions of each set; `breakdowns` (only when there is one) holds the split
     by paper group for `engine`, the groups asked for with `by`, and the rescoring on the surer labels for
     sets whose answers carry a confidence."""
     run = read_run(path)
+    index = None
+    if coverage:
+        if not engine:
+            raise ValueError("--coverage needs the engine's name (--engine, or a manifest next to the run)")
+        index = read_coverage(coverage, engine)
+    if index is not None:
+        answered = {key[0] for key in run}
+        cover = {sid: coverage_report(sets[sid], index) for sid in sorted(answered) if sid in sets}
+        sets = {sid: within_index(qs, index) for sid, qs in sets.items()}
     scores = score_run(run, sets, k, depth)
     by_set = {sid: summary([s for s in scores if s.set == sid]) for sid in sorted({s.set for s in scores})}
     result = {"run": path.name, "sets": by_set, "receipt": receipt(path, by_set, root, k, depth)}
+    if coverage:
+        result["receipt"].update({"engine": engine, "coverage_sha256": sha256(coverage.read_bytes())})
+        if index is not None:
+            result["coverage"] = cover
     by = list(by)
     extra = breakdowns(run, scores, sets, k, depth, engine, by, min_group)
     if extra:
@@ -728,7 +788,8 @@ def score_file(path: Path, sets: Dict[str, QuestionSet], root: Path, k: int, dep
     return scores, result
 
 
-def verify(summary_path: Path, run_path: Path, root: Path, metrics_file: Optional[Path] = None) -> List[str]:
+def verify(summary_path: Path, run_path: Path, root: Path, metrics_file: Optional[Path] = None,
+           coverage: Optional[Path] = None) -> List[str]:
     """Differences between a published summary and a fresh scoring of its run file."""
     published = json.loads(summary_path.read_text())
     r = published["receipt"]
@@ -747,11 +808,16 @@ def verify(summary_path: Path, run_path: Path, root: Path, metrics_file: Optiona
     sets = load_sets(root)
     if any(sid not in sets for sid in r["sets_sha256"]):
         return problems
+    if r.get("coverage_sha256") and (not coverage or sha256(coverage.read_bytes()) != r["coverage_sha256"]):
+        problems.append("scored within a declared index: pass the same coverage file with --coverage")
+        return problems
     _, fresh = score_file(run_path, sets, root, r["k"], r["depth"], r.get("engine"), r.get("by") or (),
-                          r.get("min_group", MIN_GROUP), metrics_file)
+                          r.get("min_group", MIN_GROUP), metrics_file, coverage if r.get("coverage_sha256") else None)
     fresh = json.loads(json.dumps(fresh))
     if fresh["sets"] != published["sets"]:
         problems.append("recomputed scores differ from the published ones")
+    if fresh.get("coverage") != published.get("coverage"):
+        problems.append("recomputed coverage differs from the published one")
     if fresh.get("breakdowns") != published.get("breakdowns"):
         problems.append("recomputed breakdowns differ from the published ones")
     return problems
@@ -835,6 +901,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--min-group", type=int, default=MIN_GROUP,
                    help="a group with fewer questions is reported as a count only")
     p.add_argument("--metrics", type=Path, help="a Python file that registers more metrics with @metric")
+    p.add_argument("--coverage", type=Path, help="coverage.yaml: score the engine within the index it declares there")
     a = p.parse_args(argv)
 
     if a.metrics:
@@ -855,7 +922,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if a.command == "verify":
         if len(a.runs) != 2:
             p.error("verify needs SUMMARY.json RUN.jsonl")
-        problems = verify(a.runs[0], a.runs[1], a.sets, a.metrics)
+        problems = verify(a.runs[0], a.runs[1], a.sets, a.metrics, a.coverage)
         print("\n".join(problems) or "verified: same run, same sets, same scores")
         return 1 if any("scorer differs" not in x for x in problems) else 0
     sets = load_sets(a.sets)
@@ -876,8 +943,11 @@ def main(argv: Optional[List[str]] = None) -> int:
         p.error("score needs at least one run file")
     for path in a.runs:
         scores, result = score_file(path, sets, a.sets, a.k, a.depth, a.engine or manifest_engine(path),
-                                    a.by, a.min_group, a.metrics)
+                                    a.by, a.min_group, a.metrics, a.coverage)
         print_summary(path.name, result["sets"], a.k, a.depth)
+        for sid, c in (result.get("coverage") or {}).items():
+            print(f"  {sid}: {c['in_index']} of {c['right_answers']} right answers in the engine's index; "
+                  f"{c['with_an_answer_in_index']} of {c['questions_with_an_answer']} questions keep one")
         print_breakdowns(result.get("breakdowns") or {}, a.k, a.depth)
         if a.out:
             a.out.mkdir(parents=True, exist_ok=True)

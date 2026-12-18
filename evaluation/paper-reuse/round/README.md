@@ -23,7 +23,8 @@ Needed before the first run: `age.pub` and `age-papers.pub` (the public keys of 
 private key is never published), the secrets `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`; or `ANTHROPIC_API_KEY`, which then
 is used instead), `AGE_KEY` and `AGE_PAPERS_KEY` in the environment `bench`, and run A's and B's prompts
 merged as `instructions/A/` and `instructions/B/`. For BIDS-Eye: the secret `GEMINI_API_KEY`, and a release with
-`bidseye_index.dump` (`pg_dump -Fc` without the contents of the tables that log searches or users).
+`bidseye_index.age`: the dump `bidseye_index.dump` (`pg_dump -Fc` without the contents of the tables that log searches or users),
+sealed for the paper key with `seal.sh seal DIR bidseye_index.age papers`, because it holds abstracts and text from papers.
 
 Freezing BIDS-Eye, shortly before run A's prompts are merged: choose the commit, make the dump, read the switches again
 (`bidseye.env`), add papers used in development since to `../seen_papers.txt`, and commit `bidseye_freeze.txt` with the lines

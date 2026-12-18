@@ -7,7 +7,7 @@ on:
       digest_run: {description: "Run id of round-digests for digest 1", required: true}
       cards_release: {description: "Tag of the published cards release", required: true}
       seed: {description: "Merge commit of run A's prompts", required: true}
-      index_release: {description: "Tag of the release that holds BIDS-Eye's index, bidseye_index.dump", required: true}
+      index_release: {description: "Tag of the release that holds BIDS-Eye's index, sealed for the paper key: bidseye_index.age", required: true}
 permissions:
   contents: read
   actions: read
@@ -90,7 +90,13 @@ jobs:
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
           sudo apt-get update -q && sudo apt-get install -yq age python3-yaml
       - name: BIDS-Eye's index
-        run: gh release download "$INDEX" -R "$GITHUB_REPOSITORY" -p bidseye_index.dump
+        # sealed for the paper key, which is never published: the index holds abstracts and text from papers.
+        # bidseye.sh checks the opened dump against index_sha256 in bidseye_freeze.txt
+        env:
+          AGE_PAPERS_KEY: ${{ secrets.AGE_PAPERS_KEY }}
+        run: |
+          gh release download "$INDEX" -R "$GITHUB_REPOSITORY" -p bidseye_index.age
+          $PR/round/seal.sh open bidseye_index.age index && rm bidseye_index.age
       - name: The set of digest 1, and what an earlier attempt answered
         env:
           AGE_KEY: ${{ secrets.AGE_KEY }}
@@ -103,7 +109,7 @@ jobs:
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
         run: |
-          $PR/round/bidseye.sh "one/sets/$SET" work bidseye_index.dump | tee -a "$GITHUB_STEP_SUMMARY"
+          $PR/round/bidseye.sh "one/sets/$SET" work index/bidseye_index.dump | tee -a "$GITHUB_STEP_SUMMARY"
           /usr/bin/python3 evaluation/run_engine.py --engine precomputed --opt file=work/ranking.jsonl --opt engine_name=BIDS-Eye \
             --opt "engine_version=$(awk '$1 == "commit" {print $2}' $PR/round/bidseye_freeze.txt)" --set "$SET" --sets one/sets --out run --k 100
           cp -r work run/engine && $PR/round/seal.sh seal run run-BIDS-Eye.age

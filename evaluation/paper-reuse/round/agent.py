@@ -29,6 +29,13 @@ class Halt(Exception):
     """No more calls in this run. The message holds no names, so it may be printed."""
 
 
+class Refused(Halt):
+    """The model declined this one prompt three times. Other calls may go on."""
+    def __init__(self, cost=0.0):
+        super().__init__("the model refused a prompt")
+        self.cost = cost
+
+
 class Agent:
     def __init__(self, out, effort="medium", log=print):
         self.calls = os.path.join(out, "calls")
@@ -55,6 +62,8 @@ class Agent:
                 self.reused += 1
                 self.spent += t["cost"]
             return t["result"]
+        if all(declined(f"{path}.try{n}") for n in (1, 2, 3)):  # settled in an earlier attempt: not asked, or paid for, again
+            raise Refused()
         with LOCK:
             stop = self.stop or (f"budget of ${self.max:.2f} reached" if self.spent >= self.max else None)
         if stop:
@@ -65,6 +74,7 @@ class Agent:
         if lookup:
             server = {"command": sys.executable, "args": [f"{HERE}/lookup.py", lookup], "env": {"ROUND_DATA": os.path.abspath(data)}}
             cmd += ["--mcp-config", json.dumps({"mcpServers": {"dataset": server}}), "--allowedTools", ",".join(sorted(LOOKUP_TOOLS))]
+        refusals = 0
         for attempt in range(3):
             with tempfile.TemporaryDirectory() as empty:
                 try:
@@ -77,6 +87,12 @@ class Agent:
             open(tmp, "w").write(out)
             try:
                 t = read_transcript(tmp)
+            except Refused as e:
+                open(tmp + ".err", "w").write(str(e))
+                refusals += 1
+                with LOCK:
+                    self.spent += e.cost
+                continue
             except ValueError as e:
                 open(tmp + ".err", "w").write(f"{e}\n{err[-2000:]}")
                 if LIMIT.search(str(e)):
@@ -94,6 +110,8 @@ class Agent:
                 self._halt("a tool call was refused: the agent could not look where it wanted to")
             os.replace(tmp, path)
             return t["result"]
+        if refusals == 3:
+            raise Refused()
         self._halt("a call failed three times")
 
     def summary(self):
@@ -101,8 +119,9 @@ class Agent:
 
 
 def read_transcript(path):
-    """{'result', 'cost', 'model', 'tools', 'tool_calls', 'refused'} of a finished call; ValueError if it didn't finish well."""
-    init, end, used = None, None, 0
+    """{'result', 'cost', 'model', 'tools', 'tool_calls', 'refused'} of a finished call; ValueError if it didn't finish well.
+    Refused if the model declined. Claude Code then asks another model by itself; an answer from that one is not used."""
+    init, end, used, declined_by_model = None, None, 0, False
     for line in open(path):
         try:
             e = json.loads(line)
@@ -110,15 +129,30 @@ def read_transcript(path):
             continue
         if e.get("type") == "system" and e.get("subtype") == "init":
             init = init or e
+        elif e.get("type") == "system" and str(e.get("subtype")).startswith("model_refusal"):
+            declined_by_model = True
         elif e.get("type") == "result":
             end = e
         elif e.get("type") == "assistant":
             used += sum(x.get("type") == "tool_use" for x in (e.get("message") or {}).get("content") or [] if isinstance(x, dict))
+    if end and (declined_by_model or end.get("stop_reason") == "refusal"):
+        raise Refused(end.get("total_cost_usd") or 0.0)
     if not init or not end or end.get("is_error") or not (end.get("result") or "").strip():
         raise ValueError("no finished answer" + (f": {end.get('result')}" if end and end.get("is_error") else ""))
     return {"result": end["result"], "cost": end.get("total_cost_usd") or 0.0,
             "model": init.get("model"), "tools": init.get("tools") or [],
             "tool_calls": used, "refused": len(end.get("permission_denials") or [])}
+
+
+def declined(path):
+    """Whether a kept try ended in the model's refusal."""
+    try:
+        read_transcript(path)
+    except Refused:
+        return True
+    except (OSError, ValueError):
+        pass
+    return False
 
 
 def last_json(text, key):

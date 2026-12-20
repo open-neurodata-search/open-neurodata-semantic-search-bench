@@ -115,6 +115,32 @@ def test_a_usage_limit_stops_at_once(world):
     assert "calls made" in run(*args)
 
 
+@pytest.mark.parametrize("fallback", ["", "1"])
+def test_a_refused_paper_gives_no_question_and_the_rest_goes_on(world, fallback):
+    """The refusal is counted, the pool is built without the paper, and another model's answer is not taken."""
+    args = ("questions.py", "write", world / "blanked", world / "A", world / "catalogue.tsv", world / "q", "--seed", "abc", "--papers", "1-2")
+    out = run(*args, FAKE_DECLINE="[DATASET-1]", FAKE_FALLBACK=fallback, PAR="1")
+    assert "'no question, model refused': 2" in out
+    assert "'no question, model refused': 2" in run("questions.py", "order", world / "none.jsonl", world / "q")
+    for f in (world / "q" / "papers").glob("*.json"):  # as after a stop on an older version: the tries are there, the paper is not
+        f.unlink()
+    again = run(*args)
+    assert "0 calls made" in again and "'no question, model refused': 2" in again
+
+
+def test_known_item_check_goes_on_where_it_stopped(world):
+    """Pairs an earlier known-item check labelled are not judged again; labels of other questions are refused."""
+    questions(world)
+    q, cat = world / "pool.jsonl", world / "catalogue.tsv"
+    run("label.py", "known", q, cat, world / "k1.json", "--labels")
+    every = json.load(open(world / "k1.json"))
+    (world / "had.jsonl").write_text(json.dumps({"question": every[0][0], "dataset": every[0][1], "label": "relevant"}) + "\n")
+    run("label.py", "known", q, cat, world / "k2.json", "--labels", world / "had.jsonl")
+    assert json.load(open(world / "k2.json")) == every[1:]
+    (world / "other.jsonl").write_text(json.dumps({"question": "x", "dataset": "y", "label": "relevant"}) + "\n")
+    run("label.py", "known", q, cat, world / "k3.json", "--labels", world / "other.jsonl", ok=False)
+
+
 def test_another_model_stops_the_run(world):
     out = run("questions.py", "write", world / "blanked", world / "A", world / "catalogue.tsv", world / "q",
               "--seed", "abc", "--papers", "1-2", ok=False, FAKE_MODEL="other")

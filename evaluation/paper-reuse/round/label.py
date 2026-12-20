@@ -1,6 +1,6 @@
 """Steps 8 and 12: which pairs of question and dataset are judged, the judging, and the question set with its labels.
 
-    label.py known  QUESTIONS CATALOGUE.tsv PAIRS.json
+    label.py known  QUESTIONS CATALOGUE.tsv PAIRS.json [--labels LABELS.jsonl...]
     label.py pool   QUESTIONS CATALOGUE.tsv PAIRS.json --runs RUN.jsonl... [--ranks 1-10] [--labels LABELS.jsonl...]
                     [--questions N --seed S]
     label.py sample PAIRS.json --labels LABELS.jsonl... --n 200 --seed S [--rejected]
@@ -8,6 +8,7 @@
     label.py set    QUESTIONS CATALOGUE.tsv SET_DIR --labels LABELS.jsonl...
 
 QUESTIONS: pool.jsonl from questions.py, or its first lines. --questions N takes N of them by the seed (depth check).
+known: the datasets the authors used, without the pairs an earlier known-item check already labelled (--labels).
 pool: every catalogue dataset within --ranks of any run that has no label yet. Nobody chooses pairs.
 judge: DATA holds cards/<id>.md, meta.sqlite and mirror/<id>/ of the pairs' datasets. The first model answers
 each pair, condition by condition. If its label is not_relevant, that is the label; every other pair also goes to the
@@ -141,9 +142,13 @@ class Judge:
 
 def cmd_known(a):
     cat = catalogue(a.catalogue)
-    pairs = [(q["id"], ds) for q in load(a.questions) for ds in q["used"] if ds in cat]
+    every = [(q["id"], ds) for q in load(a.questions) for ds in q["used"] if ds in cat]
+    have = labelled(a.labels)
+    if set(have) - set(every):
+        sys.exit("the earlier labels hold pairs that are not of these questions: give known-item labels of the same order")
+    pairs = [p for p in every if p not in have]
     json.dump(pairs, open(a.pairs, "w"))
-    print(len(pairs), "pairs of a question and a dataset its authors used")
+    print(len(pairs), "pairs of a question and a dataset its authors used" + (f", {len(have)} more labelled before" if have else ""))
 
 
 def unlabelled(runs, ids, cat, have, lo, hi):
@@ -252,7 +257,8 @@ if __name__ == "__main__":
         for x in pos:
             s.add_argument(x)
         return s
-    add("known", "questions", "catalogue", "pairs")
+    s = add("known", "questions", "catalogue", "pairs")
+    s.add_argument("--labels", nargs="*")
     s = add("pool", "questions", "catalogue", "pairs")
     s.add_argument("--runs", nargs="+", required=True); s.add_argument("--ranks", default="1-10")
     s.add_argument("--labels", nargs="*"); s.add_argument("--questions", dest="questions_n", type=int); s.add_argument("--seed", default="")

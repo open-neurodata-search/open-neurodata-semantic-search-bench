@@ -115,6 +115,19 @@ def test_a_usage_limit_stops_at_once(world):
     assert "calls made" in run(*args)
 
 
+def test_known_item_check_goes_on_where_it_stopped(world):
+    """Pairs an earlier known-item check labelled are not judged again; labels of other questions are refused."""
+    questions(world)
+    q, cat = world / "pool.jsonl", world / "catalogue.tsv"
+    run("label.py", "known", q, cat, world / "k1.json", "--labels")
+    every = json.load(open(world / "k1.json"))
+    (world / "had.jsonl").write_text(json.dumps({"question": every[0][0], "dataset": every[0][1], "label": "relevant"}) + "\n")
+    run("label.py", "known", q, cat, world / "k2.json", "--labels", world / "had.jsonl")
+    assert json.load(open(world / "k2.json")) == every[1:]
+    (world / "other.jsonl").write_text(json.dumps({"question": "x", "dataset": "y", "label": "relevant"}) + "\n")
+    run("label.py", "known", q, cat, world / "k3.json", "--labels", world / "other.jsonl", ok=False)
+
+
 def test_another_model_stops_the_run(world):
     out = run("questions.py", "write", world / "blanked", world / "A", world / "catalogue.tsv", world / "q",
               "--seed", "abc", "--papers", "1-2", ok=False, FAKE_MODEL="other")

@@ -8,7 +8,7 @@ on:
       questions_run: {description: "Run id of round-questions", required: true}
       count: {description: "Questions from the top of the order", default: "180"}
       engines_run: {description: "Run id with the sealed engine runs, artifact `runs` (pool, depth)"}
-      labels_runs: {description: "Run ids of earlier round-labels runs, space-separated (all but known)"}
+      labels_runs: {description: "Run ids of earlier round-labels runs, space-separated. For known: earlier known runs, whose labels are taken over"}
       seed: {description: "Merge commit of run A's prompts", required: true}
       cards_release: {description: "Tag of the published cards release", required: true}
       maxusd: {description: "Most one of the 8 shards may spend, in USD", default: "150"}
@@ -52,7 +52,7 @@ jobs:
           if [ "$STAGE" = pool ] || [ "$STAGE" = depth ]; then get "$ERUN" runs runs; fi
           L=(/usr/bin/python3 $PR/round/label.py)
           case $STAGE in
-            known) "${L[@]}" known job/questions.jsonl job/catalogue.tsv job/pairs.json ;;
+            known) "${L[@]}" known job/questions.jsonl job/catalogue.tsv job/pairs.json --labels "${have[@]}" ;;
             pool) "${L[@]}" pool job/questions.jsonl job/catalogue.tsv job/pairs.json --runs runs/*.jsonl --ranks 1-10 --labels "${have[@]}" ;;
             depth) "${L[@]}" pool job/questions.jsonl job/catalogue.tsv job/pairs.json --runs runs/*.jsonl --ranks 11-30 --labels "${have[@]}" --questions 20 --seed "$SEED" ;;
             rejected) "${L[@]}" sample job/pairs.json --labels "${have[@]}" --n 100 --seed "$SEED" --rejected ;;
@@ -140,8 +140,17 @@ jobs:
       - name: One sealed label file
         env:
           AGE_KEY: ${{ secrets.AGE_KEY }}
+          GH_TOKEN: ${{ github.token }}
+          STAGE: ${{ inputs.stage }}
+          LRUNS: ${{ inputs.labels_runs }}
         run: |
-          mkdir all
+          mkdir all && touch all/labels.jsonl
+          if [ "$STAGE" = known ]; then  # the labels of the earlier ranges, unchanged, then the new ones
+            for r in $LRUNS; do
+              gh run download "$r" -R "$GITHUB_REPOSITORY" -n labels -D "dl/$r"
+              $PR/round/seal.sh open "dl/$r/labels.age" "earlier/$r"; cat "earlier/$r/labels.jsonl" >> all/labels.jsonl
+            done
+          fi
           for k in $(seq 0 7); do $PR/round/seal.sh open "labels-$k.age" "l$k"; cat "l$k/labels.jsonl" >> all/labels.jsonl; done
           echo "labels: $(wc -l < all/labels.jsonl), sha256 $(sha256sum < all/labels.jsonl)" | tee -a "$GITHUB_STEP_SUMMARY"
           $PR/round/seal.sh seal all labels.age | tee -a "$GITHUB_STEP_SUMMARY"

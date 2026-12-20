@@ -115,6 +115,19 @@ def test_a_usage_limit_stops_at_once(world):
     assert "calls made" in run(*args)
 
 
+@pytest.mark.parametrize("fallback", ["", "1"])
+def test_a_refused_paper_gives_no_question_and_the_rest_goes_on(world, fallback):
+    """The refusal is counted, the pool is built without the paper, and another model's answer is not taken."""
+    args = ("questions.py", "write", world / "blanked", world / "A", world / "catalogue.tsv", world / "q", "--seed", "abc", "--papers", "1-2")
+    out = run(*args, FAKE_DECLINE="[DATASET-1]", FAKE_FALLBACK=fallback, PAR="1")
+    assert "'no question, model refused': 2" in out
+    assert "'no question, model refused': 2" in run("questions.py", "order", world / "none.jsonl", world / "q")
+    for f in (world / "q" / "papers").glob("*.json"):  # as after a stop on an older version: the tries are there, the paper is not
+        f.unlink()
+    again = run(*args)
+    assert "0 calls made" in again and "'no question, model refused': 2" in again
+
+
 def test_known_item_check_goes_on_where_it_stopped(world):
     """Pairs an earlier known-item check labelled are not judged again; labels of other questions are refused."""
     questions(world)

@@ -11,6 +11,7 @@ write, per paper:
   2. collect.md writes the questions; code checks the fields and every quote (check_quotes.py). What fails goes
      back once with the reasons; a question that fails again is dropped.
   3. A question stays if a dataset it used is in the catalogue.
+  A paper whose prompt the model refuses three times gives no question and is counted as "no question, model refused".
 order: the questions of all ranges read so far, in the order of their papers. It refuses if a paper in between was not
 finished, so no paper can be left out unseen. Labelling goes down this order.
 Local to the run: every file names papers or holds questions and is sealed. Only counts are printed.
@@ -28,7 +29,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import yaml
 
-from agent import Agent, Halt, last_json
+from agent import Agent, Halt, Refused, last_json
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BLANK = f"{HERE}/../blanking"
@@ -126,6 +127,17 @@ class Writer:
         path = f"{self.out}/papers/{p}.json"
         if os.path.exists(path):
             return json.load(open(path))["status"]
+        try:
+            res = self.read(e)
+        except Refused:
+            res = {"pmcid": p, "place": e["place"], "status": "no question, model refused", "questions": []}
+        tmp = f"{path}.tmp"
+        json.dump(res, open(tmp, "w"), ensure_ascii=False, indent=1)
+        os.replace(tmp, path)
+        return res["status"]
+
+    def read(self, e):
+        p = e["pmcid"]
         checked = self.check_blanking(e)
         res = {"pmcid": p, "place": e["place"], "status": "blanking check unreadable", "questions": []}
         if checked:
@@ -143,10 +155,7 @@ class Writer:
                 doc = parse(answer)
                 errors = field_errors(doc, norm)
             res = self.keep(e, doc, errors)
-        tmp = f"{path}.tmp"
-        json.dump(res, open(tmp, "w"), ensure_ascii=False, indent=1)
-        os.replace(tmp, path)
-        return res["status"]
+        return res
 
     def keep(self, e, doc, errors):
         p = e["pmcid"]

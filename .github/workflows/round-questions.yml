@@ -10,6 +10,7 @@ on:
       seed: {description: "Merge commit of run A's prompts", required: true}
       papers: {description: "Places in the order to read", default: "1-300"}
       earlier_runs: {description: "Run ids of the earlier ranges, first one first; its papers and order are reused"}
+      continue_run: {description: "Run id of an unfinished run of the same papers; what it finished is taken over"}
       maxusd: {description: "Most one of the 12 shards may spend, in USD", default: "150"}
 permissions:
   contents: read
@@ -101,14 +102,22 @@ jobs:
       - uses: actions/download-artifact@v4
         with: {name: papers}
       - name: Take up what an earlier attempt finished
-        if: github.run_attempt > 1
+        if: github.run_attempt > 1 || inputs.continue_run != ''
         env:
+          CONTINUE: ${{ inputs.continue_run }}
           GH_TOKEN: ${{ github.token }}
           AGE_KEY: ${{ secrets.AGE_KEY }}
           AGE_PAPERS_KEY: ${{ secrets.AGE_PAPERS_KEY }}
         run: |
-          if gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "questions-$SHARD" -D earlier; then
-            gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "texts-$SHARD" -D earlier
+          from=
+          if [ "$GITHUB_RUN_ATTEMPT" -gt 1 ] && gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "questions-$SHARD" -D earlier; then
+            from=$GITHUB_RUN_ID
+          elif [ -n "$CONTINUE" ]; then  # must be there: without it the finished papers would be paid for again
+            gh run download "$CONTINUE" -R "$GITHUB_REPOSITORY" -n "questions-$SHARD" -D earlier
+            from=$CONTINUE
+          fi
+          if [ -n "$from" ]; then
+            gh run download "$from" -R "$GITHUB_REPOSITORY" -n "texts-$SHARD" -D earlier
             $PR/round/seal.sh open "earlier/questions-$SHARD.age" "work/q$SHARD"
             $PR/round/seal.sh open "earlier/texts-$SHARD.age" texts-earlier
             $PR/round/texts.sh back "work/q$SHARD" texts-earlier

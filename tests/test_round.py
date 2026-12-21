@@ -13,6 +13,7 @@ import pytest
 ROUND = Path(__file__).resolve().parent.parent / "evaluation" / "paper-reuse" / "round"
 sys.path.insert(0, str(ROUND))
 import agent  # noqa: E402
+import files  # noqa: E402
 import human  # noqa: E402
 import inputs  # noqa: E402
 import label  # noqa: E402
@@ -370,3 +371,58 @@ def test_guidelines_become_text(tmp_path, monkeypatch, capsys):
     (tmp_path / "l.tsv").write_text("e.html\thttps://a.org/empty\n")
     with pytest.raises(SystemExit, match="only"):
         inputs.main(tmp_path / "l.tsv", tmp_path / "in2")
+
+
+def small_table(path, datasets):
+    db = sqlite3.connect(path)
+    for t, cols in files.TABLES.items():
+        db.execute(f"create table {t}({cols})")
+    for i in range(3):  # rows of a dataset are not next to each other
+        for ds in datasets:
+            db.execute("insert into meta values (?,?,?,?,?,?)", (ds, "s", f"p{i}", "f", f"{ds}-{i}", 1))
+    db.execute("insert into truncated values (?,?,?,?)", (datasets[0], "p", "f", 9))
+    db.execute("create index i_field on meta(field)")
+    db.commit()
+
+
+def test_files_are_fetched_once_and_reach_every_shard(tmp_path):
+    ids = [f"ds{990000 + i}" for i in range(40)]
+    todo = [[f"q{q}", ids[(q * 7 + i) % 40]] for q in range(12) for i in range(10)]
+    first, cat = tmp_path / "first.json", tmp_path / "catalogue.tsv"
+    first.write_text(json.dumps([p for p in todo if p[1] < ids[30]]))
+    everything = tmp_path / "all.json"
+    everything.write_text(json.dumps(todo))
+    cat.write_text("a catalogue\n")
+    fetched = []
+    for name, wanted in (("run1", first), ("run2", everything), ("run3", everything)):
+        for k in range(3):
+            store, new = tmp_path / f"store{k}", tmp_path / f"new-{name}-{k}"
+            run("files.py", "missing", wanted, cat, store, f"{k}/3")
+            need = (store / "ids.txt").read_text().split()
+            fetched += need
+            if name == "run3":
+                assert not need  # a later run fetches nothing again
+            for d in need:
+                (new / "mirror" / d).mkdir(parents=True)
+                (new / "mirror" / d / "README").write_text(d)
+            if need:
+                small_table(new / "meta.sqlite", need)
+            run("files.py", "add", new, store, name)
+    assert sorted(fetched) == ids  # each dataset once
+    for shard in range(4):
+        data = tmp_path / f"data{shard}"
+        for k in range(3):
+            shutil.copytree(tmp_path / f"store{k}", tmp_path / "part")
+            if k == 2:
+                run("files.py", "check", everything, data, f"{shard}/4", ok=False)  # a part is still missing
+            run("files.py", "take", everything, tmp_path / "part", data, f"{shard}/4")
+            shutil.rmtree(tmp_path / "part")
+        run("files.py", "check", everything, data, f"{shard}/4")
+        want = {d for _, d in sorted(map(tuple, todo))[shard::4]}  # as label.py judge cuts it
+        db = sqlite3.connect(data / "meta.sqlite")
+        assert {r[0] for r in db.execute("select distinct dataset from meta")} == want == set(os.listdir(data / "mirror"))
+        for d in want:
+            assert [r[0] for r in db.execute("select value from meta where dataset = ?", (d,))] == [f"{d}-{i}" for i in range(3)]
+    cat.write_text("another catalogue\n")
+    run("files.py", "missing", everything, cat, tmp_path / "store0", "0/3", ok=False)
+

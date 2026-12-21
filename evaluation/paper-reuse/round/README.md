@@ -8,7 +8,7 @@ with real models on development papers on the builder's computer; no workflow ha
 | 4 prompts | `round-instructions.yml` | `inputs.py`, `inputs.tsv`, `instructions.py`, `FORMATS.md` |
 | 6 catalogue, table, cards | `cards.yml` | `../metadata_table/` |
 | 7 blanking, questions, order | `round-questions.yml` | `../blanking/`, `questions.py` |
-| 8, 12 labels | `round-labels.yml` | `label.py`, `lookup.py` |
+| 8, 12 labels | `round-labels.yml` | `label.py`, `lookup.py`, `files.py` |
 | 10, 12 digests | `round-digests.yml` | `digest.py` |
 | 11 engines and baselines | `round-engines.yml` | `bidseye.sh`, `bm25.sh`, `runs.py`, `../../run_engine.py` |
 | 13 reveal | `round-reveal.yml` | `reveal.py`; makes a draft release |
@@ -34,6 +34,10 @@ The human check goes in as sealed files, made with `seal.sh seal DIR FILE.age` a
 `question_check.age` holds `question_check.tsv` (question, keep or drop, why) for digest 1, `human_labels.age` holds
 `human_labels.tsv` (question, dataset, label) for digest 2. `human_page.sh`, run on
 the builder's computer after the pooled judging, makes the page for these 100 labels; digest 2 stops if other pairs were labelled.
+
+The files of the judged datasets are fetched once, by the job `files`, and kept sealed as artifacts for 90 days: re-runs of a judging
+shard read them from the run. To go on in a new run (more budget, or a run that never finished), give the earlier one as `continue_run`:
+its labels and files are taken over, and only pairs without a label are judged.
 
 A run that reaches the plan's usage limit stops and keeps its finished calls: use "Re-run failed jobs" after the limit resets. Amounts in
 USD are what the calls would cost at API prices.

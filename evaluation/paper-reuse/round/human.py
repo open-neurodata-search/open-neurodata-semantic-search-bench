@@ -42,7 +42,7 @@ def main():
     ap.add_argument("--seed", required=True)
     a = ap.parse_args()
     qs = {q["id"]: q for q in label.load(a.questions)}
-    drawn = pairs(label.labelled([a.labels]), a.seed)
+    drawn = pairs(label.pooled([a.labels]), a.seed)       # as digest.py two draws them
     if not drawn or any(q not in qs or not os.path.exists(f"{a.cards}/{d}.md") for q, d in drawn):
         sys.exit("no pairs, or a pair without its question or card")
     items, cards = [], {}

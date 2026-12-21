@@ -55,7 +55,7 @@ jobs:
           gh release download "$CARDS" -R "$GITHUB_REPOSITORY" -p cards.tar.gz -p SHA256SUMS
           grep ' cards.tar.gz$' SHA256SUMS | sha256sum -c - && tar -xzf cards.tar.gz
           $PR/round/bm25.sh bundle/two/sets "$SET" cards bm25-all 100000
-          /usr/bin/python3 $PR/round/reveal.py bundle scores --cards cards --bm25-all "bm25-all/$SET.jsonl"
+          /usr/bin/python3 $PR/round/reveal.py bundle scores --cards cards --bm25-all "bm25-all/$SET.jsonl" --coverage $PR/coverage.yaml
           cat scores/report.md >> "$GITHUB_STEP_SUMMARY"
       - name: Everything the release holds
         env:

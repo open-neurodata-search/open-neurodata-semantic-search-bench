@@ -1,11 +1,15 @@
 """Step 13: check both hashes, score every run, and measure how far the labels can be trusted.
 
-    reveal.py BUNDLE OUT --cards CARDS_DIR --bm25-all RUN.jsonl
+    reveal.py BUNDLE OUT --cards CARDS_DIR --bm25-all RUN.jsonl [--coverage coverage.yaml]
 
 BUNDLE holds what the earlier steps sealed and published: digest-1.txt and one/, digest-2.txt and two/, runs/.
 It stops before any score is computed if a file is not the one that was hashed, if digest 2 changed anything of
 digest 1, or if a run is not the one whose hash digest 2 names.
 --bm25-all: BM25's ranking of all cards, for the wording check.
+--coverage: an engine with an entry there is scored inside the index it declared (PROTOCOL.md, Tracks): a dataset outside
+it counts neither way, and a question whose right answers all lie outside it is left out for that engine. A run without
+an entry (the baselines, which index every card) is scored on the whole catalogue. Two runs are compared on the
+questions both are scored on.
 Writes OUT/scores/ (per run: summary with receipt, scores per question), OUT/report.json and OUT/report.md.
 """
 import argparse
@@ -119,6 +123,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("bundle", type=Path); ap.add_argument("out", type=Path)
     ap.add_argument("--cards", type=Path, required=True); ap.add_argument("--bm25-all", type=Path, required=True)
+    ap.add_argument("--coverage", type=Path)
     a = ap.parse_args()
     runs = check(a.bundle)
     cfg = yaml.safe_load((HERE / "config.yaml").read_text())
@@ -127,23 +132,30 @@ def main():
     # Every score and difference is over all questions of the set. The split by papers new to one engine, held out or
     # used in its development (PROTOCOL.md, Scoring) is not computed: see the deviations in the round's report.
     first = cfg["paper_groups_of"]      # used only to name the differences: this engine minus each other one
-    if score.main(["score", *map(str, runs), "--sets", str(root), "--out", str(a.out / "scores"), "--by", "track", "--no-paper-groups"]):
-        sys.exit("scoring failed")
-    for n, r in names.items():
-        if score.main(["verify", str(a.out / "scores" / f"{n}.summary.json"), str(r), "--sets", str(root)]):
+    declared = set(yaml.safe_load(a.coverage.read_text()) or {}) if a.coverage else set()
+    by_run, within = {}, {}
+    for n, r in names.items():      # the run file's name is the engine's name (runs.py gather)
+        cov = ["--coverage", str(a.coverage)] if n in declared else []
+        if score.main(["score", str(r), "--sets", str(root), "--out", str(a.out / "scores"), "--by", "track", "--no-paper-groups",
+                       "--engine", n, *cov]):
+            sys.exit("scoring failed")
+        if score.main(["verify", str(a.out / "scores" / f"{n}.summary.json"), str(r), "--sets", str(root), *cov]):
             sys.exit(f"{n}: the scores do not come out again")
+        by_run[n], result = score.score_file(r, sets, root, K, DEPTH, n, coverage=a.coverage if cov else None, paper_groups=False)
+        if "coverage" in result:
+            within[n] = result["coverage"][digest.SET]
     qs = sets[digest.SET]
-    by_run = {n: score.score_run(score.read_run(r), sets, K, DEPTH) for n, r in names.items()}
     diffs = {}
     for x, y in combinations(sorted(names), 2):
         x, y = (y, x) if x == first else (x, y)
         diffs[f"{y} minus {x}"] = score.compare(by_run[x], by_run[y])
-    rep = {"comparisons": diffs, **report(a.bundle, runs, qs, a, cfg)}
+    rep = {"comparisons": diffs, "scored_within_declared_index": within, **report(a.bundle, runs, qs, a, cfg)}
     (a.out / "report.json").write_text(json.dumps(rep, indent=1))
-    lines = [f"## Paper-reuse round\n\n{len(qs.questions)} questions\n", "| Run | nDCG@10 |", "|---|---|"]
-    lines += [f"| {n} | {score.fmt_mean(score.summary(r)['ndcg'])} |" for n, r in by_run.items()]
-    lines += ["", "| Difference in nDCG@10 | mean | 95% interval | p |", "|---|---|---|---|"]
-    lines += [f"| {n} | {d['diff']} | {d['ci95']} | {d['p']} |" for n, v in diffs.items() for d in [v["ndcg"]]]
+    lines = [f"## Paper-reuse round\n\n{len(qs.questions)} questions\n", "| Run | nDCG@10 | questions scored |", "|---|---|---|"]
+    lines += [f"| {n} | {score.fmt_mean(score.summary(r)['ndcg'])} | {len(r)}{' (within its declared index)' if n in within else ''} |"
+              for n, r in by_run.items()]
+    lines += ["", "| Difference in nDCG@10 | mean | 95% interval | p | questions |", "|---|---|---|---|---|"]
+    lines += [f"| {n} | {d['diff']} | {d['ci95']} | {d['p']} | {d['n']} |" for n, v in diffs.items() for d in [v["ndcg"]]]
     lines += ["", "Labels:", "", *(f"- {k}: {v}" for k, v in rep.items() if k not in ("comparisons", "words_in_relevant_cards"))]
     (a.out / "report.md").write_text("\n".join(lines) + "\n")
 

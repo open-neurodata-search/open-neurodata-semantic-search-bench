@@ -5,7 +5,9 @@
     files.py take    PAIRS.json STORE DATA K/N               move what judging shard K needs from one part into DATA
     files.py check   PAIRS.json DATA K/N                     fail unless DATA holds every dataset of judging shard K
 
-STORE is one part: mirror/<id>/, tables/<name>.sqlite (from build_table.py), catalogue.sha256. A dataset belongs to a
+STORE is one part: mirror/<id>/, tables/<name>.sqlite (from build_table.py), logs/<name>.json (fetch_meta.py's log),
+catalogue.sha256. add prints how many datasets have a file that could not be downloaded; such a file is missing
+from the judge's file list, though the card, built earlier, may name it. A dataset belongs to a
 part by the hash of its id, so it is in one part only and in the same part in every run. The files are those of the
 versions pinned in the catalogue: a store made with another catalogue is not used. take keeps the rows of a dataset in
 the order build_table.py wrote them, so lookup.py shows the judge the same as with a table built for the shard alone.
@@ -71,6 +73,12 @@ def add(new, store, name):
         shutil.move(f"{new}/meta.sqlite", f"{store}/tables/{name}.sqlite")
     os.remove(f"{store}/ids.txt")
     print(f"{len(ids)} datasets added, {len(held(store))} kept")
+    log = f"{new}/mirror/fetch_log.json"
+    if os.path.exists(log):
+        failed = {d: len(r["failed"]) for d, r in json.load(open(log)).items() if d in ids and r.get("failed")}
+        os.makedirs(f"{store}/logs", exist_ok=True)
+        shutil.move(log, f"{store}/logs/{name}.json")
+        print(f"files that could not be downloaded: {sum(failed.values())}, in {len(failed)} of the {len(ids)} datasets")
 
 
 def take(pairs_file, store, data, shard):

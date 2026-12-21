@@ -273,7 +273,9 @@ def test_hashes_engines_and_reveal(world):
         (w / d).rename(b / d)
     (w / "one.txt").rename(b / "digest-1.txt")
     (w / "two.txt").rename(b / "digest-2.txt")
-    args = ("reveal.py", b, w / "out", "--cards", w / "data" / "cards", "--bm25-all", b / "runs" / "bm25.jsonl")
+    cov = w / "coverage.yaml"   # BIDS-Eye declares an index without the fifth dataset; bm25 declares nothing
+    cov.write_text("BIDS-Eye:\n  archives: [openneuro]\n  datasets: [" + ", ".join(f"ds00000{n}" for n in range(1, 5)) + "]\n")
+    args = ("reveal.py", b, w / "out", "--cards", w / "data" / "cards", "--bm25-all", b / "runs" / "bm25.jsonl", "--coverage", cov)
     run(*args)
     rep = json.loads((w / "out" / "report.json").read_text())
     assert rep["human_check"]["all"]["agree"] == 1 and rep["prompt_a_against_prompt_b"]["agree"] == 1
@@ -283,6 +285,8 @@ def test_hashes_engines_and_reveal(world):
     # all questions, no split by the papers an engine's team had seen
     assert "ndcg" in rep["comparisons"]["BIDS-Eye minus bm25"] and "new papers" not in (w / "out" / "report.md").read_text()
     summary = json.loads((w / "out" / "scores" / "BIDS-Eye.summary.json").read_text())
+    assert list(rep["scored_within_declared_index"]) == ["BIDS-Eye"] and summary["receipt"]["coverage_sha256"]
+    assert "coverage_sha256" not in json.loads((w / "out" / "scores" / "bm25.summary.json").read_text())["receipt"]
     assert summary["receipt"]["paper_groups"] is False and all("paper_groups" not in b for b in summary["breakdowns"].values())
 
     f = b / "runs" / "bm25.jsonl"
@@ -411,7 +415,11 @@ def test_files_are_fetched_once_and_reach_every_shard(tmp_path):
                 (new / "mirror" / d / "README").write_text(d)
             if need:
                 small_table(new / "meta.sqlite", need)
-            run("files.py", "add", new, store, name)
+                (new / "mirror" / "fetch_log.json").write_text(json.dumps({d: {"failed": ["a.json"] * (d == need[0])} for d in need}))
+                assert f"could not be downloaded: 1, in 1 of the {len(need)} datasets" in run("files.py", "add", new, store, name)
+                assert (store / "logs" / f"{name}.json").exists() and not (store / "mirror" / "fetch_log.json").exists()
+            else:
+                run("files.py", "add", new, store, name)
     assert sorted(fetched) == ids  # each dataset once
     for shard in range(4):
         data = tmp_path / f"data{shard}"

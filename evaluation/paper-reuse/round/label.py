@@ -26,6 +26,7 @@ import shutil
 import sys
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
+from threading import Lock
 
 import yaml
 
@@ -192,18 +193,32 @@ def cmd_judge(a):
     if missing:
         sys.exit(f"{len(missing)} datasets of this shard have no card")
     j = Judge(a.data, a.prompts, a.out, yaml.safe_load(open(f"{HERE}/config.yaml")), a.known, a.both)
+    # labels.jsonl is written after every pair, so a shard that is cut off (time limit, cancelled) keeps what it
+    # finished. Rows of an earlier attempt of this shard stay until their pair comes round again: its calls are kept,
+    # so it gets the same row.
+    path, lock = f"{a.out}/labels.jsonl", Lock()
+    mine = set(pairs)
+    rows = {k: r for k, r in (labelled([path]) if os.path.exists(path) else {}).items() if k in mine}
+
+    def write(some):
+        with open(path + ".tmp", "w") as f:
+            f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in some)
+        os.replace(path + ".tmp", path)
 
     def safe(p):
         try:
-            return j.pair(qs[p[0]], p[1])
+            r = j.pair(qs[p[0]], p[1])
         except Halt:
             return None
+        with lock:
+            rows[p] = r
+            write([rows[k] for k in pairs if k in rows])
+        return r
 
     with ThreadPoolExecutor(int(os.environ.get("PAR", "4"))) as ex:
         res = [r for r in ex.map(safe, pairs)]
     done = [r for r in res if r]
-    with open(f"{a.out}/labels.jsonl", "w") as f:
-        f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in done)
+    write(done)
     print(f"{len(done)} of {len(pairs)} pairs labelled:", dict(Counter(r["label"] for r in done)),
           dict(Counter(r["decided_by"] for r in done)))
     if a.known:

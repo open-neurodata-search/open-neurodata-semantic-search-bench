@@ -166,7 +166,10 @@ jobs:
           AGE_KEY: ${{ secrets.AGE_KEY }}
         run: |
           for k in 0 1 2 3 4 5 6 7; do  # one part at a time, to spare the disk
-            gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "files-$k" -D "part-$k"
+            for try in 1 2 3 4 5; do  # a part is up to 28 GB, and a broken connection would otherwise end the shard
+              rm -rf "part-$k"; gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "files-$k" -D "part-$k" && break
+              echo "download of part $k failed, try $try"; [ "$try" -lt 5 ] || exit 1; sleep $((try * 60))
+            done
             $PR/round/seal.sh open "part-$k/files-$k.age" "part-$k/store" && rm "part-$k/files-$k.age"
             /usr/bin/python3 $PR/round/files.py take work/pairs.json "part-$k/store" work/data "$SHARD/8"
             rm -rf "part-$k"

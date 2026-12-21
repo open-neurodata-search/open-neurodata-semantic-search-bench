@@ -66,7 +66,7 @@ def add(new, store, name):
     ids = open(f"{store}/ids.txt").read().split()
     lost = [d for d in ids if not os.path.isdir(f"{new}/mirror/{d}")]
     if lost:
-        sys.exit(f"{len(lost)} datasets were not fetched")
+        sys.exit(f"{len(lost)} datasets were not fetched. If OpenNeuro no longer serves them, run withdrawn.py and commit withdrawn.txt")
     if ids:
         for d in ids:
             shutil.move(f"{new}/mirror/{d}", f"{store}/mirror/{d}")

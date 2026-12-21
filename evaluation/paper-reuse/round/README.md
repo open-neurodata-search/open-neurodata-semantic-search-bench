@@ -39,6 +39,10 @@ The files of the judged datasets are fetched once, by the job `files`, and kept 
 shard read them from the run. To go on in a new run (more budget, or a run that never finished), give the earlier one as `continue_run`:
 its labels and files are taken over, and only pairs without a label are judged.
 
+A dataset that OpenNeuro stops serving after the catalogue was built cannot be judged: its files cannot be fetched, and the job `files`
+fails. `withdrawn.py` asks OpenNeuro about every dataset of the catalogue and writes `withdrawn.txt`; once that is committed, pairs with these
+datasets are left out of pool, checks and set.
+
 A run that reaches the plan's usage limit stops and keeps its finished calls: use "Re-run failed jobs" after the limit resets. Amounts in
 USD are what the calls would cost at API prices.
 

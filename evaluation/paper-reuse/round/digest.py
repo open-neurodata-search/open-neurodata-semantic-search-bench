@@ -7,7 +7,8 @@
 one: the first N questions of the order, without those the human check dropped, and the known-item labels.
 CHECK.tsv holds the human check, one line per decision: question <tab> keep or drop <tab> why. Every question whose
 used dataset misses a condition or leaves it open needs a line; the step stops without it.
-two: the same questions with the pooled labels added. It stops if a dataset in a run's top 10 has no label, or if a
+two: the same questions with the pooled labels added, without those of datasets OpenNeuro no longer serves
+(withdrawn.txt). It stops if a dataset in a run's top 10 that is still served has no label, or if a
 label of `one` changed, or if the human labels are not for the pairs the seed draws (human.py). Labels of the depth check, the rejection check and the sensitivity check are hashed, but do
 not enter the set: they would give some questions a deeper pool than others.
 check: hashes the folder again and compares.
@@ -118,7 +119,8 @@ def cmd_two(a):
     for f in ("questions.jsonl", "known_labels.jsonl", "question_check.tsv"):
         shutil.copy(f"{a.one}/{f}", a.out)
     ids = {q["id"] for q in label.load(f"{a.out}/questions.jsonl")}
-    pooled = label.labelled(a.pool)
+    pooled = label.pooled(a.pool)
+    left_out = len(label.labelled(a.pool)) - len(pooled)
     if any(q not in ids for q, _ in pooled):
         sys.exit("a pooled label belongs to no question of digest 1")
     if set(pooled) & set(label.labelled([f"{a.out}/known_labels.jsonl"])):
@@ -144,7 +146,8 @@ def cmd_two(a):
     diff = changed(a.one, a.out)
     if diff:
         sys.exit("digest 1 no longer holds: " + ", ".join(diff))
-    finish(a.out, [f"digest 2: {len(ids)} questions, {len(pooled)} pooled labels from {len(runs)} runs, {len(by_hand)} human labels"])
+    finish(a.out, [f"digest 2: {len(ids)} questions, {len(pooled)} pooled labels from {len(runs)} runs, {len(by_hand)} human labels",
+                   f"{left_out} labels of datasets that are no longer served left out"])
 
 
 def cmd_check(a):

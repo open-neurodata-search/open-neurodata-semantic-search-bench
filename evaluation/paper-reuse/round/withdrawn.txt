@@ -1,0 +1,10 @@
+# Datasets of the catalogue (release cards-2026-12-14) that OpenNeuro no longer serves at their pinned version.
+# Asked on 2026-12-21 for all 1,975 datasets of the catalogue with round/withdrawn.py; anyone can run it again.
+# A pair with one of these datasets is not judged, because the judge could not open its files, and a label such a pair
+# got earlier does not enter the set. The datasets stay in the catalogue, which digest 1 fixed: without a label they
+# count neither for nor against an engine. PROTOCOL.md has no rule for a dataset withdrawn after the catalogue was
+# built; this is a deviation, stated in the round's report.
+# id	pinned version	what OpenNeuro answered
+ds008064	1.0.0	You do not have access to read this dataset.
+ds008768	2.0.1	You do not have access to read this dataset.
+ds009109	1.0.2	Dataset ds009109 has been deleted. Reason: duplicate dataset.

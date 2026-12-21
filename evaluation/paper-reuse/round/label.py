@@ -10,6 +10,8 @@
 QUESTIONS: pool.jsonl from questions.py, or its first lines. --questions N takes N of them by the seed (depth check).
 known: the datasets the authors used, without the pairs an earlier known-item check already labelled (--labels).
 pool: every catalogue dataset within --ranks of any run that has no label yet. Nobody chooses pairs.
+Datasets in withdrawn.txt, which OpenNeuro no longer serves, are in no pair of pool or sample, and digest.py two leaves
+out the pooled labels they got before. WITHDRAWN names another list (tests).
 judge: DATA holds cards/<id>.md, meta.sqlite and mirror/<id>/ of the pairs' datasets. The first model answers
 each pair, condition by condition. If its label is not_relevant, that is the label; every other pair also goes to the
 second model, which is not told the first one's answers. Where their labels differ, a third call answers the conditions
@@ -57,6 +59,17 @@ def electrophysiology(path):
 
 def labelled(paths):
     return {(r["question"], r["dataset"]): r for p in paths or [] for r in load(p)}
+
+
+def withdrawn():
+    """Catalogue datasets OpenNeuro no longer serves (withdrawn.txt, made by withdrawn.py)."""
+    return catalogue(os.environ.get("WITHDRAWN") or f"{HERE}/withdrawn.txt")
+
+
+def pooled(paths):
+    """The pooled labels that count: without those of withdrawn datasets."""
+    gone = withdrawn()
+    return {k: r for k, r in labelled(paths).items() if k[1] not in gone}
 
 
 def draw(items, n, seed, key=str):
@@ -154,14 +167,14 @@ def cmd_known(a):
 
 def unlabelled(runs, ids, cat, have, lo, hi):
     """(pairs in ranks lo to hi of any run without a label, questions that any run answered)."""
-    pairs, asked = set(), set()
+    pairs, asked, gone = set(), set(), withdrawn()
     for run in runs:
         for r in load(run):
             if r["question"] in ids:
                 asked.add(r["question"])
                 for d in list(dict.fromkeys(r["ranking"]))[lo - 1:hi]:
                     ds = d.split(":")[-1]
-                    if ds in cat and (r["question"], ds) not in have:
+                    if ds in cat and ds not in gone and (r["question"], ds) not in have:
                         pairs.add((r["question"], ds))
     return sorted(pairs), asked
 
@@ -179,7 +192,7 @@ def cmd_pool(a):
 
 
 def cmd_sample(a):
-    have = labelled(a.labels)
+    have = pooled(a.labels)
     pairs = draw([p for p, r in have.items() if not a.rejected or r["decided_by"] == "first_judge_rejects"], a.n, a.seed, key=" ".join)
     json.dump(pairs, open(a.pairs, "w"))
     print(len(pairs), "labelled pairs drawn")

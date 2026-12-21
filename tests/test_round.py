@@ -257,6 +257,18 @@ def test_hashes_engines_and_reveal(world):
     run("label.py", "pool", w / "pool.jsonl", cat, w / "pairs.json", "--runs", *runs, "--labels", known)
     labels = judged(w, w / "pairs.json", "L1")
     rows = [json.loads(l) for l in open(labels)]
+    # a dataset OpenNeuro no longer serves: in no pair, and a label it got before is left out of digest 2
+    gone = sorted({r["dataset"] for r in rows})[0]
+    (w / "gone.txt").write_text(f"# id\n{gone}\t1.0.0\tno access\n")
+    run("label.py", "pool", w / "pool.jsonl", cat, w / "fewer.json", "--runs", *runs, "--labels", known, WITHDRAWN=w / "gone.txt")
+    fewer = json.loads((w / "fewer.json").read_text())
+    assert fewer == [p for p in json.loads((w / "pairs.json").read_text()) if p[1] != gone] and len(fewer) < len(rows)
+    run("label.py", "sample", w / "s.json", "--labels", labels, "--n", 100, "--seed", "s", WITHDRAWN=w / "gone.txt")
+    assert sorted(json.loads((w / "s.json").read_text())) == sorted(fewer)
+    (w / "human-fewer.tsv").write_text("".join(f"{r['question']}\t{r['dataset']}\t{r['label']}\n" for r in rows if r["dataset"] != gone))
+    out = run(*two, w / "two-fewer", "--pool", labels, "--runs", w / "runs", "--human", w / "human-fewer.tsv", WITHDRAWN=w / "gone.txt")
+    assert f"{len(rows) - len(fewer)} labels of datasets that are no longer served left out" in out
+    assert gone not in (w / "two-fewer" / "pool_labels.jsonl").read_text()
     (w / "human.tsv").write_text("".join(f"{r['question']}\t{r['dataset']}\t{r['label']}\n" for r in rows))
     (w / "some.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows[1:]))
     (w / "h0.tsv").write_text("")

@@ -405,7 +405,7 @@ def small_table(path, datasets):
     db.commit()
 
 
-def test_files_are_fetched_once_and_reach_every_shard(tmp_path):
+def test_files_are_fetched_once_and_a_shard_needs_its_part_only(tmp_path):
     ids = [f"ds{990000 + i}" for i in range(40)]
     todo = [[f"q{q}", ids[(q * 7 + i) % 40]] for q in range(12) for i in range(10)]
     first, cat = tmp_path / "first.json", tmp_path / "catalogue.tsv"
@@ -433,20 +433,23 @@ def test_files_are_fetched_once_and_reach_every_shard(tmp_path):
             else:
                 run("files.py", "add", new, store, name)
     assert sorted(fetched) == ids  # each dataset once
-    for shard in range(4):
+    seen = []
+    for shard in range(3):
         data = tmp_path / f"data{shard}"
-        for k in range(3):
-            shutil.copytree(tmp_path / f"store{k}", tmp_path / "part")
-            if k == 2:
-                run("files.py", "check", everything, data, f"{shard}/4", ok=False)  # a part is still missing
-            run("files.py", "take", everything, tmp_path / "part", data, f"{shard}/4")
-            shutil.rmtree(tmp_path / "part")
-        run("files.py", "check", everything, data, f"{shard}/4")
-        want = {d for _, d in sorted(map(tuple, todo))[shard::4]}  # as label.py judge cuts it
+        run("files.py", "check", everything, data, f"{shard}/3", ok=False)  # its part is still missing
+        shutil.copytree(tmp_path / f"store{shard}", tmp_path / "part")
+        run("files.py", "take", everything, tmp_path / "part", data, f"{shard}/3")
+        shutil.rmtree(tmp_path / "part")
+        run("files.py", "check", everything, data, f"{shard}/3")
+        mine = files.of_shard(todo, shard, 3)  # as label.py judge cuts it
+        seen += mine
+        want = {d for _, d in mine}
+        assert want == {d for d in ids if files.part_of(d, 3) == shard}
         db = sqlite3.connect(data / "meta.sqlite")
         assert {r[0] for r in db.execute("select distinct dataset from meta")} == want == set(os.listdir(data / "mirror"))
         for d in want:
             assert [r[0] for r in db.execute("select value from meta where dataset = ?", (d,))] == [f"{d}-{i}" for i in range(3)]
+    assert sorted(seen) == sorted(map(tuple, todo))  # every pair is judged by one shard
     cat.write_text("another catalogue\n")
     run("files.py", "missing", everything, cat, tmp_path / "store0", "0/3", ok=False)
 

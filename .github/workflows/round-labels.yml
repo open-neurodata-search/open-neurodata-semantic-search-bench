@@ -9,6 +9,7 @@ on:
       count: {description: "Questions from the top of the order", default: "180"}
       engines_run: {description: "Run id with the sealed engine runs, artifact `runs` (pool, depth)"}
       labels_runs: {description: "Run ids of earlier round-labels runs, space-separated. For known: earlier known runs, whose labels are taken over"}
+      continue_run: {description: "Run id of an earlier round-labels run of the same stage, finished or not: its labels and its kept dataset files are taken over"}
       seed: {description: "Merge commit of run A's prompts", required: true}
       cards_release: {description: "Tag of the published cards release", required: true}
       maxusd: {description: "Most one of the 8 shards may spend, in USD", default: "150"}
@@ -39,6 +40,7 @@ jobs:
           COUNT: ${{ inputs.count }}
           ERUN: ${{ inputs.engines_run }}
           LRUNS: ${{ inputs.labels_runs }}
+          CONT: ${{ inputs.continue_run }}
           SEED: ${{ inputs.seed }}
           TAG: ${{ inputs.cards_release }}
         shell: bash
@@ -48,6 +50,17 @@ jobs:
           mkdir -p job && head -n "$COUNT" q/pool.jsonl > job/questions.jsonl
           gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D job -p catalogue.tsv -p cards.tar.gz
           for r in $LRUNS; do get "$r" labels "labels/$r"; done
+          mkdir -p earlier && touch earlier/labels.jsonl
+          if [ -n "$CONT" ]; then  # the labels of each shard, and those that run took over itself
+            gh run download "$CONT" -R "$GITHUB_REPOSITORY" -p 'labels-*' -D "dl/$CONT"
+            for k in 0 1 2 3 4 5 6 7; do [ -s "dl/$CONT/labels-$k/labels-$k.age" ] || echo "shard $k of run $CONT kept no labels (cut off before it judged): its pairs are judged now" | tee -a "$GITHUB_STEP_SUMMARY"; done
+            for f in "dl/$CONT"/labels-*/labels-*.age; do
+              n=$(basename "$f" .age); $PR/round/seal.sh open "$f" "labels/cont/$n"
+              [ ! -e "labels/cont/$n/labels.jsonl" ] || cat "labels/cont/$n/labels.jsonl" >> earlier/labels.jsonl
+            done
+            echo "labels taken over: $(wc -l < earlier/labels.jsonl)" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          $PR/round/seal.sh seal earlier labels-earlier.age
           mapfile -t have < <(find labels -name labels.jsonl 2>/dev/null)
           if [ "$STAGE" = pool ] || [ "$STAGE" = depth ]; then get "$ERUN" runs runs; fi
           L=(/usr/bin/python3 $PR/round/label.py)
@@ -61,8 +74,66 @@ jobs:
           $PR/round/seal.sh seal job job.age
       - uses: actions/upload-artifact@v4
         with: {name: job, path: job.age, overwrite: true}
-  judge:
+      - uses: actions/upload-artifact@v4
+        with: {name: labels-earlier, path: labels-earlier.age, retention-days: 90, overwrite: true}
+  # Metadata files and tables of the judged datasets, each dataset fetched once and kept as files-0 to files-7.
+  # Why (21 Dec 2026): until then every judging shard fetched its own datasets on a fresh runner and kept nothing. In the
+  # pooled judging, run 50696882384, the 8 shards fetched 895 datasets 2358 times, for 1 to 3 1/4 hours a shard, before
+  # minutes of judging, and a shard stopped by the plan's usage limit fetched everything again when it was re-run.
+  # Now a re-run of a shard finds the files in this run, and a later run finds them in the run given as continue_run.
+  # They are sealed because the names of the judged datasets are part of the round. They are artifacts, not files in git
+  # or LFS: those would stay in the public history for good. What the judge is shown is unchanged: the same pinned
+  # versions, checked the same way when fetched, and the same rows in the same order.
+  files:
     needs: pairs
+    runs-on: ubuntu-24.04
+    environment: bench
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    env:
+      PART: ${{ matrix.part }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools and disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache
+          sudo apt-get update -q && sudo apt-get install -yq age
+      - uses: actions/download-artifact@v4
+        with: {name: job}
+      - name: What is kept from the earlier run
+        env:
+          AGE_KEY: ${{ secrets.AGE_KEY }}
+          CONT: ${{ inputs.continue_run }}
+        run: |
+          $PR/round/seal.sh open job.age work
+          mkdir -p store new
+          if [ -n "$CONT" ] && gh run download "$CONT" -R "$GITHUB_REPOSITORY" -n "files-$PART" -D earlier; then
+            $PR/round/seal.sh open "earlier/files-$PART.age" store && rm -r earlier
+          fi
+          /usr/bin/python3 $PR/round/files.py missing work/pairs.json work/catalogue.tsv store "$PART/8" | tee -a "$GITHUB_STEP_SUMMARY"
+          cp work/catalogue.tsv store/ids.txt new/
+      - name: Fetch the missing ones and build their table (sandboxed, names kept out of the log)
+        run: |
+          if [ -s new/ids.txt ]; then
+            S=$PR/metadata_table/sandbox/run_sandboxed.sh
+            $S net new -- sh -c 'python /code/fetch_meta.py /work/catalogue.tsv /work/mirror $(cat /work/ids.txt)' > work/fetch.log 2>&1 || { echo "download failed"; exit 1; }
+            $S nonet new -- python /code/build_table.py /work/mirror /work/meta.sqlite > work/table.log 2>&1 || { echo "table failed"; exit 1; }
+            sudo chown -R "$(id -u)" new
+          fi
+          /usr/bin/python3 $PR/round/files.py add new store "$GITHUB_RUN_ID" | tee -a "$GITHUB_STEP_SUMMARY"
+        env:
+          FETCH_GIT: github
+      - name: Seal
+        run: |
+          $PR/round/seal.sh seal store "files-$PART.age" | tee -a "$GITHUB_STEP_SUMMARY"
+          ls -lh "files-$PART.age" | cut -d' ' -f5 | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: {name: "files-${{ matrix.part }}", path: "files-${{ matrix.part }}.age", retention-days: 90, compression-level: 0, overwrite: true}
+  judge:
+    needs: files
     runs-on: ubuntu-24.04
     environment: bench
     timeout-minutes: 350
@@ -90,20 +161,17 @@ jobs:
           if [ "$GITHUB_RUN_ATTEMPT" -gt 1 ] && gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "labels-$SHARD" -D earlier; then
             $PR/round/seal.sh open "earlier/labels-$SHARD.age" work/out
           fi
-      - name: Files and table of this shard's datasets (sandboxed, names kept out of the log)
-        run: |
-          python3 - <<'PY'
-          import json, os
-          pairs = sorted(map(tuple, json.load(open("work/pairs.json"))))[int(os.environ["SHARD"])::8]
-          open("work/data/ids.txt", "w").write("\n".join(sorted({d for _, d in pairs})) + "\n")
-          PY
-          cp work/catalogue.tsv work/data/
-          S=$PR/metadata_table/sandbox/run_sandboxed.sh
-          $S net work/data -- sh -c 'python /code/fetch_meta.py /work/catalogue.tsv /work/mirror $(cat /work/ids.txt)' > work/fetch.log 2>&1 || { echo "download failed"; exit 1; }
-          $S nonet work/data -- python /code/build_table.py /work/mirror /work/meta.sqlite > work/table.log 2>&1 || { echo "table failed"; exit 1; }
-          sudo chown -R "$(id -u)" work/data
+      - name: Files and table of this shard's datasets, from the kept parts
         env:
-          FETCH_GIT: github
+          AGE_KEY: ${{ secrets.AGE_KEY }}
+        run: |
+          for k in 0 1 2 3 4 5 6 7; do  # one part at a time, to spare the disk
+            gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "files-$k" -D "part-$k"
+            $PR/round/seal.sh open "part-$k/files-$k.age" "part-$k/store" && rm "part-$k/files-$k.age"
+            /usr/bin/python3 $PR/round/files.py take work/pairs.json "part-$k/store" work/data "$SHARD/8"
+            rm -rf "part-$k"
+          done
+          /usr/bin/python3 $PR/round/files.py check work/pairs.json work/data "$SHARD/8"
       - name: Judge (sandboxed)
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -151,6 +219,7 @@ jobs:
               $PR/round/seal.sh open "dl/$r/labels.age" "earlier/$r"; cat "earlier/$r/labels.jsonl" >> all/labels.jsonl
             done
           fi
+          $PR/round/seal.sh open labels-earlier.age taken; cat taken/labels.jsonl >> all/labels.jsonl  # from continue_run
           for k in $(seq 0 7); do $PR/round/seal.sh open "labels-$k.age" "l$k"; cat "l$k/labels.jsonl" >> all/labels.jsonl; done
           echo "labels: $(wc -l < all/labels.jsonl), sha256 $(sha256sum < all/labels.jsonl)" | tee -a "$GITHUB_STEP_SUMMARY"
           $PR/round/seal.sh seal all labels.age | tee -a "$GITHUB_STEP_SUMMARY"

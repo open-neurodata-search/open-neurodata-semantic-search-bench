@@ -111,7 +111,7 @@ jobs:
           $PR/round/seal.sh open job.age work
           mkdir -p store new
           if [ -n "$CONT" ] && gh run download "$CONT" -R "$GITHUB_REPOSITORY" -n "files-$PART" -D earlier; then
-            $PR/round/seal.sh open "earlier/files-$PART.age" store && rm -r earlier
+            $PR/round/seal.sh open "earlier/files-$PART.age" store && mv "earlier/files-$PART.age" . && rm -r earlier
           fi
           /usr/bin/python3 $PR/round/files.py missing work/pairs.json work/catalogue.tsv store "$PART/8" | tee -a "$GITHUB_STEP_SUMMARY"
           cp work/catalogue.tsv store/ids.txt new/
@@ -128,7 +128,14 @@ jobs:
           FETCH_GIT: github
       - name: Seal
         run: |
-          $PR/round/seal.sh seal store "files-$PART.age" | tee -a "$GITHUB_STEP_SUMMARY"
+          # A part with nothing new is passed on as it came: sealing the 31 GB part again took 1 h 54 min in run 50859735219.
+          if [ -e "files-$PART.age" ] && [ ! -s new/ids.txt ]; then
+            echo "nothing new: the part of the earlier run is passed on unchanged" | tee -a "$GITHUB_STEP_SUMMARY"
+            sha256sum "files-$PART.age" | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            rm -f "files-$PART.age"
+            $PR/round/seal.sh seal store "files-$PART.age" | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
           ls -lh "files-$PART.age" | cut -d' ' -f5 | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with: {name: "files-${{ matrix.part }}", path: "files-${{ matrix.part }}.age", retention-days: 90, compression-level: 0, overwrite: true}

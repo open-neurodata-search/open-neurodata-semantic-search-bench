@@ -707,11 +707,11 @@ def by_confidence(run: Dict[tuple, List[str]], qs: QuestionSet, k: int, depth: i
 
 def breakdowns(run: Dict[tuple, List[str]], scores: List[QuestionScore], sets: Dict[str, QuestionSet],
                k: int, depth: int, engine: Optional[str] = None, by: Iterable[str] = (),
-               min_group: int = MIN_GROUP) -> dict:
+               min_group: int = MIN_GROUP, paper_groups: bool = True) -> dict:
     out = {}
     for sid in sorted({s.set for s in scores}):
         qs, mine, b = sets[sid], [s for s in scores if s.set == sid], {}
-        if engine:
+        if engine and paper_groups:
             b["paper_groups"] = {"engine": engine, **by_paper_group(mine, qs, engine, min_group)}
         if by:
             b["by"] = {name: by_field(mine, qs, name, min_group) for name in by}
@@ -756,7 +756,7 @@ def manifest_engine(run_path: Path) -> Optional[str]:
 
 def score_file(path: Path, sets: Dict[str, QuestionSet], root: Path, k: int, depth: int,
                engine: Optional[str] = None, by: Iterable[str] = (), min_group: int = MIN_GROUP,
-               metrics_file: Optional[Path] = None, coverage: Optional[Path] = None):
+               metrics_file: Optional[Path] = None, coverage: Optional[Path] = None, paper_groups: bool = True):
     """Scores per question, and the summary with its receipt. `sets` in the summary is the mean over
     all scored questions of each set; `breakdowns` (only when there is one) holds the split
     by paper group for `engine`, the groups asked for with `by`, and the rescoring on the surer labels for
@@ -779,10 +779,12 @@ def score_file(path: Path, sets: Dict[str, QuestionSet], root: Path, k: int, dep
         if index is not None:
             result["coverage"] = cover
     by = list(by)
-    extra = breakdowns(run, scores, sets, k, depth, engine, by, min_group)
+    extra = breakdowns(run, scores, sets, k, depth, engine, by, min_group, paper_groups)
     if extra:
         result["breakdowns"] = extra
         result["receipt"].update({"engine": engine, "by": by, "min_group": min_group})
+    if not paper_groups:
+        result["receipt"]["paper_groups"] = False
     if metrics_file:
         result["receipt"]["metrics_sha256"] = sha256(metrics_file.read_bytes())
     return scores, result
@@ -812,7 +814,8 @@ def verify(summary_path: Path, run_path: Path, root: Path, metrics_file: Optiona
         problems.append("scored within a declared index: pass the same coverage file with --coverage")
         return problems
     _, fresh = score_file(run_path, sets, root, r["k"], r["depth"], r.get("engine"), r.get("by") or (),
-                          r.get("min_group", MIN_GROUP), metrics_file, coverage if r.get("coverage_sha256") else None)
+                          r.get("min_group", MIN_GROUP), metrics_file, coverage if r.get("coverage_sha256") else None,
+                          r.get("paper_groups", True))
     fresh = json.loads(json.dumps(fresh))
     if fresh["sets"] != published["sets"]:
         problems.append("recomputed scores differ from the published ones")
@@ -896,6 +899,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     p.add_argument("--depth", type=int, default=100)
     p.add_argument("--out", type=Path, help="write per-question scores and summaries here")
     p.add_argument("--engine", help="engine name for the split by paper group (default: from the run's manifest)")
+    p.add_argument("--no-paper-groups", action="store_true",
+                   help="leave out the split by papers new to the engine, held out or used in its development")
     p.add_argument("--by", action="append", default=[], metavar="FIELD",
                    help="also score per value of this question field, e.g. categories.population; repeatable")
     p.add_argument("--min-group", type=int, default=MIN_GROUP,
@@ -943,7 +948,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         p.error("score needs at least one run file")
     for path in a.runs:
         scores, result = score_file(path, sets, a.sets, a.k, a.depth, a.engine or manifest_engine(path),
-                                    a.by, a.min_group, a.metrics, a.coverage)
+                                    a.by, a.min_group, a.metrics, a.coverage, not a.no_paper_groups)
         print_summary(path.name, result["sets"], a.k, a.depth)
         for sid, c in (result.get("coverage") or {}).items():
             print(f"  {sid}: {c['in_index']} of {c['right_answers']} right answers in the engine's index; "

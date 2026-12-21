@@ -124,28 +124,26 @@ def main():
     cfg = yaml.safe_load((HERE / "config.yaml").read_text())
     root = a.bundle / "two" / "sets"
     sets, names = score.load_sets(root), {r.stem: r for r in runs}
-    main_engine = cfg["paper_groups_of"]
-    if score.main(["score", *map(str, runs), "--sets", str(root), "--out", str(a.out / "scores"), "--engine", main_engine, "--by", "track"]):
+    # Every score and difference is over all questions of the set. The split by papers new to one engine, held out or
+    # used in its development (PROTOCOL.md, Scoring) is not computed: see the deviations in the round's report.
+    first = cfg["paper_groups_of"]      # used only to name the differences: this engine minus each other one
+    if score.main(["score", *map(str, runs), "--sets", str(root), "--out", str(a.out / "scores"), "--by", "track", "--no-paper-groups"]):
         sys.exit("scoring failed")
     for n, r in names.items():
         if score.main(["verify", str(a.out / "scores" / f"{n}.summary.json"), str(r), "--sets", str(root)]):
             sys.exit(f"{n}: the scores do not come out again")
     qs = sets[digest.SET]
     by_run = {n: score.score_run(score.read_run(r), sets, K, DEPTH) for n, r in names.items()}
-    is_new = lambda s: main_engine not in (qs.questions[s.question].meta["development_for"] + qs.questions[s.question].meta["held_out_for"])
     diffs = {}
     for x, y in combinations(sorted(names), 2):
-        x, y = (y, x) if x == main_engine else (x, y)
-        diffs[f"{y} minus {x}"] = {g: score.compare([s for s in by_run[x] if keep(s)], [s for s in by_run[y] if keep(s)])
-                                   for g, keep in (("new_papers", is_new), ("all", lambda s: True))}
+        x, y = (y, x) if x == first else (x, y)
+        diffs[f"{y} minus {x}"] = score.compare(by_run[x], by_run[y])
     rep = {"comparisons": diffs, **report(a.bundle, runs, qs, a, cfg)}
     (a.out / "report.json").write_text(json.dumps(rep, indent=1))
-    lines = [f"## Paper-reuse round\n\n{len(qs.questions)} questions, {sum(map(is_new, next(iter(by_run.values()))))} from papers new to {main_engine}\n",
-             "| Run | nDCG@10, new papers | nDCG@10, all |", "|---|---|---|"]
-    f = lambda scores: score.fmt_mean(score.summary(scores)["ndcg"])
-    lines += [f"| {n} | {f([s for s in r if is_new(s)])} | {f(r)} |" for n, r in by_run.items()]
-    lines += ["", "| Difference in nDCG@10, new papers | mean | 95% interval | p |", "|---|---|---|---|"]
-    lines += [f"| {n} | {d['diff']} | {d['ci95']} | {d['p']} |" for n, v in diffs.items() for d in [v["new_papers"]["ndcg"]]]
+    lines = [f"## Paper-reuse round\n\n{len(qs.questions)} questions\n", "| Run | nDCG@10 |", "|---|---|"]
+    lines += [f"| {n} | {score.fmt_mean(score.summary(r)['ndcg'])} |" for n, r in by_run.items()]
+    lines += ["", "| Difference in nDCG@10 | mean | 95% interval | p |", "|---|---|---|---|"]
+    lines += [f"| {n} | {d['diff']} | {d['ci95']} | {d['p']} |" for n, v in diffs.items() for d in [v["ndcg"]]]
     lines += ["", "Labels:", "", *(f"- {k}: {v}" for k, v in rep.items() if k not in ("comparisons", "words_in_relevant_cards"))]
     (a.out / "report.md").write_text("\n".join(lines) + "\n")
 

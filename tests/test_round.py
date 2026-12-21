@@ -280,6 +280,10 @@ def test_hashes_engines_and_reveal(world):
     assert rep["first_judges_rejections_again"] == {"pairs": len(rows) - sum(r["label"] != "not_relevant" for r in rows),
                                                     "second_judge_agrees": sum(r["label"] == "not_relevant" for r in rows)}
     assert list(rep["comparisons"]) == ["BIDS-Eye minus bm25"] and "PMC" not in (w / "out" / "report.md").read_text()
+    # all questions, no split by the papers an engine's team had seen
+    assert "ndcg" in rep["comparisons"]["BIDS-Eye minus bm25"] and "new papers" not in (w / "out" / "report.md").read_text()
+    summary = json.loads((w / "out" / "scores" / "BIDS-Eye.summary.json").read_text())
+    assert summary["receipt"]["paper_groups"] is False and all("paper_groups" not in b for b in summary["breakdowns"].values())
 
     f = b / "runs" / "bm25.jsonl"
     f.write_text(f.read_text() + "\n")

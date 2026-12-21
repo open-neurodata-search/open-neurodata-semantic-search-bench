@@ -1,14 +1,15 @@
-"""The metadata files and tables of the judged datasets, fetched once and kept for every shard, re-run and later run.
+"""The metadata files and tables of the judged datasets, fetched once and kept for every re-run and later run.
 
     files.py missing PAIRS.json CATALOGUE.tsv STORE K/N      datasets of part K that STORE lacks, written to STORE/ids.txt
     files.py add     NEW STORE NAME                          move NEW/mirror/* and NEW/meta.sqlite into STORE
-    files.py take    PAIRS.json STORE DATA K/N               move what judging shard K needs from one part into DATA
+    files.py take    PAIRS.json STORE DATA K/N               move what judging shard K needs from its part into DATA
     files.py check   PAIRS.json DATA K/N                     fail unless DATA holds every dataset of judging shard K
 
 STORE is one part: mirror/<id>/, tables/<name>.sqlite (from build_table.py), logs/<name>.json (fetch_meta.py's log),
 catalogue.sha256. add prints how many datasets have a file that could not be downloaded; such a file is missing
 from the judge's file list, though the card, built earlier, may name it. A dataset belongs to a
-part by the hash of its id, so it is in one part only and in the same part in every run. The files are those of the
+part by the hash of its id, so it is in one part only and in the same part in every run. Judging shard K of N judges
+the pairs whose dataset is in part K of N, so it loads that one part and no other. The files are those of the
 versions pinned in the catalogue: a store made with another catalogue is not used. take keeps the rows of a dataset in
 the order build_table.py wrote them, so lookup.py shows the judge the same as with a table built for the shard alone.
 Only counts are printed: the names of the judged datasets are part of the sealed round.
@@ -38,9 +39,14 @@ def pairs(path):
     return sorted(map(tuple, json.load(open(path))))
 
 
+def of_shard(some, k, n):
+    """The pairs judging shard k of n judges: those whose dataset is in part k, so the shard needs one part only."""
+    return [p for p in sorted(map(tuple, some)) if part_of(p[1], n) == k]
+
+
 def shard_datasets(path, shard):
-    k, n = split(shard)  # the same cut as label.py judge
-    return {ds for _, ds in pairs(path)[k::n]}
+    k, n = split(shard)
+    return {ds for _, ds in of_shard(pairs(path), k, n)}
 
 
 def held(store):

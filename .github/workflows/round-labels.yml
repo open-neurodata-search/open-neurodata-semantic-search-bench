@@ -161,19 +161,19 @@ jobs:
           if [ "$GITHUB_RUN_ATTEMPT" -gt 1 ] && gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "labels-$SHARD" -D earlier; then
             $PR/round/seal.sh open "earlier/labels-$SHARD.age" work/out
           fi
-      - name: Files and table of this shard's datasets, from the kept parts
+      - name: Files and table of this shard's datasets, from its kept part
         env:
           AGE_KEY: ${{ secrets.AGE_KEY }}
         run: |
-          for k in 0 1 2 3 4 5 6 7; do  # one part at a time, to spare the disk
-            for try in 1 2 3 4 5; do  # a part is up to 28 GB, and a broken connection would otherwise end the shard
-              rm -rf "part-$k"; gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "files-$k" -D "part-$k" && break
-              echo "download of part $k failed, try $try"; [ "$try" -lt 5 ] || exit 1; sleep $((try * 60))
-            done
-            $PR/round/seal.sh open "part-$k/files-$k.age" "part-$k/store" && rm "part-$k/files-$k.age"
-            /usr/bin/python3 $PR/round/files.py take work/pairs.json "part-$k/store" work/data "$SHARD/8"
-            rm -rf "part-$k"
+          # A shard judges the pairs whose dataset is in the part with its own number, so it loads that part only.
+          # Until 21 Dec 2026 it cut the pairs by position and loaded all 8 parts (75 GB, 1 1/2 hours) to use a third.
+          for try in 1 2 3 4 5; do  # a part is up to 31 GB, and a broken connection would otherwise end the shard
+            rm -rf part; gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "files-$SHARD" -D part && break
+            echo "download of the part failed, try $try"; [ "$try" -lt 5 ] || exit 1; sleep $((try * 60))
           done
+          $PR/round/seal.sh open "part/files-$SHARD.age" part/store && rm "part/files-$SHARD.age"
+          /usr/bin/python3 $PR/round/files.py take work/pairs.json part/store work/data "$SHARD/8"
+          rm -rf part
           /usr/bin/python3 $PR/round/files.py check work/pairs.json work/data "$SHARD/8"
       - name: Judge (sandboxed)
         env:

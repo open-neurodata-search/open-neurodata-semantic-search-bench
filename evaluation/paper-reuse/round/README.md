@@ -36,7 +36,8 @@ The human check goes in as sealed files, made with `seal.sh seal DIR FILE.age` a
 the builder's computer after the pooled judging, makes the page for these 100 labels; digest 2 stops if other pairs were labelled.
 
 The files of the judged datasets are fetched once, by the job `files`, and kept sealed as artifacts for 90 days: re-runs of a judging
-shard read them from the run. To go on in a new run (more budget, or a run that never finished), give the earlier one as `continue_run`:
+shard read them from the run. They are kept in 8 parts, and judging shard K judges the pairs whose dataset is in part K, so it loads one
+part. To go on in a new run (more budget, or a run that never finished), give the earlier one as `continue_run`:
 its labels and files are taken over, and only pairs without a label are judged.
 
 A dataset that OpenNeuro stops serving after the catalogue was built cannot be judged: its files cannot be fetched, and the job `files`

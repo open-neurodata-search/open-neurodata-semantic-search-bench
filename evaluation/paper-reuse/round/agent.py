@@ -23,6 +23,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ISOLATION = ["--setting-sources", "", "--disable-slash-commands", "--strict-mcp-config"]
 LIMIT = re.compile(r"(usage|session|weekly|rate|5-hour|opus|sonnet) limit|hit your .*limit|out of .*usage", re.I)
 LOOKUP_TOOLS = {f"mcp__dataset__{t}" for t in ("query_table", "list_files", "read_file")}
+# Claude Code writes every prompt to the 1-hour cache, at twice the input price. Most calls are read once (a judge that
+# answers from the card), so the 5-minute cache, at 1.25 times, costs less and still serves the turns of a call that
+# uses the lookup tools. What the model is sent is the same.
+CACHE = {"FORCE_PROMPT_CACHING_5M": "1"}
 
 
 class Halt(Exception):
@@ -79,7 +83,7 @@ class Agent:
             with tempfile.TemporaryDirectory() as empty:
                 try:
                     r = subprocess.run(cmd, input=prompt, capture_output=True, text=True, cwd=empty, timeout=2400,
-                                       env={**os.environ, "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1"})
+                                       env={**os.environ, "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1", **CACHE})
                     out, err = r.stdout, r.stderr
                 except subprocess.TimeoutExpired:
                     out, err = "", "timeout"

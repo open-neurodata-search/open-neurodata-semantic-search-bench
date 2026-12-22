@@ -40,6 +40,9 @@ shard read them from the run. They are kept in 8 parts, and judging shard K judg
 part. To go on in a new run (more budget, or a run that never finished), give the earlier one as `continue_run`:
 its labels and files are taken over, and only pairs without a label are judged.
 
+A run that stops on the plan's usage limit is gone on with by the workflow `round-resume`: every half hour it re-runs the failed jobs of the
+run named in the repository variable `RESUME_RUN`, if one of them stopped on that limit. It starts no run and changes no cap.
+
 A dataset that OpenNeuro stops serving after the catalogue was built cannot be judged: its files cannot be fetched, and the job `files`
 fails. `withdrawn.py` asks OpenNeuro about every dataset of the catalogue and writes `withdrawn.txt`; once that is committed, pairs with these
 datasets are left out of pool, checks and set.

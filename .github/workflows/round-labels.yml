@@ -1,10 +1,11 @@
 # Steps 8 and 12 of the paper-reuse round: the known-item check, the pooled judging, the depth check, the
 # check of the first model's rejections and the check with run B's prompt. Sealed like the questions; logs show counts.
+# retest, order and decider (22 Dec 2026) check the judges themselves on labelled pairs and change no label: round/README.md.
 name: round-labels
 on:
   workflow_dispatch:
     inputs:
-      stage: {description: "What to judge", type: choice, options: [known, pool, depth, rejected, sensitivity], required: true}
+      stage: {description: "What to judge", type: choice, options: [known, pool, depth, rejected, sensitivity, retest, order, decider], required: true}
       questions_run: {description: "Run id of round-questions", required: true}
       count: {description: "Questions from the top of the order", default: "180"}
       engines_run: {description: "Run id with the sealed engine runs, artifact `runs` (pool, depth)"}
@@ -13,6 +14,8 @@ on:
       seed: {description: "Merge commit of run A's prompts", required: true}
       cards_release: {description: "Tag of the published cards release", required: true}
       maxusd: {description: "Most one of the 8 shards may spend, in USD", default: "150"}
+      depth_questions: {description: "depth: questions, the first in the seed's order (protocol: 20)", default: "20"}
+      depth_ranks: {description: "depth: ranks judged (protocol: 11-30)", default: "11-30"}
 permissions:
   contents: read
   actions: read
@@ -43,6 +46,8 @@ jobs:
           CONT: ${{ inputs.continue_run }}
           SEED: ${{ inputs.seed }}
           TAG: ${{ inputs.cards_release }}
+          DQ: ${{ inputs.depth_questions }}
+          DR: ${{ inputs.depth_ranks }}
         shell: bash
         run: |
           get() { gh run download "$1" -R "$GITHUB_REPOSITORY" -n "$2" -D "dl/$1-$2"; $PR/round/seal.sh open "dl/$1-$2/$2.age" "$3"; }
@@ -67,9 +72,10 @@ jobs:
           case $STAGE in
             known) "${L[@]}" known job/questions.jsonl job/catalogue.tsv job/pairs.json --labels "${have[@]}" ;;
             pool) "${L[@]}" pool job/questions.jsonl job/catalogue.tsv job/pairs.json --runs runs/*.jsonl --ranks 1-10 --labels "${have[@]}" ;;
-            depth) "${L[@]}" pool job/questions.jsonl job/catalogue.tsv job/pairs.json --runs runs/*.jsonl --ranks 11-30 --labels "${have[@]}" --questions 20 --seed "$SEED" ;;
+            depth) "${L[@]}" pool job/questions.jsonl job/catalogue.tsv job/pairs.json --runs runs/*.jsonl --ranks "$DR" --labels "${have[@]}" --questions "$DQ" --seed "$SEED" ;;  # more questions hold the fewer ones: the seed's order
             rejected) "${L[@]}" sample job/pairs.json --labels "${have[@]}" --n 100 --seed "$SEED" --rejected ;;
-            sensitivity) "${L[@]}" sample job/pairs.json --labels "${have[@]}" --n 200 --seed "$SEED" ;;
+            sensitivity|retest|order) "${L[@]}" sample job/pairs.json --labels "${have[@]}" --n 200 --seed "$SEED" ;;  # the same 200 pairs
+            decider) "${L[@]}" sample job/pairs.json --labels "${have[@]}" --n 100000 --seed "$SEED" --decided ;;
           esac | tee -a "$GITHUB_STEP_SUMMARY"
           $PR/round/seal.sh seal job job.age
       - uses: actions/upload-artifact@v4
@@ -193,6 +199,8 @@ jobs:
           if [ "$STAGE" = sensitivity ]; then prompts=B; fi
           if [ "$STAGE" = known ]; then mode=(--known); fi
           if [ "$STAGE" = rejected ]; then mode=(--both); fi
+          if [ "$STAGE" = order ]; then mode=(--reverse); fi
+          if [ "$STAGE" = decider ]; then mode=(--deciders claude-sonnet-5-5); fi
           $PR/round/sandbox/run.sh agents work -- python3 /repo/round/label.py judge questions.jsonl pairs.json data \
             "/repo/round/instructions/$prompts" out "${mode[@]}" --shard "$SHARD/8" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Seal

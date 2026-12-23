@@ -167,6 +167,16 @@ def test_labels_and_set(world):
     run("label.py", "judge", w / "pool.jsonl", w / "rej.json", w / "data", w / "A", w / "L2", "--both")
     both = [json.loads(l) for l in open(w / "L2" / "labels.jsonl")]
     assert len(both) == 2 and all(r["judges"] == ["not_relevant"] * 2 for r in both)
+    # checks of the judges: the pairs a decider settled, judged again with a second decider; and conditions last to first
+    run("label.py", "sample", w / "dec.json", "--labels", w / "L1" / "labels.jsonl", "--n", "100", "--seed", "s", "--decided")
+    assert {d for _, d in json.loads((w / "dec.json").read_text())} == {"ds000004"}
+    run("label.py", "judge", w / "pool.jsonl", w / "dec.json", w / "data", w / "A", w / "L3", "--deciders", "claude-sonnet-5-5", "claude-opus-5-5")
+    again = [json.loads(l) for l in open(w / "L3" / "labels.jsonl")]
+    assert all(r["label"] == "relevant" and r["deciders"] == {"claude-opus-5-5": "relevant", "claude-sonnet-5-5": "relevant"} for r in again)
+    assert len(list((w / "L3" / "calls").glob("*.decide.claude-sonnet-5-5.*"))) == len(again)
+    run("label.py", "judge", w / "pool.jsonl", w / "pairs.json", w / "data", w / "A", w / "L4", "--reverse")
+    back = {(r["question"], r["dataset"]): r for r in map(json.loads, open(w / "L4" / "labels.jsonl"))}
+    assert {k: r["decided_by"] for k, r in back.items()} == {(r["question"], r["dataset"]): r["decided_by"] for r in rows}
     run("label.py", "set", w / "pool.jsonl", cat, w / "sets" / "test-set", "--labels", w / "L0" / "labels.jsonl", w / "L1" / "labels.jsonl")
     r = subprocess.run([sys.executable, str(ROUND.parent.parent / "score.py"), "validate", "--sets", str(w / "sets")], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
@@ -191,6 +201,22 @@ def test_lookup_tools_stay_in_the_dataset(world):
     assert d.read_file("../../secret.txt") == "no such file"
     assert d.read_file("participants.tsv", "sub-02") == "id\tage\nsub-02\t30"
     assert d.list_files(contains="PART") == "participants.tsv"
+
+
+def test_reverse_numbers_the_conditions_last_to_first(tmp_path, monkeypatch):
+    (tmp_path / "judge.md").write_text("JUDGE")
+    seen = []
+
+    def ask(self, name, model, q, order, ds, only=None, extra=""):
+        seen.append(order)
+        return {i: {"answer": "met"} for i in order}
+    monkeypatch.setattr(label.Judge, "ask", ask)
+    q = {"id": "q", "conditions": [{"text": t, "level": l} for t, l in (("a", "core"), ("b", "secondary"), ("c", "core"), ("d", "secondary"))]}
+    cfg = {"effort": "medium", "judge": ["m1", "m2"], "decide": "m2"}
+    plain = label.Judge(tmp_path, tmp_path, tmp_path / "o1", cfg).pair(q, "ds1")
+    back = label.Judge(tmp_path, tmp_path, tmp_path / "o2", cfg, reverse=True).pair(q, "ds1")
+    assert seen == [[0, 2, 1, 3]] * 2 + [[2, 0, 3, 1]] * 2
+    assert plain == back and plain["answers"] == {str(n): "met" for n in range(1, 5)}     # answers stay under the conditions' own numbers
 
 
 def test_label_rule():

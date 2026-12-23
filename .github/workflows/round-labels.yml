@@ -1,14 +1,15 @@
 # Steps 8 and 12 of the paper-reuse round: the known-item check, the pooled judging, the depth check, the
 # check of the first model's rejections and the check with run B's prompt. Sealed like the questions; logs show counts.
-# retest, order and decider (22 Dec 2026) check the judges themselves on labelled pairs and change no label: round/README.md.
+# retest, order and decider (22 Dec 2026) check the judges themselves on labelled pairs and change no label; deep (23 Dec 2026)
+# judges a random sample of ranks 11 to 100 for the recall estimate: round/README.md.
 name: round-labels
 on:
   workflow_dispatch:
     inputs:
-      stage: {description: "What to judge", type: choice, options: [known, pool, depth, rejected, sensitivity, retest, order, decider], required: true}
+      stage: {description: "What to judge", type: choice, options: [known, pool, depth, rejected, sensitivity, retest, order, decider, deep], required: true}
       questions_run: {description: "Run id of round-questions", required: true}
       count: {description: "Questions from the top of the order", default: "180"}
-      engines_run: {description: "Run id with the sealed engine runs, artifact `runs` (pool, depth)"}
+      engines_run: {description: "Run id with the sealed engine runs, artifact `runs` (pool, depth, deep)"}
       labels_runs: {description: "Run ids of earlier round-labels runs, space-separated. For known: earlier known runs, whose labels are taken over"}
       continue_run: {description: "Run id of an earlier round-labels run of the same stage, finished or not: its labels and its kept dataset files are taken over"}
       seed: {description: "Merge commit of run A's prompts", required: true}
@@ -16,6 +17,7 @@ on:
       maxusd: {description: "Most one of the 8 shards may spend, in USD", default: "150"}
       depth_questions: {description: "depth: questions, the first in the seed's order (protocol: 20)", default: "20"}
       depth_ranks: {description: "depth: ranks judged (protocol: 11-30)", default: "11-30"}
+      deep_sizes: {description: "deep: pairs drawn per range of ranks, e.g. 11-20:326,21-30:242,31-50:347,51-100:585"}
 permissions:
   contents: read
   actions: read
@@ -48,6 +50,7 @@ jobs:
           TAG: ${{ inputs.cards_release }}
           DQ: ${{ inputs.depth_questions }}
           DR: ${{ inputs.depth_ranks }}
+          DS: ${{ inputs.deep_sizes }}
         shell: bash
         run: |
           get() { gh run download "$1" -R "$GITHUB_REPOSITORY" -n "$2" -D "dl/$1-$2"; $PR/round/seal.sh open "dl/$1-$2/$2.age" "$3"; }
@@ -67,7 +70,7 @@ jobs:
           fi
           $PR/round/seal.sh seal earlier labels-earlier.age
           mapfile -t have < <(find labels -name labels.jsonl 2>/dev/null)
-          if [ "$STAGE" = pool ] || [ "$STAGE" = depth ]; then get "$ERUN" runs runs; fi
+          if [ "$STAGE" = pool ] || [ "$STAGE" = depth ] || [ "$STAGE" = deep ]; then get "$ERUN" runs runs; fi
           L=(/usr/bin/python3 $PR/round/label.py)
           case $STAGE in
             known) "${L[@]}" known job/questions.jsonl job/catalogue.tsv job/pairs.json --labels "${have[@]}" ;;
@@ -76,6 +79,9 @@ jobs:
             rejected) "${L[@]}" sample job/pairs.json --labels "${have[@]}" --n 100 --seed "$SEED" --rejected ;;
             sensitivity|retest|order) "${L[@]}" sample job/pairs.json --labels "${have[@]}" --n 200 --seed "$SEED" ;;  # the same 200 pairs
             decider) "${L[@]}" sample job/pairs.json --labels "${have[@]}" --n 100000 --seed "$SEED" --decided ;;
+            deep)  # drawn from what had no label before; pairs that continue_run already judged are left out after the draw
+              mapfile -t before < <(find labels -name labels.jsonl -not -path 'labels/cont/*'); mapfile -t done < <(find labels/cont -name labels.jsonl 2>/dev/null)
+              /usr/bin/python3 $PR/round/deep.py draw job/questions.jsonl job/catalogue.tsv job/pairs.json --runs runs/*.jsonl --labels "${before[@]}" --sizes "$DS" --seed "$SEED" --done "${done[@]}" ;;
           esac | tee -a "$GITHUB_STEP_SUMMARY"
           $PR/round/seal.sh seal job job.age
       - uses: actions/upload-artifact@v4

@@ -72,3 +72,17 @@ questions give the number of datasets below rank 10 only to within a factor of a
 
 Why: the decider is the second judge's model, and in the pooled judging its label matched the second judge's in 109 of the
 122 pairs where it matched one of the two. All judges are of one model family; these checks do not test that.
+
+## Recall below the pool
+
+Added on 23 December 2026, before any score; exploratory, and in no digest. Engines return up to 100 results, but only their
+top 10 are judged. So recall@100 is the recall of the datasets known to be relevant: too high, and unfair to an engine with
+a relevant dataset at rank 11 to 100 that no engine had in its top 10.
+
+The stage `deep` of `round-labels` judges a random sample of the results at ranks 11 to 100 that have no label, drawn by the
+seed within ranges of ranks (`deep_sizes`). Give the known-item, pool and depth runs as `labels_runs`. `deep.py estimate`
+scales the sample's hits up and gives each engine's recall@100 with intervals, over all questions together and not as the mean
+per question, because a question has too few sampled pairs. It gives scores, so it is run only once scores may be computed.
+
+What it cannot show: relevant datasets in no engine's first 100. Where few pairs are relevant, wrong labels weigh more, so the
+sample's hits should also be checked by a person.

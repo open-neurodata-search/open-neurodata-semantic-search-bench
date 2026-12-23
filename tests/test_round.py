@@ -479,3 +479,46 @@ def test_files_are_fetched_once_and_a_shard_needs_its_part_only(tmp_path):
     cat.write_text("another catalogue\n")
     run("files.py", "missing", everything, cat, tmp_path / "store0", "0/3", ok=False)
 
+
+def test_deep_sample_estimates_recall(tmp_path):
+    """The draw leaves out labelled pairs and nests; a full sample gives the true recall; a part of it is right on average."""
+    import random
+    rng, w = random.Random(1), tmp_path
+    ids = [f"q{i}" for i in range(12)]
+    sets = [f"ds{n:06d}" for n in range(1, 121)]
+    (w / "cat.tsv").write_text("dataset\n" + "".join(d + "\n" for d in sets))
+    (w / "q.jsonl").write_text("".join(json.dumps({"id": q, "paper": f"p{i // 2}", "used": [sets[0]], "conditions": []}) + "\n" for i, q in enumerate(ids)))
+    order = {(e, q): rng.sample(sets, 100 if e else 15) for e in (0, 1) for q in ids}
+    for e in (0, 1):
+        (w / f"r{e}.jsonl").write_text("".join(json.dumps({"question": q, "ranking": [f"openneuro:{d}" for d in order[e, q]]}) + "\n" for q in ids))
+    truth = {(q, d): "relevant" if rng.random() < .15 else "not_relevant" for q in ids for d in sets}
+    row = lambda k: json.dumps({"question": k[0], "dataset": k[1], "label": truth[k], "decided_by": "x"}) + "\n"
+    pool = {(q, d) for (e, q), r in order.items() for d in r[:10]}
+    (w / "pool.jsonl").write_text("".join(map(row, sorted(pool))))
+    common = ["--runs", w / "r0.jsonl", w / "r1.jsonl", "--labels", w / "pool.jsonl"]
+
+    def sample(sizes, seed, *more):
+        run("deep.py", "draw", w / "q.jsonl", w / "cat.tsv", w / "p.json", *common, "--sizes", sizes, "--seed", seed, *more)
+        return {tuple(p) for p in json.loads((w / "p.json").read_text())}
+
+    def estimate(sizes, seed, ok=True):
+        run("deep.py", "estimate", w / "q.jsonl", w / "cat.tsv", w / "e.json", *common, "--sizes", sizes, "--seed", seed, "--deep", w / "deep.jsonl",
+            "--resamples", 50, ok=ok)
+        return json.loads((w / "e.json").read_text())["relevant"] if ok else None
+    every = sample("11-30:9999,31-100:9999", "s")
+    seen = {(q, d) for (e, q), r in order.items() for d in r}
+    assert every == seen - pool
+    small, large = sample("11-30:20,31-100:40", "s"), sample("11-30:40,31-100:80", "s")
+    assert len(small) == 60 and small < large and not small & pool
+    (w / "done.jsonl").write_text("".join(map(row, sorted(small))))
+    assert sample("11-30:40,31-100:80", "s", "--done", w / "done.jsonl") == large - small     # an unfinished run goes on with the same draw
+    (w / "deep.jsonl").write_text((w / "done.jsonl").read_text())
+    estimate("11-30:40,31-100:80", "s", ok=False)                    # drawn pairs without a label
+    (w / "deep.jsonl").write_text("".join(map(row, sorted(every))))
+    good = {k for k in seen if truth[k] == "relevant"} | {(q, sets[0]) for q in ids}
+    true = [sum(d in order[e, q] for q, d in good) / len(good) for e in (0, 1)]
+    full = estimate("11-30:9999,31-100:9999", "s")
+    assert [full["runs"][f"r{e}"]["recall_corrected"] for e in (0, 1)] == pytest.approx(true, abs=1e-3)
+    assert full["runs"]["r0"]["recall_of_known"] > true[0]           # the short list looks better than it is
+    part = [estimate("11-30:40,31-100:150", f"s{n}")["runs"]["r0"]["recall_corrected"] for n in range(25)]
+    assert abs(sum(part) / len(part) - true[0]) < .03

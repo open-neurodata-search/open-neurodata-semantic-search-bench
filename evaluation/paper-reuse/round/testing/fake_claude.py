@@ -4,7 +4,7 @@
 FAKE_BAD_FIRST=1: the first collect answer has a quote that is not in the paper, so the retry is exercised.
 FAKE_MODEL: the model the transcript claims, to test that another model stops the run. FAKE_REFUSED=1: a tool call was refused.
 FAKE_LIMIT=1: the plan's usage limit is reached.
-FAKE_DECLINE=<text>: the model refuses every COLLECT prompt with this text. FAKE_FALLBACK=1: another model then answers it.
+FAKE_DECLINE=<text>: the model refuses every COLLECT prompt with this text (or those that start with FAKE_DECLINE_IN). FAKE_FALLBACK=1: another model then answers it.
 """
 import json
 import os
@@ -23,7 +23,7 @@ if os.environ.get("FAKE_LIMIT"):
 
 
 decline = os.environ.get("FAKE_DECLINE")
-decline = bool(decline) and prompt.startswith("COLLECT") and decline in prompt
+decline = bool(decline) and prompt.startswith(os.environ.get("FAKE_DECLINE_IN", "COLLECT")) and decline in prompt
 if decline and not os.environ.get("FAKE_FALLBACK"):
     print(json.dumps({"type": "system", "subtype": "init", "model": model, "tools": []}))
     print(json.dumps({"type": "result", "is_error": True, "stop_reason": "refusal", "result": "API Error: can't help with this", "total_cost_usd": 0.01}))

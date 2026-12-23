@@ -4,7 +4,7 @@
     label.py pool   QUESTIONS CATALOGUE.tsv PAIRS.json --runs RUN.jsonl... [--ranks 1-10] [--labels LABELS.jsonl...]
                     [--questions N --seed S]
     label.py sample PAIRS.json --labels LABELS.jsonl... --n 200 --seed S [--rejected | --decided | --twice]
-    label.py judge  QUESTIONS PAIRS.json DATA PROMPTS OUT [--known | --both] [--reverse] [--deciders MODEL...] [--outside] [--shard K/N]
+    label.py judge  QUESTIONS PAIRS.json DATA PROMPTS OUT [--known | --both] [--reverse] [--deciders MODEL...] [--outside] [--refused-unsure] [--shard K/N]
     label.py set    QUESTIONS CATALOGUE.tsv SET_DIR --labels LABELS.jsonl...
 
 QUESTIONS: pool.jsonl from questions.py, or its first lines. --questions N takes N of them by the seed (depth check).
@@ -42,7 +42,7 @@ from threading import Lock
 import yaml
 
 import outside
-from agent import Agent, Halt, last_json
+from agent import Agent, Halt, Refused, last_json
 from files import of_shard
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -248,6 +248,10 @@ def cmd_judge(a):
     def safe(p):
         try:
             r = j.pair(qs[p[0]], p[1])
+        except Refused:
+            if not a.refused_unsure:
+                return None
+            r = j.row(qs[p[0]], p[1], "unsure", "refused", [], {})
         except Halt:
             return None
         with lock:
@@ -323,7 +327,7 @@ if __name__ == "__main__":
     s.add_argument("--decided", action="store_true", help="only pairs a decider settled")
     s.add_argument("--twice", action="store_true", help="only pairs two judges saw")
     s = add("judge", "questions", "pairs", "data", "prompts", "out")
-    s.add_argument("--known", action="store_true"); s.add_argument("--both", action="store_true"); s.add_argument("--shard", default="0/1")
+    s.add_argument("--known", action="store_true"); s.add_argument("--both", action="store_true"); s.add_argument("--refused-unsure", action="store_true"); s.add_argument("--shard", default="0/1")
     s.add_argument("--reverse", action="store_true", help="conditions numbered last to first within core and within secondary")
     s.add_argument("--outside", action="store_true", help="the outside judge alone (outside.yaml)")
     s.add_argument("--deciders", nargs="*", help="models that decide a disputed pair as well; the label stays the round's decider's")

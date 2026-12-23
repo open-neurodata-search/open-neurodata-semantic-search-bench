@@ -38,7 +38,8 @@ the builder's computer after the pooled judging, makes the page for these 100 la
 The files of the judged datasets are fetched once, by the job `files`, and kept sealed as artifacts for 90 days: re-runs of a judging
 shard read them from the run. They are kept in 8 parts, and judging shard K judges the pairs whose dataset is in part K, so it loads one
 part. To go on in a new run (more budget, or a run that never finished), give the earlier one as `continue_run`:
-its labels and files are taken over, and only pairs without a label are judged.
+its labels and files are taken over, and only pairs without a label are judged. For `pool`, `depth` and `deep` the answers of half-judged
+pairs are taken over too.
 
 A run that stops on the plan's usage limit is gone on with by the workflow `round-resume`: every half hour it re-runs the failed jobs of the
 run named in the repository variable `RESUME_RUN`, if one of them stopped on that limit. It starts no run and changes no cap.

@@ -173,14 +173,22 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -yq age
       - uses: actions/download-artifact@v4
         with: {name: job}
-      - name: Open the pairs, and what an earlier attempt finished
+      - name: Open the pairs, and what an earlier attempt or run finished
         env:
           AGE_KEY: ${{ secrets.AGE_KEY }}
+          CONT: ${{ inputs.continue_run }}
         run: |
           $PR/round/seal.sh open job.age work
           mkdir -p work/data && tar -C work/data -xzf work/cards.tar.gz && rm work/cards.tar.gz
           if [ "$GITHUB_RUN_ATTEMPT" -gt 1 ] && gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "labels-$SHARD" -D earlier; then
             $PR/round/seal.sh open "earlier/labels-$SHARD.age" work/out
+          elif [ -n "$CONT" ] && [[ " pool depth deep " == *" $STAGE "* ]] && gh run download "$CONT" -R "$GITHUB_REPOSITORY" -n "labels-$SHARD" -D earlier; then
+            # The labels came in through the job `pairs`. The answers of a pair that run left half judged are here: without them
+            # it starts again (run 51453552154). A dataset is in the same shard in every run. Not for the stages that repeat a judging.
+            $PR/round/seal.sh open "earlier/labels-$SHARD.age" before
+            mkdir -p work/out && if [ -d before/calls ]; then mv before/calls work/out/calls; fi
+            echo "answers kept from run $CONT: $(find work/out -name '*.jsonl' | wc -l)" | tee -a "$GITHUB_STEP_SUMMARY"
+            rm -rf before
           fi
       - name: Files and table of this shard's datasets, from its kept part
         env:
@@ -211,6 +219,7 @@ jobs:
           if [ "$STAGE" = known ]; then mode=(--known); fi
           if [ "$STAGE" = rejected ]; then mode=(--both); fi
           if [ "$STAGE" = order ]; then mode=(--reverse); fi
+          if [ "$STAGE" = deep ]; then mode=(--refused-unsure); fi  # a pair the model refuses three times must not hold up the sample
           if [ "$STAGE" = decider ]; then mode=(--deciders claude-sonnet-5-5); fi
           $PR/round/sandbox/run.sh "$hosts" work -- python3 /repo/round/label.py judge questions.jsonl pairs.json data \
             "/repo/round/instructions/$prompts" out "${mode[@]}" --shard "$SHARD/8" | tee -a "$GITHUB_STEP_SUMMARY"

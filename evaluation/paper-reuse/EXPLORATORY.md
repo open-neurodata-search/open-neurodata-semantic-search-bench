@@ -36,7 +36,7 @@ Judging runs in `round-labels`, computing in `round-analysis`.
 | `deep`, then `recall` | about 1,500 at ranks 11 to 100 | What is recall@100 once missed datasets are counted? | ready |
 | Other label sets | none new | Do the engines keep their order with the first judge's labels alone, with the second judge's where it judged, and with `unsure` counted as relevant or as not relevant? A used dataset stays relevant | ready |
 | `outside` | the 526 both judges saw and the 100 of `rejected` | Does a judge from another provider, OpenAI, give the same labels, and do the engines keep their order under them? | ready |
-| Intervals by paper | none new | Do the intervals change if the 173 papers are resampled instead of the 188 questions? With Holm's correction for BIDS-Eye against each of the two baselines | to write |
+| Intervals by paper | none new | Do the intervals change if the 173 papers are resampled instead of the 188 questions? With Holm's correction for BIDS-Eye against each of the two baselines, on nDCG@10 | ready |
 | Recall@10 | none new | The share of the known relevant datasets in the top 10, where every result is judged | ready |
 
 **Recall@100.** The protocol's recall@100 counts only datasets known to be relevant: used ones, and those that some engine had
@@ -69,3 +69,5 @@ a mistake, and OpenAI names no dated version of the model.
   dataset stays relevant in every label set. `rejected` had finished by then; the plan did not change because of it.
 - 23 December 2026, before digest 2 and any score: the judge from another provider moved from Open to Planned, with its code. By then
   `depth` had judged 497 of its 848 pairs; its counts were seen, and played no part in this.
+- 23 December 2026, before digest 2 and any score: code for the intervals by paper (`rescore`). Written down with it: the randomisation
+  test flips the signs of a paper's questions together, Holm's correction covers nDCG@10 only, and the intervals are not corrected.

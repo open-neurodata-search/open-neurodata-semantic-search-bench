@@ -55,6 +55,8 @@ Order: `round-instructions`, `round-questions`, `round-labels` (known), human ch
 
 ## Checks of the judges
 
+The plan, and what was known when it was made: [`EXPLORATORY.md`](../EXPLORATORY.md).
+
 Added on 22 December 2026, after the pooled judging and before any score. They are not part of the protocol, change no
 label and enter no digest. Each judges pairs again that already carry a label; the results are reported as exploratory.
 
@@ -82,7 +84,8 @@ a relevant dataset at rank 11 to 100 that no engine had in its top 10.
 The stage `deep` of `round-labels` judges a random sample of the results at ranks 11 to 100 that have no label, drawn by the
 seed within ranges of ranks (`deep_sizes`). Give the known-item, pool and depth runs as `labels_runs`. `deep.py estimate`
 scales the sample's hits up and gives each engine's recall@100 with intervals, over all questions together and not as the mean
-per question, because a question has too few sampled pairs. It gives scores, so it is run only once scores may be computed.
+per question, because a question has too few sampled pairs. It gives scores, so the workflow `round-analysis` (`recall`) runs it
+only on the labels of digest 2 and seals the result. The same workflow (`totals`) prints the totals the checks were planned with.
 
 What it cannot show: relevant datasets in no engine's first 100. Where few pairs are relevant, wrong labels weigh more, so the
 sample's hits should also be checked by a person.

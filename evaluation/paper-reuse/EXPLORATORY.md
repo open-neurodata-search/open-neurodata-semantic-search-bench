@@ -1,0 +1,59 @@
+# Analyses beyond the protocol
+
+Written on 23 December 2026. At this point the pooled judging is complete. The human labels are not
+finished, and digest 2 and all scores are still to come. `PROTOCOL.md` stays as it is: its headline scores, tests and checks are computed as written there. Everything
+in this file is reported as exploratory, next to them. The merge commit of this file dates the plan. A later change is a new
+commit and gets a line under Changes.
+
+## Why
+
+All judges are Claude models, one of them alone rejects most pairs, and only each engine's top 10 is judged. The analyses
+below ask how much the results depend on that.
+
+## What was known when this was written
+
+- **The builder opened the sealed pool labels on his own computer**, with an AI agent (Claude Code), to plan these checks.
+  The protocol allows him to decrypt the set. The agent computed totals; the builder was shown those and no single label.
+  No score of any engine was computed.
+- **The totals:** in the 122 disputed pairs where the deciding model's label matched one of the two judges, it matched the
+  second judge, which is the same model, in 109. Which answer was shown first made no detectable difference, nor did the length
+  of the card. The first judge is the more lenient one. In 96 of 188 questions the only relevant dataset known is a used one.
+- **The engines' result lists** were opened to count pairs. BIDS-Eye returns a median of 6 datasets, the two baselines 100.
+- **The person who makes the human labels, the builder, knew these totals** before finishing them.
+
+The stage `totals` of `round-analysis` computes the totals again in public, together with the simulations used for the sample
+sizes below. It draws its own random numbers, so simulated values can differ from this text in the last digit.
+
+## Planned
+
+Judging runs in `round-labels`, computing in `round-analysis`.
+
+| Analysis | Pairs | Question it answers | Code |
+|---|---|---|---|
+| `retest` | 200, those of `sensitivity` | How much do two runs of the same judging differ? | ready |
+| `order` | the same 200 | Does the order of the conditions change labels? Compared with `retest` | ready |
+| `decider` | all a decider settled | Does the first judge's model decide disputed pairs as the second judge's does? | ready |
+| `deep`, then `recall` | about 1,500 at ranks 11 to 100 | What is recall@100 once missed datasets are counted? | ready |
+| Other label sets | none new | Do the engines keep their order with the first judge's labels alone, with the second judge's where it judged, and with `unsure` counted as relevant or as not relevant? | to write |
+| Intervals by paper | none new | Do the intervals change if the 173 papers are resampled instead of the 188 questions? With Holm's correction for BIDS-Eye against each of the two baselines | to write |
+| Recall@10 | none new | The share of the known relevant datasets in the top 10, where every result is judged | to write |
+
+**Recall@100.** The protocol's recall@100 counts only datasets known to be relevant: used ones, and those that some engine had
+in its top 10. It is therefore likely too high, and it likely favours BIDS-Eye, whose short lists are almost fully judged. The
+report calls it "recall@100 of the known relevant datasets" and says this next to it. The main conclusion rests on nDCG@10.
+
+**Sample size of `deep`.** Simulated with assumed shares of relevant pairs, 1,500 pairs give recall@100 to within 6 to 9 points,
+2,500 to within 5 to 6. The sizes per range of ranks are written into this file after the depth check and before the stage
+starts. The builder checks the sample's hits by hand, since a few wrong labels weigh much where few pairs are relevant.
+
+## Open
+
+Not decided yet. Each is added above, with a date, before digest 2, or it isn't part of this plan.
+
+- 150 more human labels from a random draw: 100 pairs the first judge rejected alone, 25 disputed ones, 25 agreed ones.
+- A judge from a provider that is neither Anthropic nor Google (BIDS-Eye calls a Gemini model), on the pairs both judges saw and
+  the 100 pairs of `rejected`.
+
+## Changes
+
+None yet.

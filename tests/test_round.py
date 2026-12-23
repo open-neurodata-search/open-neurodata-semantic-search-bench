@@ -522,3 +522,28 @@ def test_deep_sample_estimates_recall(tmp_path):
     assert full["runs"]["r0"]["recall_of_known"] > true[0]           # the short list looks better than it is
     part = [estimate("11-30:40,31-100:150", f"s{n}")["runs"]["r0"]["recall_corrected"] for n in range(25)]
     assert abs(sum(part) / len(part) - true[0]) < .03
+
+
+def test_analysis_prints_totals_only(tmp_path):
+    w, names = tmp_path, ["first-engine", "second-engine"]
+    sets = [f"ds9{n:05d}" for n in range(1, 61)]      # ids that OpenNeuro does not have
+    qs = [{"id": f"q{i}", "paper": f"PMC900{i}", "sentence": "sleep EEG", "used": [sets[0]], "conditions": []} for i in range(8)]
+    (w / "q.jsonl").write_text("".join(json.dumps(q) + "\n" for q in qs))
+    (w / "cat.tsv").write_text("".join(d + "\n" for d in sets))
+    (w / "cards").mkdir()
+    for n, d in enumerate(sets):
+        (w / "cards" / f"{d}.md").write_text("x" * (n + 1))
+    for k, e in enumerate(names):
+        (w / f"{e}.jsonl").write_text("".join(json.dumps({"question": q["id"], "ranking": sets[k:][:50]}) + "\n" for q in qs))
+    row = lambda q, d, l, by, judges: json.dumps({"question": q, "dataset": d, "label": l, "decided_by": by, "judges": judges}) + "\n"
+    r, n = "relevant", "not_relevant"
+    (w / "known.jsonl").write_text("".join(row(q["id"], sets[0], r, "judges_agree", [r, r]) for q in qs))
+    (w / "pool.jsonl").write_text("".join(
+        row(q["id"], sets[1], r, "decider", [n, r]) + row(q["id"], sets[2], n, "first_judge_rejects", [n]) + row(q["id"], sets[3], r, "judges_agree", [r, r])
+        for q in qs))
+    out = {c: run("analysis.py", c, w / "q.jsonl", w / "cat.tsv", "--pool", w / "pool.jsonl", "--known", w / "known.jsonl", "--rounds", 5,
+                  "--runs", *(w / f"{e}.jsonl" for e in names), "--cards", w / "cards") for c in ("judges", "relevant", "depth", "recall")}
+    assert "{'second': 8}" in out["judges"] and "'second higher': 8" in out["judges"]
+    assert "8 questions from 8 papers" in out["relevant"] and "relevant, with used: mean 3.0" in out["relevant"]
+    assert "11-20: 80" in out["recall"]                                        # by best rank: 10 datasets for each of 8 questions
+    assert not any(e in text or "q1" in text for e in names for text in out.values())

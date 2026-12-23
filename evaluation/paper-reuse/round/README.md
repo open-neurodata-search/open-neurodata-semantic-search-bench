@@ -64,6 +64,7 @@ label and enter no digest. Each judges pairs again that already carry a label; t
 |---|---|---|---|
 | `retest` | the 200 of `sensitivity` | nothing | how much two runs of the same judging differ |
 | `order` | the same 200 | core conditions numbered last to first, then the secondary ones last to first | what the order of the conditions does, against `retest` |
+| `outside` | every pair two judges saw, and the 100 of `rejected` | an OpenAI model judges alone, with the same prompt and tools (`outside.py`, `outside.yaml`; needs the secret `OPENAI_API_KEY`) | whether labels and scores depend on the provider of the judges |
 | `decider` | every pair a decider settled | where the judges differ again, the first judge's model decides as well, from the same two answers | whether the decider sides with the judge of its own model |
 
 The depth check can also run wider than the protocol's 20 questions and ranks 11 to 30: the inputs `depth_questions` and
@@ -73,7 +74,7 @@ Why: the relevant datasets are spread unevenly over the questions (most have one
 questions give the number of datasets below rank 10 only to within a factor of about two.
 
 Why: the decider is the second judge's model, and in the pooled judging its label matched the second judge's in 109 of the
-122 pairs where it matched one of the two. All judges are of one model family; these checks do not test that.
+122 pairs where it matched one of the two. All judges of the round are of one model family; only `outside` tests what that does.
 
 ## Recall below the pool
 
@@ -86,6 +87,9 @@ seed within ranges of ranks (`deep_sizes`). Give the known-item, pool and depth 
 scales the sample's hits up and gives each engine's recall@100 with intervals, over all questions together and not as the mean
 per question, because a question has too few sampled pairs. It gives scores, so the workflow `round-analysis` (`recall`) runs it
 only on the labels of digest 2 and seals the result. The same workflow (`totals`) prints the totals the checks were planned with.
+
+`rescore.py` (`rescore` in `round-analysis`, after digest 2, sealed) gives recall@10 and scores every run again under other label
+sets: the first judge's labels, the second judge's where it judged, and `unsure` counted as relevant or as not relevant.
 
 What it cannot show: relevant datasets in no engine's first 100. Where few pairs are relevant, wrong labels weigh more, so the
 sample's hits should also be checked by a person.

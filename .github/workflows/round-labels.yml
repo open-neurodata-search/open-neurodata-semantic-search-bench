@@ -1,12 +1,13 @@
 # Steps 8 and 12 of the paper-reuse round: the known-item check, the pooled judging, the depth check, the
 # check of the first model's rejections and the check with run B's prompt. Sealed like the questions; logs show counts.
 # retest, order and decider (22 Dec 2026) check the judges themselves on labelled pairs and change no label; deep (23 Dec 2026)
-# judges a random sample of ranks 11 to 100 for the recall estimate: round/README.md.
+# judges a random sample of ranks 11 to 100 for the recall estimate; outside has a model of another provider judge the pairs two
+# judges saw, with labels_runs = the pool run and the rejected run: round/README.md.
 name: round-labels
 on:
   workflow_dispatch:
     inputs:
-      stage: {description: "What to judge", type: choice, options: [known, pool, depth, rejected, sensitivity, retest, order, decider, deep], required: true}
+      stage: {description: "What to judge", type: choice, options: [known, pool, depth, rejected, sensitivity, retest, order, decider, deep, outside], required: true}
       questions_run: {description: "Run id of round-questions", required: true}
       count: {description: "Questions from the top of the order", default: "180"}
       engines_run: {description: "Run id with the sealed engine runs, artifact `runs` (pool, depth, deep)"}
@@ -79,6 +80,7 @@ jobs:
             rejected) "${L[@]}" sample job/pairs.json --labels "${have[@]}" --n 100 --seed "$SEED" --rejected ;;
             sensitivity|retest|order) "${L[@]}" sample job/pairs.json --labels "${have[@]}" --n 200 --seed "$SEED" ;;  # the same 200 pairs
             decider) "${L[@]}" sample job/pairs.json --labels "${have[@]}" --n 100000 --seed "$SEED" --decided ;;
+            outside) "${L[@]}" sample job/pairs.json --labels "${have[@]}" --n 100000 --seed "$SEED" --twice ;;
             deep)  # drawn from what had no label before; pairs that continue_run already judged are left out after the draw
               mapfile -t before < <(find labels -name labels.jsonl -not -path 'labels/cont/*'); mapfile -t done < <(find labels/cont -name labels.jsonl 2>/dev/null)
               /usr/bin/python3 $PR/round/deep.py draw job/questions.jsonl job/catalogue.tsv job/pairs.json --runs runs/*.jsonl --labels "${before[@]}" --sizes "$DS" --seed "$SEED" --done "${done[@]}" ;;
@@ -196,18 +198,21 @@ jobs:
           /usr/bin/python3 $PR/round/files.py check work/pairs.json work/data "$SHARD/8"
       - name: Judge (sandboxed)
         env:
-          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          # each stage gets the key of its own provider only
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ inputs.stage != 'outside' && secrets.CLAUDE_CODE_OAUTH_TOKEN || '' }}
+          ANTHROPIC_API_KEY: ${{ inputs.stage != 'outside' && secrets.ANTHROPIC_API_KEY || '' }}
+          OPENAI_API_KEY: ${{ inputs.stage == 'outside' && secrets.OPENAI_API_KEY || '' }}
           MAXUSD: ${{ inputs.maxusd }}
         shell: bash
         run: |
-          prompts=A; mode=()
+          prompts=A; mode=(); hosts=agents
+          if [ "$STAGE" = outside ]; then mode=(--outside); hosts=openai; [ -n "$OPENAI_API_KEY" ] || { echo "the secret OPENAI_API_KEY is not set"; exit 1; }; fi
           if [ "$STAGE" = sensitivity ]; then prompts=B; fi
           if [ "$STAGE" = known ]; then mode=(--known); fi
           if [ "$STAGE" = rejected ]; then mode=(--both); fi
           if [ "$STAGE" = order ]; then mode=(--reverse); fi
           if [ "$STAGE" = decider ]; then mode=(--deciders claude-sonnet-5-5); fi
-          $PR/round/sandbox/run.sh agents work -- python3 /repo/round/label.py judge questions.jsonl pairs.json data \
+          $PR/round/sandbox/run.sh "$hosts" work -- python3 /repo/round/label.py judge questions.jsonl pairs.json data \
             "/repo/round/instructions/$prompts" out "${mode[@]}" --shard "$SHARD/8" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Seal
         if: always()

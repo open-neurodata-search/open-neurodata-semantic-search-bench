@@ -34,9 +34,10 @@ Judging runs in `round-labels`, computing in `round-analysis`.
 | `order` | the same 200 | Does the order of the conditions change labels? Compared with `retest` | ready |
 | `decider` | all a decider settled | Does the first judge's model decide disputed pairs as the second judge's does? | ready |
 | `deep`, then `recall` | about 1,500 at ranks 11 to 100 | What is recall@100 once missed datasets are counted? | ready |
-| Other label sets | none new | Do the engines keep their order with the first judge's labels alone, with the second judge's where it judged, and with `unsure` counted as relevant or as not relevant? | to write |
+| Other label sets | none new | Do the engines keep their order with the first judge's labels alone, with the second judge's where it judged, and with `unsure` counted as relevant or as not relevant? A used dataset stays relevant | ready |
+| `outside` | the 526 both judges saw and the 100 of `rejected` | Does a judge from another provider, OpenAI, give the same labels, and do the engines keep their order under them? | ready |
 | Intervals by paper | none new | Do the intervals change if the 173 papers are resampled instead of the 188 questions? With Holm's correction for BIDS-Eye against each of the two baselines | to write |
-| Recall@10 | none new | The share of the known relevant datasets in the top 10, where every result is judged | to write |
+| Recall@10 | none new | The share of the known relevant datasets in the top 10, where every result is judged | ready |
 
 **Recall@100.** The protocol's recall@100 counts only datasets known to be relevant: used ones, and those that some engine had
 in its top 10. It is therefore likely too high, and it likely favours BIDS-Eye, whose short lists are almost fully judged. The
@@ -51,9 +52,20 @@ starts. The builder checks the sample's hits by hand, since a few wrong labels w
 Not decided yet. Each is added above, with a date, before digest 2, or it isn't part of this plan.
 
 - 150 more human labels from a random draw: 100 pairs the first judge rejected alone, 25 disputed ones, 25 agreed ones.
-- A judge from a provider that is neither Anthropic nor Google (BIDS-Eye calls a Gemini model), on the pairs both judges saw and
-  the 100 pairs of `rejected`.
+
+## The judge from another provider
+
+The round's judges are Claude models, so a mistake or a preference they share does not show when they are compared with each
+other. `outside` gives the same prompt, cards and lookup tools to one OpenAI model (`round/outside.yaml`), which labels each pair
+alone. OpenAI rather than Google, because BIDS-Eye calls a Gemini model. The pairs hold every pooled label that is not a lone
+rejection by the first judge. Its labels do not replace the round's: `rescore` scores the runs under them as one more label set and
+reports how often they agree with the published ones. Limits: the questions were written by a Claude model, two providers can share
+a mistake, and OpenAI names no dated version of the model.
 
 ## Changes
 
-None yet.
+- 23 December 2026, before digest 2 and any score: code for the other label sets and recall@10 (`round/rescore.py`, `rescore` in
+  `round-analysis`). Written down with it: recall@10 takes the first 10 results as returned and is capped like recall@100. A used
+  dataset stays relevant in every label set. `rejected` had finished by then; the plan did not change because of it.
+- 23 December 2026, before digest 2 and any score: the judge from another provider moved from Open to Planned, with its code. By then
+  `depth` had judged 497 of its 848 pairs; its counts were seen, and played no part in this.

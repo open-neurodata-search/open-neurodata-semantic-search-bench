@@ -167,6 +167,16 @@ def test_labels_and_set(world):
     run("label.py", "judge", w / "pool.jsonl", w / "rej.json", w / "data", w / "A", w / "L2", "--both")
     both = [json.loads(l) for l in open(w / "L2" / "labels.jsonl")]
     assert len(both) == 2 and all(r["judges"] == ["not_relevant"] * 2 for r in both)
+    # checks of the judges: the pairs a decider settled, judged again with a second decider; and conditions last to first
+    run("label.py", "sample", w / "dec.json", "--labels", w / "L1" / "labels.jsonl", "--n", "100", "--seed", "s", "--decided")
+    assert {d for _, d in json.loads((w / "dec.json").read_text())} == {"ds000004"}
+    run("label.py", "judge", w / "pool.jsonl", w / "dec.json", w / "data", w / "A", w / "L3", "--deciders", "claude-sonnet-5-5", "claude-opus-5-5")
+    again = [json.loads(l) for l in open(w / "L3" / "labels.jsonl")]
+    assert all(r["label"] == "relevant" and r["deciders"] == {"claude-opus-5-5": "relevant", "claude-sonnet-5-5": "relevant"} for r in again)
+    assert len(list((w / "L3" / "calls").glob("*.decide.claude-sonnet-5-5.*"))) == len(again)
+    run("label.py", "judge", w / "pool.jsonl", w / "pairs.json", w / "data", w / "A", w / "L4", "--reverse")
+    back = {(r["question"], r["dataset"]): r for r in map(json.loads, open(w / "L4" / "labels.jsonl"))}
+    assert {k: r["decided_by"] for k, r in back.items()} == {(r["question"], r["dataset"]): r["decided_by"] for r in rows}
     run("label.py", "set", w / "pool.jsonl", cat, w / "sets" / "test-set", "--labels", w / "L0" / "labels.jsonl", w / "L1" / "labels.jsonl")
     r = subprocess.run([sys.executable, str(ROUND.parent.parent / "score.py"), "validate", "--sets", str(w / "sets")], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
@@ -191,6 +201,22 @@ def test_lookup_tools_stay_in_the_dataset(world):
     assert d.read_file("../../secret.txt") == "no such file"
     assert d.read_file("participants.tsv", "sub-02") == "id\tage\nsub-02\t30"
     assert d.list_files(contains="PART") == "participants.tsv"
+
+
+def test_reverse_numbers_the_conditions_last_to_first(tmp_path, monkeypatch):
+    (tmp_path / "judge.md").write_text("JUDGE")
+    seen = []
+
+    def ask(self, name, model, q, order, ds, only=None, extra=""):
+        seen.append(order)
+        return {i: {"answer": "met"} for i in order}
+    monkeypatch.setattr(label.Judge, "ask", ask)
+    q = {"id": "q", "conditions": [{"text": t, "level": l} for t, l in (("a", "core"), ("b", "secondary"), ("c", "core"), ("d", "secondary"))]}
+    cfg = {"effort": "medium", "judge": ["m1", "m2"], "decide": "m2"}
+    plain = label.Judge(tmp_path, tmp_path, tmp_path / "o1", cfg).pair(q, "ds1")
+    back = label.Judge(tmp_path, tmp_path, tmp_path / "o2", cfg, reverse=True).pair(q, "ds1")
+    assert seen == [[0, 2, 1, 3]] * 2 + [[2, 0, 3, 1]] * 2
+    assert plain == back and plain["answers"] == {str(n): "met" for n in range(1, 5)}     # answers stay under the conditions' own numbers
 
 
 def test_label_rule():
@@ -453,3 +479,71 @@ def test_files_are_fetched_once_and_a_shard_needs_its_part_only(tmp_path):
     cat.write_text("another catalogue\n")
     run("files.py", "missing", everything, cat, tmp_path / "store0", "0/3", ok=False)
 
+
+def test_deep_sample_estimates_recall(tmp_path):
+    """The draw leaves out labelled pairs and nests; a full sample gives the true recall; a part of it is right on average."""
+    import random
+    rng, w = random.Random(1), tmp_path
+    ids = [f"q{i}" for i in range(12)]
+    sets = [f"ds{n:06d}" for n in range(1, 121)]
+    (w / "cat.tsv").write_text("dataset\n" + "".join(d + "\n" for d in sets))
+    (w / "q.jsonl").write_text("".join(json.dumps({"id": q, "paper": f"p{i // 2}", "used": [sets[0]], "conditions": []}) + "\n" for i, q in enumerate(ids)))
+    order = {(e, q): rng.sample(sets, 100 if e else 15) for e in (0, 1) for q in ids}
+    for e in (0, 1):
+        (w / f"r{e}.jsonl").write_text("".join(json.dumps({"question": q, "ranking": [f"openneuro:{d}" for d in order[e, q]]}) + "\n" for q in ids))
+    truth = {(q, d): "relevant" if rng.random() < .15 else "not_relevant" for q in ids for d in sets}
+    row = lambda k: json.dumps({"question": k[0], "dataset": k[1], "label": truth[k], "decided_by": "x"}) + "\n"
+    pool = {(q, d) for (e, q), r in order.items() for d in r[:10]}
+    (w / "pool.jsonl").write_text("".join(map(row, sorted(pool))))
+    common = ["--runs", w / "r0.jsonl", w / "r1.jsonl", "--labels", w / "pool.jsonl"]
+
+    def sample(sizes, seed, *more):
+        run("deep.py", "draw", w / "q.jsonl", w / "cat.tsv", w / "p.json", *common, "--sizes", sizes, "--seed", seed, *more)
+        return {tuple(p) for p in json.loads((w / "p.json").read_text())}
+
+    def estimate(sizes, seed, ok=True):
+        run("deep.py", "estimate", w / "q.jsonl", w / "cat.tsv", w / "e.json", *common, "--sizes", sizes, "--seed", seed, "--deep", w / "deep.jsonl",
+            "--resamples", 50, ok=ok)
+        return json.loads((w / "e.json").read_text())["relevant"] if ok else None
+    every = sample("11-30:9999,31-100:9999", "s")
+    seen = {(q, d) for (e, q), r in order.items() for d in r}
+    assert every == seen - pool
+    small, large = sample("11-30:20,31-100:40", "s"), sample("11-30:40,31-100:80", "s")
+    assert len(small) == 60 and small < large and not small & pool
+    (w / "done.jsonl").write_text("".join(map(row, sorted(small))))
+    assert sample("11-30:40,31-100:80", "s", "--done", w / "done.jsonl") == large - small     # an unfinished run goes on with the same draw
+    (w / "deep.jsonl").write_text((w / "done.jsonl").read_text())
+    estimate("11-30:40,31-100:80", "s", ok=False)                    # drawn pairs without a label
+    (w / "deep.jsonl").write_text("".join(map(row, sorted(every))))
+    good = {k for k in seen if truth[k] == "relevant"} | {(q, sets[0]) for q in ids}
+    true = [sum(d in order[e, q] for q, d in good) / len(good) for e in (0, 1)]
+    full = estimate("11-30:9999,31-100:9999", "s")
+    assert [full["runs"][f"r{e}"]["recall_corrected"] for e in (0, 1)] == pytest.approx(true, abs=1e-3)
+    assert full["runs"]["r0"]["recall_of_known"] > true[0]           # the short list looks better than it is
+    part = [estimate("11-30:40,31-100:150", f"s{n}")["runs"]["r0"]["recall_corrected"] for n in range(25)]
+    assert abs(sum(part) / len(part) - true[0]) < .03
+
+
+def test_analysis_prints_totals_only(tmp_path):
+    w, names = tmp_path, ["first-engine", "second-engine"]
+    sets = [f"ds9{n:05d}" for n in range(1, 61)]      # ids that OpenNeuro does not have
+    qs = [{"id": f"q{i}", "paper": f"PMC900{i}", "sentence": "sleep EEG", "used": [sets[0]], "conditions": []} for i in range(8)]
+    (w / "q.jsonl").write_text("".join(json.dumps(q) + "\n" for q in qs))
+    (w / "cat.tsv").write_text("".join(d + "\n" for d in sets))
+    (w / "cards").mkdir()
+    for n, d in enumerate(sets):
+        (w / "cards" / f"{d}.md").write_text("x" * (n + 1))
+    for k, e in enumerate(names):
+        (w / f"{e}.jsonl").write_text("".join(json.dumps({"question": q["id"], "ranking": sets[k:][:50]}) + "\n" for q in qs))
+    row = lambda q, d, l, by, judges: json.dumps({"question": q, "dataset": d, "label": l, "decided_by": by, "judges": judges}) + "\n"
+    r, n = "relevant", "not_relevant"
+    (w / "known.jsonl").write_text("".join(row(q["id"], sets[0], r, "judges_agree", [r, r]) for q in qs))
+    (w / "pool.jsonl").write_text("".join(
+        row(q["id"], sets[1], r, "decider", [n, r]) + row(q["id"], sets[2], n, "first_judge_rejects", [n]) + row(q["id"], sets[3], r, "judges_agree", [r, r])
+        for q in qs))
+    out = {c: run("analysis.py", c, w / "q.jsonl", w / "cat.tsv", "--pool", w / "pool.jsonl", "--known", w / "known.jsonl", "--rounds", 5,
+                  "--runs", *(w / f"{e}.jsonl" for e in names), "--cards", w / "cards") for c in ("judges", "relevant", "depth", "recall")}
+    assert "{'second': 8}" in out["judges"] and "'second higher': 8" in out["judges"]
+    assert "8 questions from 8 papers" in out["relevant"] and "relevant, with used: mean 3.0" in out["relevant"]
+    assert "11-20: 80" in out["recall"]                                        # by best rank: 10 datasets for each of 8 questions
+    assert not any(e in text or "q1" in text for e in names for text in out.values())

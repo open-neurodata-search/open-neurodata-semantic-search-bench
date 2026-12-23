@@ -52,3 +52,40 @@ USD are what the calls would cost at API prices.
 
 Order: `round-instructions`, `round-questions`, `round-labels` (known), human check, `round-digests` (1), `round-engines`,
 `round-labels` (pool, depth, rejected, sensitivity), human labels, `round-digests` (2), `round-reveal`.
+
+## Checks of the judges
+
+The plan, and what was known when it was made: [`EXPLORATORY.md`](../EXPLORATORY.md).
+
+Added on 22 December 2026, after the pooled judging and before any score. They are not part of the protocol, change no
+label and enter no digest. Each judges pairs again that already carry a label; the results are reported as exploratory.
+
+| Stage of `round-labels` | Pairs | What differs | What it shows |
+|---|---|---|---|
+| `retest` | the 200 of `sensitivity` | nothing | how much two runs of the same judging differ |
+| `order` | the same 200 | core conditions numbered last to first, then the secondary ones last to first | what the order of the conditions does, against `retest` |
+| `decider` | every pair a decider settled | where the judges differ again, the first judge's model decides as well, from the same two answers | whether the decider sides with the judge of its own model |
+
+The depth check can also run wider than the protocol's 20 questions and ranks 11 to 30: the inputs `depth_questions` and
+`depth_ranks` of `round-labels`. The questions are the first in the seed's order, so a wider run holds the protocol's 20, and
+with the earlier depth run among `labels_runs` only the pairs without a label are judged. Digest 2 takes the protocol's run.
+Why: the relevant datasets are spread unevenly over the questions (most have one or two, a few have ten or more), so 20
+questions give the number of datasets below rank 10 only to within a factor of about two.
+
+Why: the decider is the second judge's model, and in the pooled judging its label matched the second judge's in 109 of the
+122 pairs where it matched one of the two. All judges are of one model family; these checks do not test that.
+
+## Recall below the pool
+
+Added on 23 December 2026, before any score; exploratory, and in no digest. Engines return up to 100 results, but only their
+top 10 are judged. So recall@100 is the recall of the datasets known to be relevant: too high, and unfair to an engine with
+a relevant dataset at rank 11 to 100 that no engine had in its top 10.
+
+The stage `deep` of `round-labels` judges a random sample of the results at ranks 11 to 100 that have no label, drawn by the
+seed within ranges of ranks (`deep_sizes`). Give the known-item, pool and depth runs as `labels_runs`. `deep.py estimate`
+scales the sample's hits up and gives each engine's recall@100 with intervals, over all questions together and not as the mean
+per question, because a question has too few sampled pairs. It gives scores, so the workflow `round-analysis` (`recall`) runs it
+only on the labels of digest 2 and seals the result. The same workflow (`totals`) prints the totals the checks were planned with.
+
+What it cannot show: relevant datasets in no engine's first 100. Where few pairs are relevant, wrong labels weigh more, so the
+sample's hits should also be checked by a person.

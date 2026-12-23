@@ -3,8 +3,8 @@
     label.py known  QUESTIONS CATALOGUE.tsv PAIRS.json [--labels LABELS.jsonl...]
     label.py pool   QUESTIONS CATALOGUE.tsv PAIRS.json --runs RUN.jsonl... [--ranks 1-10] [--labels LABELS.jsonl...]
                     [--questions N --seed S]
-    label.py sample PAIRS.json --labels LABELS.jsonl... --n 200 --seed S [--rejected]
-    label.py judge  QUESTIONS PAIRS.json DATA PROMPTS OUT [--known | --both] [--shard K/N]
+    label.py sample PAIRS.json --labels LABELS.jsonl... --n 200 --seed S [--rejected | --decided]
+    label.py judge  QUESTIONS PAIRS.json DATA PROMPTS OUT [--known | --both] [--reverse] [--deciders MODEL...] [--shard K/N]
     label.py set    QUESTIONS CATALOGUE.tsv SET_DIR --labels LABELS.jsonl...
 
 QUESTIONS: pool.jsonl from questions.py, or its first lines. --questions N takes N of them by the seed (depth check).
@@ -18,6 +18,13 @@ second model, which is not told the first one's answers. Where their labels diff
 they disagree on and those both could not tell. --both sends every pair to both (to check a sample of the first model's
 rejections, drawn with sample --rejected). The label follows from the answers by code. No call is told where a dataset came from. --known checks the
 datasets the authors used: both models answer every condition, none stops the judge.
+
+Checks of the judges themselves, added on 22 Dec 2026 after the pooled judging (README.md, Checks of the judges). They
+judge labelled pairs again and change no label. The same sample judged again as it was shows how much two runs of the
+same judging differ. --reverse numbers the core conditions last to first, then the secondary ones last to first: against
+the plain repeat, it shows what the order of the conditions does. --deciders: where the judges differ, each of these
+models decides as well, from the same two answers; the row's `deciders` holds each model's label (sample --decided draws
+the pairs a decider settled). It shows whether the decider sides with the judge of its own model.
 Writes OUT/labels.jsonl. Only counts are printed.
 """
 import argparse
@@ -89,8 +96,9 @@ def label(conditions, answers):
 
 
 class Judge:
-    def __init__(self, data, prompts, out, cfg, known=False, both=False):
+    def __init__(self, data, prompts, out, cfg, known=False, both=False, reverse=False, deciders=()):
         self.data, self.cfg, self.known, self.both = data, cfg, known, known or both
+        self.reverse, self.deciders = reverse, [m for m in deciders if m != cfg["decide"]]
         self.prompt = open(f"{prompts}/judge.md").read()
         self.agent = Agent(out, cfg["effort"])
 
@@ -116,7 +124,8 @@ class Judge:
 
     def pair(self, q, ds):
         conds = q["conditions"]
-        order = [i for i, c in enumerate(conds) if c["level"] == "core"] + [i for i, c in enumerate(conds) if c["level"] != "core"]
+        order = [i for i, c in enumerate(conds) if c["level"] == "core"][::-1 if self.reverse else 1] \
+            + [i for i, c in enumerate(conds) if c["level"] != "core"][::-1 if self.reverse else 1]
         name = f"{q['id']}.{ds}"
         raw, said, labels = [], [], []
         for n, m in enumerate(self.cfg["judge"], 1):
@@ -125,7 +134,7 @@ class Judge:
             labels.append(label(conds, said[-1]))
             if n == 1 and labels[0] == "not_relevant" and not self.both:
                 return self.row(q, ds, "not_relevant", "first_judge_rejects", labels, said[0])
-        final, how = {**said[1], **said[0]}, "judges_agree"
+        final, how, also = {**said[1], **said[0]}, "judges_agree", {}
         if labels[0] != labels[1]:
             # disputed: both answered and differ, or both could not tell. Answered by one only: that answer counts.
             disputed = [i for i in order if i in said[0] and i in said[1]
@@ -137,15 +146,24 @@ class Judge:
                 numbers = [order.index(i) + 1 for i in disputed]
                 shown = "\n".join(f"{x}: " + json.dumps([r[i] for i in disputed], ensure_ascii=False)
                                   for x, r in zip("AB", raw[::-1] if flip else raw))
-                d = self.ask(f"{name}.decide", self.cfg["decide"], q, order, ds, only=disputed,
-                             extra=f"\n\n{DECIDE}\n\nDISPUTED CONDITIONS: {numbers}\n\n{shown}")
-                for i in disputed:
-                    a = d.get(i, {}).get("answer")
-                    final[i] = a if a in ("met", "not_met") else "cant_tell"
+                base = dict(final)
+                for n, m in enumerate([self.cfg["decide"]] + self.deciders):     # the round's decider first: its answers make the label
+                    d = self.ask(f"{name}.decide" + (f".{m}" if n else ""), m, q, order, ds, only=disputed,
+                                 extra=f"\n\n{DECIDE}\n\nDISPUTED CONDITIONS: {numbers}\n\n{shown}")
+                    mine = dict(base)
+                    for i in disputed:
+                        a = d.get(i, {}).get("answer")
+                        mine[i] = a if a in ("met", "not_met") else "cant_tell"
+                    also[m] = label(conds, mine)
+                    if n == 0:
+                        final = mine
         lab = label(conds, final) if how != "judges_differ" else "unsure"
         if labels[0] == labels[1]:
             lab = labels[0]
-        return self.row(q, ds, lab, how, labels, final)
+        row = self.row(q, ds, lab, how, labels, final)
+        if self.deciders and how == "decider":
+            row["deciders"] = also
+        return row
 
     @staticmethod
     def row(q, ds, lab, how, labels, final):
@@ -194,7 +212,8 @@ def cmd_pool(a):
 
 def cmd_sample(a):
     have = pooled(a.labels)
-    pairs = draw([p for p, r in have.items() if not a.rejected or r["decided_by"] == "first_judge_rejects"], a.n, a.seed, key=" ".join)
+    by = "first_judge_rejects" if a.rejected else "decider" if a.decided else None
+    pairs = draw([p for p, r in have.items() if not by or r["decided_by"] == by], a.n, a.seed, key=" ".join)
     json.dump(pairs, open(a.pairs, "w"))
     print(len(pairs), "labelled pairs drawn")
 
@@ -206,7 +225,7 @@ def cmd_judge(a):
     missing = {ds for _, ds in pairs if not os.path.exists(f"{a.data}/cards/{ds}.md")}
     if missing:
         sys.exit(f"{len(missing)} datasets of this shard have no card")
-    j = Judge(a.data, a.prompts, a.out, yaml.safe_load(open(f"{HERE}/config.yaml")), a.known, a.both)
+    j = Judge(a.data, a.prompts, a.out, yaml.safe_load(open(f"{HERE}/config.yaml")), a.known, a.both, a.reverse, a.deciders or ())
     # labels.jsonl is written after every pair, so a shard that is cut off (time limit, cancelled) keeps what it
     # finished. Rows of an earlier attempt of this shard stay until their pair comes round again: its calls are kept,
     # so it gets the same row.
@@ -294,8 +313,11 @@ if __name__ == "__main__":
     s = add("sample", "pairs")
     s.add_argument("--labels", nargs="+", required=True); s.add_argument("--n", type=int, default=200); s.add_argument("--seed", required=True)
     s.add_argument("--rejected", action="store_true", help="only pairs the first model alone rejected")
+    s.add_argument("--decided", action="store_true", help="only pairs a decider settled")
     s = add("judge", "questions", "pairs", "data", "prompts", "out")
     s.add_argument("--known", action="store_true"); s.add_argument("--both", action="store_true"); s.add_argument("--shard", default="0/1")
+    s.add_argument("--reverse", action="store_true", help="conditions numbered last to first within core and within secondary")
+    s.add_argument("--deciders", nargs="*", help="models that decide a disputed pair as well; the label stays the round's decider's")
     s = add("set", "questions", "catalogue", "set_dir")
     s.add_argument("--labels", nargs="+", required=True)
     a = ap.parse_args()

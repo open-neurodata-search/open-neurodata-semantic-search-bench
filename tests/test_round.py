@@ -190,6 +190,35 @@ def test_a_refused_lookup_stops_the_run(world):
     assert "refused" in out
 
 
+def test_a_refused_pair_does_not_hold_up_the_sample(world):
+    """With --refused-unsure (stage deep) it gets a row and the run ends well; without it the pair stays open. No fourth try either way."""
+    _, pool = questions(world)
+    good, blocked = (f"ds00000{n}" for n in (2, 5))
+    (world / "p.json").write_text(json.dumps([[pool[0]["id"], good], [pool[0]["id"], blocked]]))
+    args = ("label.py", "judge", world / "pool.jsonl", world / "p.json", world / "data", world / "A", world / "L")
+    env = {"FAKE_DECLINE": f"THE DATASET: {blocked}", "FAKE_DECLINE_IN": "JUDGE"}
+    assert "1 of 2 pairs labelled" in run(*args, ok=False, **env)
+    out = run(*args, "--refused-unsure")                                     # the model would answer now, but its three tries are kept
+    assert "2 of 2 pairs labelled" in out and "'refused': 1" in out and "0 calls made" in out
+    rows = {r["dataset"]: r for r in map(json.loads, open(world / "L" / "labels.jsonl"))}
+    assert (rows[blocked]["label"], rows[blocked]["decided_by"], rows[blocked]["judges"]) == ("unsure", "refused", [])
+    assert rows[good]["label"] == "relevant"
+
+
+def test_a_new_run_goes_on_with_a_half_judged_pair(world):
+    """What round-labels does with continue_run: only the folder calls/ is taken over, and just the open pair's calls are read and counted."""
+    _, pool = questions(world)
+    pairs = [[pool[0]["id"], f"ds00000{n}"] for n in (3, 4)]                  # one call, then a disputed pair with three
+    (world / "p.json").write_text(json.dumps(pairs))
+    args = ("label.py", "judge", world / "pool.jsonl", world / "p.json", world / "data", world / "A")
+    out = run(*args, world / "L", ok=False, MAXUSD="0.025", PAR="1")
+    assert "1 of 2 pairs labelled" in out and "3 calls made" in out and "budget" in out
+    (world / "p.json").write_text(json.dumps(pairs[1:]))
+    shutil.copytree(world / "L" / "calls", world / "N" / "calls")
+    out = run(*args, world / "N", MAXUSD="0.025", PAR="1")
+    assert "1 of 1 pairs labelled" in out and "1 calls made, 2 reused" in out and "$0.03" in out
+
+
 def test_lookup_tools_stay_in_the_dataset(world):
     import lookup
     (world / "data" / "mirror" / "ds000001").mkdir(parents=True)
@@ -539,6 +568,11 @@ def test_deep_sample_estimates_recall(tmp_path):
     assert len(small) == 60 and small < large and not small & pool
     (w / "done.jsonl").write_text("".join(map(row, sorted(small))))
     assert sample("11-30:40,31-100:80", "s", "--done", w / "done.jsonl") == large - small     # an unfinished run goes on with the same draw
+    draw = ("deep.py", "draw", w / "q.jsonl", w / "cat.tsv", w / "p.json", *common, "--sizes", "11-30:40,31-100:80", "--done", w / "done.jsonl", "--seed")
+    assert "not in this draw" in failing(*draw, "another seed")
+    (w / "done.jsonl").write_text("".join(map(row, sorted(small) + sorted(small)[:1])))
+    assert "labelled twice" in failing(*draw, "s")
+    (w / "done.jsonl").write_text("".join(map(row, sorted(small))))
     (w / "deep.jsonl").write_text((w / "done.jsonl").read_text())
     estimate("11-30:40,31-100:80", "s", ok=False)                    # drawn pairs without a label
     (w / "deep.jsonl").write_text("".join(map(row, sorted(every))))
@@ -547,7 +581,10 @@ def test_deep_sample_estimates_recall(tmp_path):
     full = estimate("11-30:9999,31-100:9999", "s")
     assert [full["runs"][f"r{e}"]["recall_corrected"] for e in (0, 1)] == pytest.approx(true, abs=1e-3)
     assert full["runs"]["r0"]["recall_of_known"] > true[0]           # the short list looks better than it is
-    part = [estimate("11-30:40,31-100:150", f"s{n}")["runs"]["r0"]["recall_corrected"] for n in range(25)]
+    part = []
+    for n in range(25):
+        (w / "deep.jsonl").write_text("".join(map(row, sorted(sample("11-30:40,31-100:150", f"s{n}")))))
+        part.append(estimate("11-30:40,31-100:150", f"s{n}")["runs"]["r0"]["recall_corrected"])
     assert abs(sum(part) / len(part) - true[0]) < .03
 
 

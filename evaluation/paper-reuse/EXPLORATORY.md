@@ -45,7 +45,7 @@ report calls it "recall@100 of the known relevant datasets" and says this next t
 
 **Sample size of `deep`.** Simulated with assumed shares of relevant pairs, 1,500 pairs give recall@100 to within 6 to 9 points,
 2,500 to within 5 to 6. The sizes per range of ranks are written into this file after the depth check and before the stage
-starts. The builder checks the sample's hits by hand, since a few wrong labels weigh much where few pairs are relevant.
+starts: 326 pairs at ranks 11 to 20, 242 at 21 to 30, 347 at 31 to 50, 585 at 51 to 100, 1,500 in all (24 December 2026). The builder checks the sample's hits by hand, since a few wrong labels weigh much where few pairs are relevant.
 
 ## Open
 
@@ -71,3 +71,9 @@ a mistake, and OpenAI names no dated version of the model.
   `depth` had judged 497 of its 848 pairs; its counts were seen, and played no part in this.
 - 23 December 2026, before digest 2 and any score: code for the intervals by paper (`rescore`). Written down with it: the randomisation
   test flips the signs of a paper's questions together, Holm's correction covers nDCG@10 only, and the intervals are not corrected.
+- 24 December 2026, before digest 2 and any score: the sizes of `deep`. In the finished depth check 11 of 434 pairs at ranks 11 to 20 and
+  5 of 414 at 21 to 30 were relevant or partially relevant. That is close to the middle case of the simulation (2.5% and 1.5%), so its sizes are
+  used; the shares below rank 30 are still assumed. The draw leaves out every pair with a label, those of the depth check included.
+- 24 December 2026, with it: a pair a judge's model refuses three times counts as `unsure` in `deep`, so as not relevant, and the number of such pairs
+  is reported. Without this one refusal would keep the sample from being finished. Seen before: the model's safeguards blocked prompts with one
+  fMRI dataset in the depth check and in a follow-up run of it. The protocol's stages are unchanged.

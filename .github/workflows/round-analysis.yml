@@ -4,18 +4,20 @@
 #            of the depth check and of recall@100. Prints totals; nothing per engine, question or dataset.
 #   recall   round/deep.py estimate: each engine's recall@100 corrected for missed datasets. These are scores, so it needs
 #            digest 2, takes the labels that digest holds, and leaves its result sealed. The log shows counts.
+#   rescore  round/rescore.py: recall@10, and all scores again under other label sets. Scores too: needs both digests, sealed.
 name: round-analysis
 on:
   workflow_dispatch:
     inputs:
-      analysis: {description: "What to compute", type: choice, options: [totals, recall], required: true}
+      analysis: {description: "What to compute", type: choice, options: [totals, recall, rescore], required: true}
       questions_run: {description: "Run id of round-questions", required: true}
       count: {description: "Questions from the top of the order", required: true}
       engines_run: {description: "Run id of round-engines", required: true}
       cards_release: {description: "Tag of the published cards release", required: true}
       known_run: {description: "totals: run id of round-labels, stage known (the last one holds all)"}
       pool_run: {description: "totals: run id of round-labels, stage pool"}
-      digest2_run: {description: "recall: run id of digest 2"}
+      digest2_run: {description: "recall, rescore: run id of digest 2"}
+      digest1_run: {description: "rescore: run id of digest 1"}
       deep_run: {description: "recall: run id of round-labels, stage deep"}
       deep_sizes: {description: "recall: the deep_sizes that run was started with"}
       seed: {description: "recall: merge commit of run A's prompts, as given to that run"}
@@ -44,6 +46,7 @@ jobs:
       TAG: ${{ inputs.cards_release }}
       KNOWN: ${{ inputs.known_run }}
       POOL: ${{ inputs.pool_run }}
+      D1: ${{ inputs.digest1_run }}
       D2: ${{ inputs.digest2_run }}
       DEEP: ${{ inputs.deep_run }}
       SIZES: ${{ inputs.deep_sizes }}
@@ -57,7 +60,13 @@ jobs:
         run: |
           get() { gh run download "$1" -R "$GITHUB_REPOSITORY" -n "$2" -D "dl/$1-$2"; $PR/round/seal.sh open "dl/$1-$2/$2.age" "$3"; }
           need() { for x in "$@"; do [ -n "${!x}" ] || { echo "input missing for $WHAT: $x"; exit 1; }; done; }
-          if [ "$WHAT" = totals ]; then need KNOWN POOL; else need D2 DEEP SIZES SEED; fi
+          case $WHAT in totals) need KNOWN POOL ;; recall) need D2 DEEP SIZES SEED ;; rescore) need D1 D2 ;; esac
+          if [ "$WHAT" = rescore ]; then   # the bundle as round-reveal builds it; rescore.py checks both digests and the runs
+            mkdir bundle
+            $PR/round/open_digest.sh 1 "$D1" bundle/one; $PR/round/open_digest.sh 2 "$D2" bundle/two
+            mv digest-1.txt digest-2.txt bundle/; get "$ERUN" runs bundle/runs
+            exit 0
+          fi
           get "$QRUN" pool q && head -n "$COUNT" q/pool.jsonl > questions.jsonl
           get "$ERUN" runs runs
           gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p catalogue.tsv -p cards.tar.gz -p SHA256SUMS
@@ -86,9 +95,15 @@ jobs:
           /usr/bin/python3 $PR/round/deep.py estimate questions.jsonl catalogue.tsv recall/recall.json --runs runs/*.jsonl \
             --labels two/known_labels.jsonl two/pool_labels.jsonl two/checks/depth.jsonl --deep deep/labels.jsonl --sizes "$SIZES" --seed "$SEED" | tee -a "$GITHUB_STEP_SUMMARY"
           $PR/round/seal.sh seal recall recall.age | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Recall@10 and other label sets, sealed
+        if: inputs.analysis == 'rescore'
+        run: |
+          mkdir rescore
+          /usr/bin/python3 $PR/round/rescore.py bundle rescore/rescore.json --coverage $PR/coverage.yaml | tee -a "$GITHUB_STEP_SUMMARY"
+          $PR/round/seal.sh seal rescore rescore.age | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/attest-build-provenance@v2
-        if: inputs.analysis == 'recall'
-        with: {subject-path: recall.age}
+        if: inputs.analysis != 'totals'
+        with: {subject-path: "${{ inputs.analysis }}.age"}
       - uses: actions/upload-artifact@v4
-        if: inputs.analysis == 'recall'
-        with: {name: recall, path: recall.age, retention-days: 90}
+        if: inputs.analysis != 'totals'
+        with: {name: "${{ inputs.analysis }}", path: "${{ inputs.analysis }}.age", retention-days: 90}

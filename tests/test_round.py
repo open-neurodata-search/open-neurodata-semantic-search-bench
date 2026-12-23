@@ -327,8 +327,21 @@ def test_hashes_engines_and_reveal(world):
     assert "coverage_sha256" not in json.loads((w / "out" / "scores" / "bm25.summary.json").read_text())["receipt"]
     assert summary["receipt"]["paper_groups"] is False and all("paper_groups" not in b for b in summary["breakdowns"].values())
 
+    # the same scores again, and under other label sets
+    out = run("rescore.py", b, w / "rescored.json", "--coverage", cov)
+    again = json.loads((w / "rescored.json").read_text())
+    assert "0." not in out and "bm25" not in out and "as_published 0" in out
+    pub = again["as_published"]
+    assert {m: v for m, v in pub["differences"]["BIDS-Eye minus bm25"].items() if "at_10" not in m} == rep["comparisons"]["BIDS-Eye minus bm25"]
+    for n in ("BIDS-Eye", "bm25"):
+        shown = json.loads((w / "out" / "scores" / f"{n}.summary.json").read_text())["sets"][the_set.name]
+        assert {m: pub["runs"][n][m] for m in shown} == shown and 0 <= pub["runs"][n]["recall_at_10"]["mean"] <= 1
+    split = [r for r in rows if r["judges"][0] != r["label"]]
+    assert sum(again["first_judge"]["labels_changed"].values()) == len(split)
+
     f = b / "runs" / "bm25.jsonl"
     f.write_text(f.read_text() + "\n")
+    assert "not the ones digest 2 names" in failing("rescore.py", b, w / "no.json") and not (w / "no.json").exists()
     assert "not the ones digest 2 names" in failing(*args)
     a = next((b / "two" / "sets").rglob("answers.tsv"))
     a.write_text(a.read_text().replace("not_relevant", "relevant"))
@@ -547,3 +560,26 @@ def test_analysis_prints_totals_only(tmp_path):
     assert "8 questions from 8 papers" in out["relevant"] and "relevant, with used: mean 3.0" in out["relevant"]
     assert "11-20: 80" in out["recall"]                                        # by best rank: 10 datasets for each of 8 questions
     assert not any(e in text or "q1" in text for e in names for text in out.values())
+
+
+def test_other_label_sets_and_recall_at_10():
+    """Run apart: importing rescore adds its metrics to score.py's list."""
+    code = """
+import rescore, score
+from rescore import relabel, with_labels
+S = rescore.SETS
+row = lambda label, *judges: [relabel(s, label, judges) for s in S]
+assert row("not_relevant", "not_relevant") == ["not_relevant"] * 5                       # the first judge alone rejected it
+assert row("relevant", "partially_relevant", "relevant") == ["relevant", "partially_relevant", "relevant", "relevant", "relevant"]
+assert row("unsure", "unsure", "not_relevant") == ["unsure", "unsure", "not_relevant", "relevant", "not_relevant"]
+d = [f"a:d{n}" for n in range(30)]
+q = score.Question("q", {"used": ["d0"]}, {d[0]: "relevant", d[1]: "unsure", d[11]: "relevant", d[3]: "partially_relevant"})
+qs = score.QuestionSet("s", {"archive": "a", "unlisted": "unjudged"}, set(d), {"q": q})
+pool = {("q", x): {"label": l, "judges": [l, l]} for x, l in (("d1", "unsure"), ("d11", "relevant"), ("d3", "partially_relevant"))}
+new, changed = with_labels(qs, "unsure_relevant", pool)
+assert new.questions["q"].labels[d[1]] == "relevant" and changed == {"unsure to relevant": 1} and q.labels[d[1]] == "unsure"
+s = score.score_run({("s", "q"): d}, {"s": qs}, 10, 100)[0]
+assert s.recall_at_10 == 1 / 2 and s.recall_at_10_lenient == 2 / 3 and s.recall == 1    # the relevant one at rank 12 is not in the top 10
+"""
+    r = subprocess.run([sys.executable, "-c", code], cwd=ROUND, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr

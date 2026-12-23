@@ -34,9 +34,9 @@ Judging runs in `round-labels`, computing in `round-analysis`.
 | `order` | the same 200 | Does the order of the conditions change labels? Compared with `retest` | ready |
 | `decider` | all a decider settled | Does the first judge's model decide disputed pairs as the second judge's does? | ready |
 | `deep`, then `recall` | about 1,500 at ranks 11 to 100 | What is recall@100 once missed datasets are counted? | ready |
-| Other label sets | none new | Do the engines keep their order with the first judge's labels alone, with the second judge's where it judged, and with `unsure` counted as relevant or as not relevant? | to write |
+| Other label sets | none new | Do the engines keep their order with the first judge's labels alone, with the second judge's where it judged, and with `unsure` counted as relevant or as not relevant? A used dataset stays relevant | ready |
 | Intervals by paper | none new | Do the intervals change if the 173 papers are resampled instead of the 188 questions? With Holm's correction for BIDS-Eye against each of the two baselines | to write |
-| Recall@10 | none new | The share of the known relevant datasets in the top 10, where every result is judged | to write |
+| Recall@10 | none new | The share of the known relevant datasets in the top 10, where every result is judged | ready |
 
 **Recall@100.** The protocol's recall@100 counts only datasets known to be relevant: used ones, and those that some engine had
 in its top 10. It is therefore likely too high, and it likely favours BIDS-Eye, whose short lists are almost fully judged. The
@@ -56,4 +56,6 @@ Not decided yet. Each is added above, with a date, before digest 2, or it isn't 
 
 ## Changes
 
-None yet.
+- 23 December 2026, before digest 2 and any score: code for the other label sets and recall@10 (`round/rescore.py`, `rescore` in
+  `round-analysis`). Written down with it: recall@10 takes the first 10 results as returned and is capped like recall@100. A used
+  dataset stays relevant in every label set. `rejected` had finished by then; the plan did not change because of it.

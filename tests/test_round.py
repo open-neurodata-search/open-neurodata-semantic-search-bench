@@ -336,6 +336,16 @@ def test_hashes_engines_and_reveal(world):
     for n in ("BIDS-Eye", "bm25"):
         shown = json.loads((w / "out" / "scores" / f"{n}.summary.json").read_text())["sets"][the_set.name]
         assert {m: pub["runs"][n][m] for m in shown} == shown and 0 <= pub["runs"][n]["recall_at_10"]["mean"] <= 1
+    # a judge of another provider: it rejects one pair that two judges accepted, and is missing for none
+    twice = [r for r in rows if len(r["judges"]) == 2]
+    theirs = [{**r, "label": "not_relevant" if n == 0 else r["label"]} for n, r in enumerate(twice)]
+    (w / "outside.jsonl").write_text("".join(json.dumps(r) + "\n" for r in theirs))
+    run("rescore.py", b, w / "with.json", "--coverage", cov, "--outside", w / "outside.jsonl")
+    more = json.loads((w / "with.json").read_text())
+    assert more["outside_judge"]["labels_changed"] == {f"{twice[0]['label']} to not_relevant": 1} and more["as_published"] == pub
+    assert more["outside_agreement"]["all"]["n"] == len(twice)
+    (w / "outside.jsonl").write_text("".join(json.dumps(r) + "\n" for r in theirs[1:]))
+    assert "has not judged every pair" in failing("rescore.py", b, w / "no.json", "--outside", w / "outside.jsonl")
     split = [r for r in rows if r["judges"][0] != r["label"]]
     assert sum(again["first_judge"]["labels_changed"].values()) == len(split)
 
@@ -583,3 +593,62 @@ assert s.recall_at_10 == 1 / 2 and s.recall_at_10_lenient == 2 / 3 and s.recall 
 """
     r = subprocess.run([sys.executable, "-c", code], cwd=ROUND, capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
+
+
+@pytest.fixture
+def openai_like():
+    """A local stand-in for the Responses API: asks for the table first, then answers from what it was given."""
+    import http.server
+    import threading
+    seen = []
+
+    class H(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            seen.append((self.headers["Authorization"], body))
+            usage = {"input_tokens": 1000, "input_tokens_details": {"cached_tokens": 500}, "output_tokens": 100}
+            code, last = 200, body["input"][-1]
+            if self.headers["Authorization"] == "Bearer empty":
+                code, r = 429, {"error": {"code": "insufficient_quota"}}
+            elif last.get("type") != "function_call_output":
+                r = {"status": "completed", "usage": usage, "output": [
+                    {"type": "reasoning", "id": "rs", "encrypted_content": "x", "summary": []},
+                    {"type": "function_call", "call_id": "c1", "name": "query_table", "arguments": json.dumps({"sql": "select value from meta where field='verdict'"})},
+                    {"type": "function_call", "call_id": "c2", "name": "list_files", "arguments": json.dumps({"prefix": None, "contains": None})}]}
+            else:
+                got = body["input"][-2]["output"]
+                r = {"status": "completed", "usage": usage, "output": [{"type": "message", "content": [{"type": "output_text", "text": json.dumps(
+                    {"conditions": [{"condition": n, "answer": "not_met" if got == "no" else "met"} for n in (1, 2)]})}]}]}
+            self.send_response(code)
+            self.end_headers()
+            self.wfile.write(json.dumps(r).encode())
+
+        def log_message(self, *_):
+            pass
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield {"OUTSIDE_URL": f"http://127.0.0.1:{server.server_port}/", "OPENAI_API_KEY": "k", "NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"}, seen
+    server.shutdown()
+
+
+def test_outside_judge(world, openai_like):
+    env, seen = openai_like
+    _, pool = questions(world)
+    w = world
+    pairs = [[q["id"], f"ds00000{n}"] for q in pool for n in (3, 4)]                # the table says no for the third, split for the fourth
+    (w / "p.json").write_text(json.dumps(pairs))
+    args = ("label.py", "judge", w / "pool.jsonl", w / "p.json", w / "data", w / "A")
+    out = run(*args, w / "O", "--outside", **env)
+    rows = [json.loads(l) for l in open(w / "O" / "labels.jsonl")]
+    assert {(r["dataset"][-1], r["label"], r["decided_by"]) for r in rows} == {("3", "not_relevant", "outside_judge"), ("4", "relevant", "outside_judge")}
+    assert "4 calls made" in out and "8 lookups" in out
+    first, second = seen[0][1], next(b for _, b in seen if len(b["input"]) > 1)
+    assert first["store"] is False and first["model"] == "gpt-6.2-sol" and [t["name"] for t in first["tools"]] == ["query_table", "list_files", "read_file"]
+    assert all(t["strict"] and t["parameters"]["required"] == list(t["parameters"]["properties"]) for t in first["tools"])
+    assert first["input"][0]["content"].startswith("JUDGE") and [x.get("type") for x in second["input"]] == [
+        None, "reasoning", "function_call", "function_call", "function_call_output", "function_call_output"]
+    n = len(seen)
+    assert "4 reused" in run(*args, w / "O", "--outside", **env) and len(seen) == n        # finished calls are not paid for again
+    assert "budget of $0.00 reached" in run(*args, w / "O2", "--outside", ok=False, MAXUSD="0.001", PAR="1", **env)
+    assert "no credit left" in run(*args, w / "O3", "--outside", ok=False, **{**env, "OPENAI_API_KEY": "empty"})
+    assert not any("k" == json.loads(l).get("key") or "Bearer" in l for f in (w / "O" / "calls").glob("*") for l in open(f))

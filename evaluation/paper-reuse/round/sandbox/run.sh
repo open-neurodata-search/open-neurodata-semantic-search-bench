@@ -5,7 +5,7 @@
 # evaluation/paper-reuse is mounted read-only at /repo, WORK_DIR read-write at /work, where the step starts.
 # The proxy log goes to a new folder in WORK_DIR/proxy/. Before the step, a self-test asks for hosts that must be refused; the step does
 # not start unless each request failed and the proxy log shows the refusal.
-# Passed on if set: CLAUDE_CODE_OAUTH_TOKEN, ANTHROPIC_API_KEY (used instead of the token), MAXUSD, PAR, CLAUDE_BIN. IMAGE names a prebuilt image (tests).
+# Passed on if set: CLAUDE_CODE_OAUTH_TOKEN, ANTHROPIC_API_KEY (used instead of the token), OPENAI_API_KEY (outside judge), MAXUSD, PAR, CLAUDE_BIN. IMAGE names a prebuilt image (tests).
 set -eu
 ALLOW=$1; WORK=$(realpath "$2"); shift 3
 HERE=$(cd "$(dirname "$0")" && pwd); REPO=$(cd "$HERE/../.." && pwd); PROXY_DIR=$REPO/metadata_table/sandbox
@@ -23,12 +23,12 @@ docker run -d --name $N-proxy --network bridge -v "$LOG:/log" \
 docker network connect $N $N-proxy
 sleep 2
 P=http://$N-proxy:8888
-for k in CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY; do eval "[ -n \"\${$k:-}\" ]" || unset $k; done  # a secret that is not set arrives empty
+for k in CLAUDE_CODE_OAUTH_TOKEN ANTHROPIC_API_KEY OPENAI_API_KEY; do eval "[ -n \"\${$k:-}\" ]" || unset $k; done  # a secret that is not set arrives empty
 inside() {
   docker run --rm -i --network $N --user "$(id -u):$(id -g)" --cap-drop ALL --security-opt no-new-privileges \
     -e HOME=/tmp -e HTTPS_PROXY=$P -e https_proxy=$P -e HTTP_PROXY=$P -e http_proxy=$P \
     -e CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 -e DISABLE_AUTOUPDATER=1 -e PYTHONDONTWRITEBYTECODE=1 \
-    -e CLAUDE_CODE_OAUTH_TOKEN -e ANTHROPIC_API_KEY -e MAXUSD -e PAR -e CLAUDE_BIN -v "$REPO:/repo:ro" -v "$WORK:/work" -w /work "$IMAGE" "$@"
+    -e CLAUDE_CODE_OAUTH_TOKEN -e ANTHROPIC_API_KEY -e OPENAI_API_KEY -e MAXUSD -e PAR -e CLAUDE_BIN -v "$REPO:/repo:ro" -v "$WORK:/work" -w /work "$IMAGE" "$@"
 }
 inside python3 - <<'PY'
 import os, socket, sys, urllib.request

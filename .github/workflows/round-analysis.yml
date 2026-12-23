@@ -18,6 +18,7 @@ on:
       pool_run: {description: "totals: run id of round-labels, stage pool"}
       digest2_run: {description: "recall, rescore: run id of digest 2"}
       digest1_run: {description: "rescore: run id of digest 1"}
+      outside_run: {description: "rescore: run id of round-labels, stage outside (optional)"}
       deep_run: {description: "recall: run id of round-labels, stage deep"}
       deep_sizes: {description: "recall: the deep_sizes that run was started with"}
       seed: {description: "recall: merge commit of run A's prompts, as given to that run"}
@@ -49,6 +50,7 @@ jobs:
       D1: ${{ inputs.digest1_run }}
       D2: ${{ inputs.digest2_run }}
       DEEP: ${{ inputs.deep_run }}
+      OUTSIDE: ${{ inputs.outside_run }}
       SIZES: ${{ inputs.deep_sizes }}
       SEED: ${{ inputs.seed }}
     steps:
@@ -65,6 +67,7 @@ jobs:
             mkdir bundle
             $PR/round/open_digest.sh 1 "$D1" bundle/one; $PR/round/open_digest.sh 2 "$D2" bundle/two
             mv digest-1.txt digest-2.txt bundle/; get "$ERUN" runs bundle/runs
+            if [ -n "$OUTSIDE" ]; then get "$OUTSIDE" labels outside; fi
             exit 0
           fi
           get "$QRUN" pool q && head -n "$COUNT" q/pool.jsonl > questions.jsonl
@@ -99,7 +102,7 @@ jobs:
         if: inputs.analysis == 'rescore'
         run: |
           mkdir rescore
-          /usr/bin/python3 $PR/round/rescore.py bundle rescore/rescore.json --coverage $PR/coverage.yaml | tee -a "$GITHUB_STEP_SUMMARY"
+          /usr/bin/python3 $PR/round/rescore.py bundle rescore/rescore.json --coverage $PR/coverage.yaml ${OUTSIDE:+--outside outside/labels.jsonl} | tee -a "$GITHUB_STEP_SUMMARY"
           $PR/round/seal.sh seal rescore rescore.age | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/attest-build-provenance@v2
         if: inputs.analysis != 'totals'

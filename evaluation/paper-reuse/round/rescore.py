@@ -1,6 +1,6 @@
 """Recall@10, and every score again under other label sets (exploratory, EXPLORATORY.md).
 
-    rescore.py BUNDLE OUT.json [--coverage coverage.yaml]
+    rescore.py BUNDLE OUT.json [--coverage coverage.yaml] [--outside LABELS.jsonl]
 
 BUNDLE is the reveal's: digest-1.txt and one/, digest-2.txt and two/, runs/. It stops before any score is computed if
 reveal.py would. The scores are those of score.py, on the same questions, with each engine inside its declared index;
@@ -9,6 +9,8 @@ only the labels differ, and only in memory. A used dataset stays relevant in eve
     as_published         the round's labels
     first_judge          the first judge's label for every pair
     second_judge         the second judge's label where it judged; the others keep the first judge's rejection
+    outside_judge        with --outside: the label of the judge of another provider where it judged; the others keep the first judge's
+                         rejection. Under `outside_agreement`: how often it gives the published label, and Cohen's kappa
     unsure_relevant      as published, with unsure counted as relevant
     unsure_not_relevant  as published, with unsure counted as not relevant
 
@@ -50,13 +52,22 @@ def _recall_at_10_lenient(c):
 
 def relabel(name, published, judges):
     """The label of one judged pair in the label set `name`. judges: the labels of the first judge and, if it was asked, the second."""
-    if name == "first_judge":
+    if name in ("first_judge", "outside_judge"):       # outside_judge: with outside_rows()
         return judges[0]
     if name == "second_judge":
         return judges[-1]
     if name.startswith("unsure_") and published == "unsure":
         return name.removeprefix("unsure_")
     return published
+
+
+def outside_rows(pool, path):
+    """The pool rows with the outside judge's label as the only one. It must have judged every pair that two judges saw."""
+    theirs = label.labelled([path])
+    if any(len(r["judges"]) == 2 and k not in theirs for k, r in pool.items()):
+        sys.exit("stopped: the outside judge has not judged every pair that two judges saw")
+    return {k: {**r, "judges": [theirs[k]["label"]]} if k in theirs else r for k, r in pool.items()}, [
+        (r["label"], theirs[k]["label"]) for k, r in sorted(pool.items()) if k in theirs]
 
 
 def with_labels(qs, name, pool):
@@ -82,6 +93,7 @@ def with_labels(qs, name, pool):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("bundle", type=Path); ap.add_argument("out", type=Path); ap.add_argument("--coverage", type=Path)
+    ap.add_argument("--outside", type=Path)
     a = ap.parse_args()
     runs = {r.stem: score.read_run(r) for r in reveal.check(a.bundle)}
     pool = label.labelled([a.bundle / "two" / "pool_labels.jsonl"])
@@ -89,9 +101,12 @@ def main():
     first = yaml.safe_load((reveal.HERE / "config.yaml").read_text())["paper_groups_of"]     # differences: this engine minus each other one
     declared = set(yaml.safe_load(a.coverage.read_text()) or {}) if a.coverage else set()
     index = {n: score.read_coverage(a.coverage, n) if n in declared else None for n in runs}
-    out = {}
-    for name in SETS:
-        mine, changed = with_labels(qs, name, pool)
+    out, agree = {}, None
+    if a.outside:
+        theirs, both = outside_rows(pool, a.outside)
+        agree = {"all": reveal.kappa(both), "labels": {f"{x} / {y}": n for (x, y), n in sorted(Counter(both).items())}}
+    for name in [*SETS, *(["outside_judge"] if a.outside else [])]:
+        mine, changed = with_labels(qs, name, theirs if name == "outside_judge" else pool)
         scores = {n: score.score_run(run, {mine.id: mine if index[n] is None else score.within_index(mine, index[n])}, reveal.K, reveal.DEPTH)
                   for n, run in runs.items()}
         means = {n: score.summary(s) for n, s in scores.items()}
@@ -101,7 +116,7 @@ def main():
             diffs[f"{y} minus {x}"] = score.compare(scores[x], scores[y])
         out[name] = {"labels_changed": changed, "runs": means, "differences": diffs,
                      "order_by_ndcg": sorted(means, key=lambda n: -(means[n]["ndcg"]["mean"] or 0))}
-    a.out.write_text(json.dumps(out, indent=1))
+    a.out.write_text(json.dumps({**out, **({"outside_agreement": agree} if agree else {})}, indent=1))
     print(f"{len(qs.questions)} questions, {len(runs)} runs, {len(out)} label sets; labels changed:",
           ", ".join(f"{n} {sum(v['labels_changed'].values())}" for n, v in out.items()))
 

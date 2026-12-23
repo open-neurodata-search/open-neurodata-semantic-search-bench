@@ -64,6 +64,7 @@ label and enter no digest. Each judges pairs again that already carry a label; t
 |---|---|---|---|
 | `retest` | the 200 of `sensitivity` | nothing | how much two runs of the same judging differ |
 | `order` | the same 200 | core conditions numbered last to first, then the secondary ones last to first | what the order of the conditions does, against `retest` |
+| `outside` | every pair two judges saw, and the 100 of `rejected` | an OpenAI model judges alone, with the same prompt and tools (`outside.py`, `outside.yaml`; needs the secret `OPENAI_API_KEY`) | whether labels and scores depend on the provider of the judges |
 | `decider` | every pair a decider settled | where the judges differ again, the first judge's model decides as well, from the same two answers | whether the decider sides with the judge of its own model |
 
 The depth check can also run wider than the protocol's 20 questions and ranks 11 to 30: the inputs `depth_questions` and
@@ -73,7 +74,7 @@ Why: the relevant datasets are spread unevenly over the questions (most have one
 questions give the number of datasets below rank 10 only to within a factor of about two.
 
 Why: the decider is the second judge's model, and in the pooled judging its label matched the second judge's in 109 of the
-122 pairs where it matched one of the two. All judges are of one model family; these checks do not test that.
+122 pairs where it matched one of the two. All judges of the round are of one model family; only `outside` tests what that does.
 
 ## Recall below the pool
 

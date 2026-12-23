@@ -1,0 +1,6 @@
+# The outside judge (EXPLORATORY.md): a model of a provider that made none of the round's labels. Not part of the protocol.
+url: https://api.openai.com/v1/responses
+model: gpt-6.2-sol          # OpenAI names no dated version; the model each answer reports is kept in the transcripts
+effort: medium              # as for the round's judges
+usd_per_million: {input: 2.00, cached: 0.10, written: 2.50, output: 10.00}   # written: to the prompt cache, 30 minutes; read on 2026-12-23, developers.openai.com/api/docs/pricing
+long: {above: 272000, input: 2, output: 1.5}                    # a request with more input tokens costs this many times as much

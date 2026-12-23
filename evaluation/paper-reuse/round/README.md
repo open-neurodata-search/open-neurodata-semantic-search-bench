@@ -89,7 +89,8 @@ per question, because a question has too few sampled pairs. It gives scores, so 
 only on the labels of digest 2 and seals the result. The same workflow (`totals`) prints the totals the checks were planned with.
 
 `rescore.py` (`rescore` in `round-analysis`, after digest 2, sealed) gives recall@10 and scores every run again under other label
-sets: the first judge's labels, the second judge's where it judged, and `unsure` counted as relevant or as not relevant.
+sets: the first judge's labels, the second judge's where it judged, and `unsure` counted as relevant or as not relevant. It also gives intervals and tests by paper, since some papers gave more than
+one question, with Holm's correction for BIDS-Eye against the other runs.
 
 What it cannot show: relevant datasets in no engine's first 100. Where few pairs are relevant, wrong labels weigh more, so the
 sample's hits should also be checked by a person.

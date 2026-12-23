@@ -1,4 +1,4 @@
-"""Recall@10, and every score again under other label sets (exploratory, EXPLORATORY.md).
+"""Recall@10, every score again under other label sets, and intervals by paper (exploratory, EXPLORATORY.md).
 
     rescore.py BUNDLE OUT.json [--coverage coverage.yaml] [--outside LABELS.jsonl]
 
@@ -20,10 +20,17 @@ result in a run's top 10 was judged, so a relevant dataset nobody found lowers a
 
 OUT.json holds, per label set: how many labels differ from the published ones, each run's means, the differences (BIDS-Eye minus
 each other run) with interval and p-value, not corrected for several comparisons, and the runs in order of nDCG@10.
+
+Under as_published it also holds `by_paper`. Some papers gave two or three questions, which are not independent. There the
+bootstrap draws papers instead of questions, and the randomisation test flips the sign of all questions of a paper together; the
+means and differences are the same. `p_holm` is Holm's correction of the nDCG@10 p-values for BIDS-Eye against each other run.
+Intervals are not corrected. With one question per paper, everything but p_holm equals score.py's result.
+
 These are scores: the workflow round-analysis seals them until the reveal. Printed: counts only.
 """
 import argparse
 import json
+import random
 import sys
 from collections import Counter
 from dataclasses import replace
@@ -90,6 +97,48 @@ def with_labels(qs, name, pool):
     return replace(qs, questions=questions), dict(changed)
 
 
+def by_paper(values, papers):
+    """Mean of values {question: number}, its 95% interval with papers resampled, and the p-value with signs flipped by paper."""
+    groups = {}
+    for q in sorted(values):
+        groups.setdefault(papers[q], []).append(values[q])
+    groups = [(sum(g), len(g)) for g in groups.values()]
+    if len(groups) < 2:
+        return None
+    n, total = len(values), sum(s for s, _ in groups)
+    rng, means = random.Random(score.SEED), []
+    for _ in range(score.BOOTSTRAP):
+        some = rng.choices(groups, k=len(groups))
+        means.append(sum(s for s, _ in some) / sum(k for _, k in some))
+    means.sort()
+    rng = random.Random(score.SEED)
+    extreme = sum(abs(sum(s if rng.random() < 0.5 else -s for s, _ in groups)) / n >= abs(total / n) - 1e-12 for _ in range(score.BOOTSTRAP))
+    return {"mean": round(total / n, 4), "questions": n, "papers": len(groups),
+            "ci95": [round(means[int(0.025 * score.BOOTSTRAP)], 4), round(means[int(0.975 * score.BOOTSTRAP) - 1], 4)],
+            "p": round((extreme + 1) / (score.BOOTSTRAP + 1), 4)}
+
+
+def holm(ps):
+    """Holm's corrected p-values of {name: p}."""
+    out, worst = {}, 0.0
+    for i, (name, p) in enumerate(sorted(ps.items(), key=lambda x: x[1])):
+        worst = max(worst, min(1.0, (len(ps) - i) * p))
+        out[name] = round(worst, 4)
+    return out
+
+
+def papers_report(scores, papers, first):
+    """`by_paper` of OUT.json, from the scores per question {run: [QuestionScore]}."""
+    of = {n: {m: {s.question: getattr(s, m) for s in some if getattr(s, m) is not None} for m in score.mean_metrics()} for n, some in scores.items()}
+    drop_p = lambda r: r and {k: v for k, v in r.items() if k != "p"}       # a test against 0 says nothing about a mean score
+    runs = {n: {m: drop_p(by_paper(v, papers)) for m, v in ms.items()} for n, ms in of.items()}
+    diffs = {f"{first} minus {n}": {m: by_paper({q: of[first][m][q] - v for q, v in of[n][m].items() if q in of[first][m]}, papers) for m in of[n]}
+             for n in sorted(of) if n != first} if first in of else {}
+    for name, p in holm({k: d["ndcg"]["p"] for k, d in diffs.items() if d["ndcg"]}).items():
+        diffs[name]["ndcg"]["p_holm"] = p
+    return {"runs": runs, "differences": diffs}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("bundle", type=Path); ap.add_argument("out", type=Path); ap.add_argument("--coverage", type=Path)
@@ -116,6 +165,8 @@ def main():
             diffs[f"{y} minus {x}"] = score.compare(scores[x], scores[y])
         out[name] = {"labels_changed": changed, "runs": means, "differences": diffs,
                      "order_by_ndcg": sorted(means, key=lambda n: -(means[n]["ndcg"]["mean"] or 0))}
+        if name == "as_published":
+            out[name]["by_paper"] = papers_report(scores, {q.id: q.meta["paper"] for q in qs.questions.values()}, first)
     a.out.write_text(json.dumps({**out, **({"outside_agreement": agree} if agree else {})}, indent=1))
     print(f"{len(qs.questions)} questions, {len(runs)} runs, {len(out)} label sets; labels changed:",
           ", ".join(f"{n} {sum(v['labels_changed'].values())}" for n, v in out.items()))

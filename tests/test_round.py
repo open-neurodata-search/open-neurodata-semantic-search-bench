@@ -346,6 +346,10 @@ def test_hashes_engines_and_reveal(world):
     assert more["outside_agreement"]["all"]["n"] == len(twice)
     (w / "outside.jsonl").write_text("".join(json.dumps(r) + "\n" for r in theirs[1:]))
     assert "has not judged every pair" in failing("rescore.py", b, w / "no.json", "--outside", w / "outside.jsonl")
+    # two questions from two papers: by paper is the same as by question
+    d, p = pub["differences"]["BIDS-Eye minus bm25"]["ndcg"], pub["by_paper"]["differences"]["BIDS-Eye minus bm25"]["ndcg"]
+    assert (d["diff"], d["ci95"], d["p"], d["p"]) == (p["mean"], p["ci95"], p["p"], p["p_holm"]) and p["papers"] == 2
+    assert pub["by_paper"]["runs"]["bm25"]["ndcg"]["ci95"] == pub["runs"]["bm25"]["ndcg"]["ci95"] and "p" not in pub["by_paper"]["runs"]["bm25"]["ndcg"]
     split = [r for r in rows if r["judges"][0] != r["label"]]
     assert sum(again["first_judge"]["labels_changed"].values()) == len(split)
 
@@ -589,6 +593,15 @@ pool = {("q", x): {"label": l, "judges": [l, l]} for x, l in (("d1", "unsure"), 
 new, changed = with_labels(qs, "unsure_relevant", pool)
 assert new.questions["q"].labels[d[1]] == "relevant" and changed == {"unsure to relevant": 1} and q.labels[d[1]] == "unsure"
 s = score.score_run({("s", "q"): d}, {"s": qs}, 10, 100)[0]
+from rescore import by_paper, holm
+import random
+rng = random.Random(3)
+v = {f"q{i:02d}": rng.gauss(.1, .4) for i in range(40)}
+one = by_paper(v, {q: q for q in v})
+assert tuple(one["ci95"]) == score.bootstrap_ci([v[q] for q in sorted(v)]) and one["papers"] == 40       # one question per paper: as score.py
+twice = by_paper({**v, **{q + "b": x for q, x in v.items()}}, {q + s: q for q in v for s in ("", "b")})
+assert twice == {**one, "questions": 80}                                                 # each question asked twice adds no certainty
+assert holm({"a": .01, "b": .04, "c": .03}) == {"a": .03, "c": .06, "b": .06} and holm({"a": .9, "b": .8}) == {"b": 1.0, "a": 1.0}
 assert s.recall_at_10 == 1 / 2 and s.recall_at_10_lenient == 2 / 3 and s.recall == 1    # the relevant one at rank 12 is not in the top 10
 """
     r = subprocess.run([sys.executable, "-c", code], cwd=ROUND, capture_output=True, text=True)

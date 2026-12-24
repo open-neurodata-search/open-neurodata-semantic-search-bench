@@ -77,3 +77,5 @@ a mistake, and OpenAI names no dated version of the model.
 - 24 December 2026, with it: a pair a judge's model refuses three times counts as `unsure` in `deep`, so as not relevant, and the number of such pairs
   is reported. Without this one refusal would keep the sample from being finished. Seen before: the model's safeguards blocked prompts with one
   fMRI dataset in the depth check and in a follow-up run of it. The protocol's stages are unchanged.
+- 24 December 2026, before digest 2 and any score: round 2026-12 has ended and is replaced by round 2026-12b
+  ([`PROTOCOL-2026-12b.md`](PROTOCOL-2026-12b.md)). The checks of the judges in this file hold for both, because the labels are reused.

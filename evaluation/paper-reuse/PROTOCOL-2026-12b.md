@@ -1,0 +1,116 @@
+# Paper-reuse bench: protocol for round 2026-12b
+
+**Status: fixed** by the merge into `main` on or after 24 December 2026, before any engine score of either round. A later change is a new version of this
+file, with the reason. What this file does not mention stays as in [`PROTOCOL.md`](PROTOCOL.md), the protocol of round 2026-12.
+
+**Question.** How well do search engines find datasets that meet a researcher's requirements?
+
+## Why round 2026-12 ended
+
+The round was ended after the engine runs and the pooled judging, before digest 2 and before any score, because the way its questions were
+written has weaknesses. The builder found them while preparing keyword queries.
+
+| Weakness in round 2026-12 | In this round |
+|---|---|
+| One model call wrote sentence and conditions together, the sentence first, and nothing compared them | Conditions first; the sentence is written from them alone |
+| Some sentences leave out a core condition or ask for something no condition holds. Labels follow the conditions, so engines lose points they could not have won | A second model checks every sentence; what fails twice is dropped |
+| Most sentences say what the data are for, which can bring in requirements nobody judged | The writer of the sentence does not see the purpose |
+| Code checked that each quote is in the paper, not that it shows a need. A condition that only describes the chosen dataset favours that dataset | Two models check every condition against the whole paper; two readers check a sample |
+| Keyword engines got full sentences, a form they are not made for | They get keyword queries; everything left out is recorded with a reason |
+
+An automatic audit, which nobody has checked by hand, found 16 of 661 core conditions that the sentence neither states nor implies, and
+71 of 188 questions whose sentence asks for something no condition holds. Many of these are harmless.
+
+## What is reused, and what that costs
+
+Reused: the 188 questions' papers, their conditions, the labels of the pooled judging and of its checks, the catalogue, the cards, and the frozen
+version of BIDS-Eye. BIDS-Eye was frozen before any question of either round existed, so it can't have been adapted to them.
+
+- The papers are not a fresh draw. The builder, who works on BIDS-Eye, planned this round with an AI agent (Claude Code) and saw counts,
+  single questions and single conditions before it was fixed. No engine score had been computed.
+- The conditions were written with the first round's prompt and are checked afterwards. New papers go through the steps below from the start.
+- Step 1 was half done when this was written. Claude Sonnet had rated all 1,049 conditions: 189 unsupported (35 core, 154 secondary), 4 unreadable.
+  Claude Opus had rated the 219 of 40 questions drawn by the seed. The two agreed on supported or not in 199 of 219.
+- Keyword queries had been written from the first sentences. They were set aside and never searched.
+
+## Terms
+
+- **Requirement:** a property the authors name as a criterion for their data, or one that an analysis they report can't do without. A property
+  that only describes the chosen dataset is not a requirement.
+- **Core:** without it, the main analysis can't be done. **Secondary:** only a side analysis or a preference is lost. The levels were set by the
+  model that wrote the conditions, and they stay as they are.
+
+## Steps
+
+A step starts when the one before has passed its check. The builder decides on no single condition, sentence or query. Nobody computes a score of
+either round before digest 2b. Prompts, answers, models, costs and failures are kept and published at the reveal, except the papers' texts.
+
+**1. Conditions.** Sonnet and Opus each rate every condition as supported or unsupported, from the whole blanked paper.
+
+| Result | Secondary condition | Core condition |
+|---|---|---|
+| both say unsupported | removed, labels recomputed | question dropped |
+| they disagree, or an answer is unreadable | stays, marked as disputed | stays, marked as disputed |
+| both say supported | stays | stays |
+
+A detail that both call too strict stays as worded and is marked. If fewer than 150 questions remain, the round stops. The first protocol asked for
+180 so that 132 would be new to BIDS-Eye; this round reports one score over all questions, and 132 are enough to detect a difference of 0.10.
+
+**2. Human check of the conditions.** Two readers who work on none of the engines rate all conditions of 10 papers, about 60, blind and
+independently: supported or not, core or secondary. The papers are drawn by the first round's seed. Where the two agree, step 1 must have decided the
+same (keep or not) in at least 80%, or the round stops. Their agreement on the levels is reported.
+
+**3. Sentences.** A model writes each sentence from the remaining conditions only, without paper, purpose, dataset or first sentence. Core
+conditions are stated as needs, secondary ones as wishes. A second model checks that every condition is there and nothing is added. A sentence that
+fails goes back once; if it fails again, the question is dropped. The prompts are tested on made-up conditions and frozen before the first real one.
+
+**4. Keyword queries.** One query per question, the same for all keyword engines, written by a model from the sentence alone. Every condition left
+out is recorded with its reason; that it would be hard to find is not a valid one. Separately, outside researchers write queries for the 69 scored
+questions of the public demand set, and the difference to the model's queries there is reported with an interval.
+
+**5. Digest 1b**, the hash of the questions and queries, is published. Then every engine runs once.
+
+| Engine | Main run | Extra run |
+|---|---|---|
+| BIDS-Eye, frozen version | sentence | |
+| embedding baseline | sentence | keywords |
+| BM25 | keywords | sentence |
+| OpenNeuro's own search, local copy | keywords | |
+
+The local copy counts only if, on 20 unrelated queries, its top 10 shares on average at least 90% with the live site. The extra runs separate the
+engine from the form of its query.
+
+**6. Judging.** The top 10 of the four main runs are judged with the first round's prompts and models. A pair is judged only
+if it has no label yet. The labels of the pool, `depth` and `deep` are all reused, whatever the new sentence says, because a label belongs to a dataset
+and a question's conditions. The judges also saw the first sentence, though. So 100 labelled pairs, drawn by the seed, are first judged again with the
+new one, and the share of changed labels is compared with a repeat with the first sentence (`retest`). A cheap first filter that only rejects may be
+used if it wrongly rejects at most 1% of the relevant and partially relevant pairs already labelled. `deep` ended with 1,492 of its 1,500 pairs. The human check of
+100 labels stays as planned, on the pairs already drawn. Then **digest 2b**.
+
+**7. Analysis.**
+
+- **Headline:** nDCG@10 as in the first protocol, all pairs of the four main runs, intervals resampled by paper, Holm's correction. Recall@100 is
+  no longer a headline: it counts only relevant datasets that are already known.
+- **Robustness:** without questions that have disputed conditions; without those marked too strict; with core conditions only; and with a dataset
+  counted as right only if it meets every condition, which does not use the levels.
+- **Secondary:** recall@100 of the known relevant datasets; `used`@10; the engines' order when only the `used` datasets count as right; the extra
+  runs, with the share of their results nobody judged.
+
+## What happens to round 2026-12
+
+It is published as ended, with its questions, labels and engine runs, together with this round's reveal and not before, because the two share papers
+and conditions. Its scores are computed then and reported as a supplement, to show how much the weaknesses changed the results. The analyses in
+[`EXPLORATORY.md`](EXPLORATORY.md) that check the judges hold for both rounds.
+
+## Limits
+
+- The conditions come from a model. Step 1 can remove unsupported ones, but it can't find missing ones.
+- Core and secondary were set by one model and are checked by people on 10 papers only.
+- The models that write, check and judge are Claude models. A judge from another provider labels a sample.
+- One archive, and one keyword query per question.
+
+## The pipeline for new papers
+
+The next round with new papers uses four separate calls: conditions from the paper, the check of step 1, the sentence from the conditions, and the
+check of step 3. The code and prompts of steps 1, 3 and 4 go into `round/` before they are used here for the first time, except the check of step 1,
+which was already running.

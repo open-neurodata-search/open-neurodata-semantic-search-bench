@@ -1,5 +1,8 @@
 # Paper-reuse bench: protocol for round 2026-12
 
+**This round has ended (24 December 2026), before digest 2 and before any score.** The way its questions were written has weaknesses. The
+reasons and the round that replaces it: [`PROTOCOL-2026-12b.md`](PROTOCOL-2026-12b.md). The text below is unchanged.
+
 **Status: fixed** by the merge into `main`. The merge commit and its time come before any agent run. After
 the merge the file is not edited: a change becomes a new version of the
 file, with the reason. A change after collection has started ends the round.

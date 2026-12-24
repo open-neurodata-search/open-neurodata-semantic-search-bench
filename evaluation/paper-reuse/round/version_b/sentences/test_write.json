@@ -1,0 +1,219 @@
+[
+ {
+  "name": "one need",
+  "conditions": [
+   {
+    "level": "core",
+    "text": "The dataset contains diffusion MRI of macaque monkeys."
+   }
+  ]
+ },
+ {
+  "name": "needs only",
+  "conditions": [
+   {
+    "level": "core",
+    "text": "Participants are adults aged 60 or older."
+   },
+   {
+    "level": "core",
+    "text": "The dataset includes resting-state fMRI for each participant."
+   },
+   {
+    "level": "core",
+    "text": "A score of verbal memory is available for each participant."
+   }
+  ]
+ },
+ {
+  "name": "typical",
+  "conditions": [
+   {
+    "level": "core",
+    "text": "Scalp EEG was recorded while participants listened to continuous speech."
+   },
+   {
+    "level": "core",
+    "text": "The speech stimuli are available as audio files or as transcripts with word timings."
+   },
+   {
+    "level": "core",
+    "text": "Participants are native speakers of the language they hear."
+   },
+   {
+    "level": "secondary",
+    "text": "The dataset includes at least 20 participants."
+   },
+   {
+    "level": "secondary",
+    "text": "The dataset also includes a condition with speech in noise."
+   }
+  ]
+ },
+ {
+  "name": "many",
+  "conditions": [
+   {
+    "level": "core",
+    "text": "The dataset contains functional MRI recorded during a reward learning task."
+   },
+   {
+    "level": "core",
+    "text": "Trials with monetary gain and trials with monetary loss are separate conditions."
+   },
+   {
+    "level": "core",
+    "text": "Choices and response times are available for each trial."
+   },
+   {
+    "level": "core",
+    "text": "Event timings are provided for cue and outcome."
+   },
+   {
+    "level": "core",
+    "text": "Patients with major depressive disorder were scanned."
+   },
+   {
+    "level": "core",
+    "text": "Healthy controls were scanned with the same protocol."
+   },
+   {
+    "level": "core",
+    "text": "A T1-weighted anatomical scan is available for each participant."
+   },
+   {
+    "level": "secondary",
+    "text": "Depression severity was rated on a clinical scale."
+   },
+   {
+    "level": "secondary",
+    "text": "The patients took no antidepressants at the time of the scan."
+   },
+   {
+    "level": "secondary",
+    "text": "Field maps are included."
+   },
+   {
+    "level": "secondary",
+    "text": "Data come from more than one scanner."
+   }
+  ]
+ },
+ {
+  "name": "overlap and purpose",
+  "conditions": [
+   {
+    "level": "core",
+    "text": "The dataset includes electrocorticography from patients with epilepsy."
+   },
+   {
+    "level": "core",
+    "text": "The recordings are intracranial and cover the temporal lobe."
+   },
+   {
+    "level": "core",
+    "text": "The positions of the electrodes are given in a standard space, so that recordings can be compared across patients."
+   },
+   {
+    "level": "secondary",
+    "text": "Heart rate was recorded at the same time, as a measure of arousal."
+   }
+  ]
+ },
+ {
+  "name": "or and each",
+  "conditions": [
+   {
+    "level": "core",
+    "text": "Each participant took part in at least three sessions on different days."
+   },
+   {
+    "level": "core",
+    "text": "The dataset includes MEG or high-density EEG with 128 or more channels."
+   },
+   {
+    "level": "core",
+    "text": "Participants performed a finger tapping task with the left and with the right hand."
+   },
+   {
+    "level": "secondary",
+    "text": "The same participants also have a resting-state recording."
+   },
+   {
+    "level": "secondary",
+    "text": "Raw data that have not been filtered are available."
+   }
+  ]
+ },
+ {
+  "name": "implied",
+  "conditions": [
+   {
+    "level": "core",
+    "text": "The dataset contains human polysomnography recordings of a whole night."
+   },
+   {
+    "level": "core",
+    "text": "Sleep stages were scored by an expert, to serve as ground truth."
+   },
+   {
+    "level": "core",
+    "text": "The recordings include EEG channels."
+   },
+   {
+    "level": "secondary",
+    "text": "Some participants have insomnia."
+   }
+  ]
+ },
+ {
+  "name": "fragments",
+  "conditions": [
+   {
+    "level": "core",
+    "text": "Children between 6 and 12 years old"
+   },
+   {
+    "level": "core",
+    "text": "Diffusion-weighted imaging with at least two b-values, so that a multi-compartment model can be fitted"
+   },
+   {
+    "level": "core",
+    "text": "Reading ability tested with a standardised measure"
+   },
+   {
+    "level": "secondary",
+    "text": "Follow-up scan of at least some of the children"
+   }
+  ]
+ },
+ {
+  "name": "animals",
+  "conditions": [
+   {
+    "level": "core",
+    "text": "Extracellular recordings from the visual cortex of awake mice."
+   },
+   {
+    "level": "core",
+    "text": "Spike times of single neurons are provided."
+   },
+   {
+    "level": "core",
+    "text": "Natural images or natural movies were shown."
+   },
+   {
+    "level": "core",
+    "text": "Running speed is available for every session."
+   },
+   {
+    "level": "secondary",
+    "text": "More than one visual area was recorded."
+   },
+   {
+    "level": "secondary",
+    "text": "Pupil size was tracked."
+   }
+  ]
+ }
+]

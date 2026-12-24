@@ -24,6 +24,18 @@ conditions that are still disputed, because the third model was not asked about 
   How often that rejects a dataset wrongly was checked with the papers the datasets name (below). Before the first 40 random pairs were checked, the
   builder and the agent had agreed to keep the rule if under 5% of them changed and to check more if the share was close to 5%. It was 2 of 40, so all were checked.
 
+**Version 5 (24 December 2026, before any sentence was written and any engine score).** Four changes. The builder decided them knowing the counts below
+and counts of the labels, but no engine's results.
+
+- *The levels are checked.* Whether a condition is a need (core) or a wish (secondary) had been set by one model and checked by nobody. Now three ratings
+  decide (step 1b), and the readers of step 2 have to confirm the levels too.
+- *About 4 conditions per question.* 101 of the 188 questions had more than 4, up to 11. In 70 real requests for datasets the median is 3, and at most a
+  quarter have more than 4. Nobody types 11 conditions into a search box. Needs are never left out, so 35 questions stay longer.
+- *Sentences and keyword queries may be written before the readers of step 2 are done.* If step 2 fails, the round stops as before and only their
+  cost is lost. Digest 1b and the engines wait until step 2 has passed.
+- *The prompts and code of steps 1 and 3* are in [`round/version_b/`](round/version_b/). The sentence prompts were tested on 9 made-up lists of conditions and
+  20 made-up sentences, 14 of them with a planted mistake; the checker was right on all 20, after one change to its prompt.
+
 **Question.** How well do search engines find datasets that meet a researcher's requirements?
 
 ## Why round 2026-12 ended
@@ -58,12 +70,13 @@ version of BIDS-Eye. BIDS-Eye was frozen before any question of either round exi
 
 - **Requirement:** a property the authors name as a criterion for their data, or one that an analysis they report can't do without. A property
   that only describes the chosen dataset is not a requirement.
-- **Core:** without it, the main analysis can't be done. **Secondary:** only a side analysis or a preference is lost. The levels were set by the
-  model that wrote the conditions, and they stay as they are.
+- **Core, or need:** without it, the main analysis can't be done or no longer answers the authors' question. That includes the group, disease, species,
+  task or recording the question is about. **Secondary, or wish:** only a side analysis, a control, more precision or a preference is lost.
+  The levels were first set by the model that wrote the conditions; step 1b decides them (version 5).
 
 ## Steps
 
-A step starts when the one before has passed its check. The builder decides on no single condition, sentence or query. Nobody computes a score of
+A step starts when the one before has passed its check, except that steps 3 and 4 may be done before step 2 (version 5). The builder decides on no single condition, sentence or query. Nobody computes a score of
 either round before digest 2b. Prompts, answers, models, costs and failures are kept and published at the reveal, except the papers' texts.
 
 **1. Conditions.** Sonnet and Opus each rate every condition as supported or unsupported, from the whole blanked paper.
@@ -85,11 +98,34 @@ removed one is judged again on the remaining conditions. The analysis is repeate
 A detail that both Sonnet and Opus call too strict stays as worded and is marked. If fewer than 150 questions remain, the round stops. The first protocol asked for
 180 so that 132 would be new to BIDS-Eye; this round reports one score over all questions, and 132 are enough to detect a difference of 0.10.
 
+**1b. Needs and wishes (version 5).** Opus rates every remaining condition from the whole blanked paper: could the authors still do their main analysis with a
+dataset that has everything but this? It doesn't see the first level. Fable rates the questions with a disagreement, by the same prompt and without knowing what is
+disputed. Two of three ratings decide.
+
+| | |
+|---|---|
+| Conditions rated | 930 |
+| Opus gave the first level again | 841 (90%, kappa 0.77) |
+| Disputed, in 70 questions | 89; Fable sided with Opus in 69 |
+| Wish became need | 36 |
+| Need became wish | 29 |
+| Needs and wishes now | 651 and 279 |
+
+In 4 more conditions, one each in 4 questions, the vote made a wish a need, but then no dataset the paper used would have counted as relevant for its own question. They stay
+wishes, because the authors did the analysis with that dataset. The first model that set the levels was Opus as well, so the first two ratings are not independent.
+The reason for every level is kept.
+
+**Limit of 4.** Needs always stay. Wishes are added in an order drawn by the round's seed until the question has 4 conditions. A wish left out is neither in the
+sentence nor in the label. 101 of the 279 wishes are used, 90 questions lose at least one, and 83 still have one. Labels are computed again from the
+stored answers per condition. Pairs whose judge had stopped before a condition that now counts are judged again, about 200 of the pool. The 7 corrected labels
+of version 4 are derived again in the same way.
+
 **2. Human check of the conditions.** Two readers who work on none of the engines rate all conditions of 10 papers, about 60, blind and
 independently: supported or not, core or secondary. The papers are drawn by the first round's seed. Where the two agree, step 1 must have decided the
-same (keep or not) in at least 80%, or the round stops. Their agreement on the levels is reported.
+same (keep or not) in at least 80%, or the round stops. The same holds for the levels (version 5): where the two agree on core or secondary, step 1b must have decided
+the same in at least 80%. The readers rate all conditions of the 10 papers, also those the limit of 4 leaves out.
 
-**3. Sentences.** A model writes each sentence from the remaining conditions only, without paper, purpose, dataset or first sentence. Core
+**3. Sentences.** A model writes each sentence from the conditions left after step 1b only, without paper, purpose, dataset or first sentence. Core
 conditions are stated as needs, secondary ones as wishes. A second model checks that every condition is there and nothing is added. A sentence that
 fails goes back up to three times. If it still fails, code builds a plain sentence from the conditions ("I need a dataset with ...") and the question is marked;
 no question is dropped (version 4). The prompts are tested on made-up conditions and frozen before the first real one.
@@ -140,7 +176,7 @@ not relevant pairs failed at such a condition. These labels stay.
 
 - **Headline:** nDCG@10 as in the first protocol, all pairs of the four main runs, intervals resampled by paper, Holm's correction. Recall@100 is
   no longer a headline: it counts only relevant datasets that are already known.
-- **Robustness:** without questions that lost a core condition; without questions that still have disputed conditions after the third vote, if there are any; without those marked too strict; without the 7 label corrections of version 4; with core conditions only; and with a dataset
+- **Robustness:** without questions that lost a core condition; without questions that still have disputed conditions after the third vote, if there are any; without those marked too strict; without the 7 label corrections of version 4; without the 35 questions with more than 4 needs; with core conditions only; and with a dataset
   counted as right only if it meets every condition, which does not use the levels.
 - **Secondary:** recall@100 of the known relevant datasets; `used`@10; the engines' order when only the `used` datasets count as right; the extra
   runs, with the share of their results nobody judged.
@@ -154,7 +190,8 @@ and conditions. Its scores are computed then and reported as a supplement, to sh
 ## Limits
 
 - The conditions come from a model. Step 1 can remove unsupported ones, but it can't find missing ones.
-- Core and secondary were set by one model and are checked by people on 10 papers only.
+- Core and secondary were decided by three ratings of Claude models, two of them by the same model, and are checked by people on 10 papers only.
+- The limit of 4 leaves out 178 wishes, so the questions ask for less than the papers did.
 - The models that write, check and judge are Claude models. A judge from another provider labels a sample.
 - Files that are silent count against a dataset, even where its paper would show the condition. Where the paper could be read, this was wrong in 7 of 204
   pairs. "For each participant" is read strictly, so a dataset with a few missing values fails.
@@ -163,5 +200,5 @@ and conditions. Its scores are computed then and reported as a supplement, to sh
 ## The pipeline for new papers
 
 The next round with new papers uses four separate calls: conditions from the paper, the check of step 1, the sentence from the conditions, and the
-check of step 3. The code and prompts of steps 1, 3 and 4 go into `round/` before they are used here for the first time, except the check of step 1,
+check of step 3, with step 1b after the second. The code and prompts of steps 1, 3 and 4 go into `round/` before they are used here for the first time, except the check of step 1,
 which was already running.

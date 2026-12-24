@@ -15,6 +15,15 @@ the sentence is written from the remaining conditions anyway, so nothing of the 
 conditions, disputed ones included. The builder decided this knowing the 17 questions and counts of their labels, but no engine's results on them. Five of the 17 have six other
 conditions that are still disputed, because the third model was not asked about questions already dropped. It now votes on them too, by the same rule.
 
+**Version 4 (24 December 2026, before any sentence was written and any engine score).** Three changes.
+
+- *No minimum of two core conditions.* One is enough, because the labels need only one. The minimum was arbitrary and would have shifted the questions
+  away from what researchers really look for. It had dropped no question.
+- *Step 3 drops no question,* for the same reason. A sentence that fails goes back up to three times. If it still fails, code builds a plain one.
+- *Seven labels are corrected from papers.* The judging rule stays: if a dataset's files are silent about a required condition, it isn't met.
+  How often that rejects a dataset wrongly was checked with the papers the datasets name (below). Before the first 40 random pairs were checked, the
+  builder and the agent had agreed to keep the rule if under 5% of them changed and to check more if the share was close to 5%. It was 2 of 40, so all were checked.
+
 **Question.** How well do search engines find datasets that meet a researcher's requirements?
 
 ## Why round 2026-12 ended
@@ -25,7 +34,7 @@ written has weaknesses. The builder found them while preparing keyword queries.
 | Weakness in round 2026-12 | In this round |
 |---|---|
 | One model call wrote sentence and conditions together, the sentence first, and nothing compared them | Conditions first; the sentence is written from them alone |
-| Some sentences leave out a core condition or ask for something no condition holds. Labels follow the conditions, so engines lose points they could not have won | A second model checks every sentence; what fails twice is dropped |
+| Some sentences leave out a core condition or ask for something no condition holds. Labels follow the conditions, so engines lose points they could not have won | A second model checks every sentence; what keeps failing is replaced by a plain sentence built by code |
 | Most sentences say what the data are for, which can bring in requirements nobody judged | The writer of the sentence does not see the purpose |
 | Code checked that each quote is in the paper, not that it shows a need. A condition that only describes the chosen dataset favours that dataset | Two models check every condition against the whole paper; two readers check a sample |
 | Keyword engines got full sentences, a form they are not made for | They get keyword queries; everything left out is recorded with a reason |
@@ -70,7 +79,7 @@ disputed or what the others said. Only its ratings of disputed conditions count.
 as in the table. A condition without two equal votes, because an answer is unreadable or refused, stays and is still disputed.
 Fable is a Claude model too and may share the others' mistakes, so the human check of step 2 is unchanged and tests the result after the vote.
 
-A question with fewer than two core conditions left is dropped. Judges stop at the first core condition that fails, so a pair that failed at a
+A question needs at least one core condition (version 4); every question has one. Judges stop at the first core condition that fails, so a pair that failed at a
 removed one is judged again on the remaining conditions. The analysis is repeated without the questions that lost a core condition.
 
 A detail that both Sonnet and Opus call too strict stays as worded and is marked. If fewer than 150 questions remain, the round stops. The first protocol asked for
@@ -82,7 +91,8 @@ same (keep or not) in at least 80%, or the round stops. Their agreement on the l
 
 **3. Sentences.** A model writes each sentence from the remaining conditions only, without paper, purpose, dataset or first sentence. Core
 conditions are stated as needs, secondary ones as wishes. A second model checks that every condition is there and nothing is added. A sentence that
-fails goes back once; if it fails again, the question is dropped. The prompts are tested on made-up conditions and frozen before the first real one.
+fails goes back up to three times. If it still fails, code builds a plain sentence from the conditions ("I need a dataset with ...") and the question is marked;
+no question is dropped (version 4). The prompts are tested on made-up conditions and frozen before the first real one.
 
 **4. Keyword queries.** One query per question, the same for all keyword engines, written by a model from the sentence alone. Every condition left
 out is recorded with its reason; that it would be hard to find is not a valid one. Separately, outside researchers write queries for the 69 scored
@@ -107,11 +117,30 @@ new one, and the share of changed labels is compared with a repeat with the firs
 used if it wrongly rejects at most 1% of the relevant and partially relevant pairs already labelled. `deep` ended with 1,492 of its 1,500 pairs. The human check of
 100 labels stays as planned, on the pairs already drawn. Then **digest 2b**.
 
+**Silent files and named papers (version 4).** Of the 3,701 pairs labelled not relevant in the pool, 375 failed only where the files are silent while the dataset
+names a paper, counted with word patterns in the judges' reasons. Claude Opus judged them again from the dataset's card and that paper, wherever a
+full text could be fetched. A paper can show facts about participants, design or recording, but not that data is in the dataset when the files don't hold it.
+
+| | All other core conditions already judged, none failed | Judge had stopped before the last core condition |
+|---|---|---|
+| Pairs | 27 | 348 |
+| Judged again | 16 | 188 |
+| Now relevant or partially relevant | 2 | 5 (2.7%, 95% interval 0.9 to 6.1%) |
+| Still unknown, label stays | 1 | 1 |
+| Still not relevant | 13 | 182 |
+| No full text, or the paper is about other data; label stays | 11 | 160 |
+
+The 7 labels are corrected (3 relevant, 4 partially relevant). Not checked: up to 224 more pairs of the pool whose reasons are worded less clearly, and 83 to 136
+pairs of `depth`. No person has checked Opus's answers. The prompt, answers and corrections are published at the reveal.
+
+A condition "for each participant" still fails if some participants lack the value, because that is what it says. In the 3,591 labels counted, 340 of 3,204
+not relevant pairs failed at such a condition. These labels stay.
+
 **7. Analysis.**
 
 - **Headline:** nDCG@10 as in the first protocol, all pairs of the four main runs, intervals resampled by paper, Holm's correction. Recall@100 is
   no longer a headline: it counts only relevant datasets that are already known.
-- **Robustness:** without questions that lost a core condition; without questions that still have disputed conditions after the third vote, if there are any; without those marked too strict; with core conditions only; and with a dataset
+- **Robustness:** without questions that lost a core condition; without questions that still have disputed conditions after the third vote, if there are any; without those marked too strict; without the 7 label corrections of version 4; with core conditions only; and with a dataset
   counted as right only if it meets every condition, which does not use the levels.
 - **Secondary:** recall@100 of the known relevant datasets; `used`@10; the engines' order when only the `used` datasets count as right; the extra
   runs, with the share of their results nobody judged.
@@ -127,6 +156,8 @@ and conditions. Its scores are computed then and reported as a supplement, to sh
 - The conditions come from a model. Step 1 can remove unsupported ones, but it can't find missing ones.
 - Core and secondary were set by one model and are checked by people on 10 papers only.
 - The models that write, check and judge are Claude models. A judge from another provider labels a sample.
+- Files that are silent count against a dataset, even where its paper would show the condition. Where the paper could be read, this was wrong in 7 of 204
+  pairs. "For each participant" is read strictly, so a dataset with a few missing values fails.
 - One archive, and one keyword query per question.
 
 ## The pipeline for new papers

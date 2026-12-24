@@ -9,6 +9,12 @@ of the 178 remaining questions. In 101 of the 116 Sonnet said unsupported and Op
 their questions, but the 101 questions left for that are too few. By version 1's rule, 10 questions were dropped and 78 secondary conditions
 removed; that stands. The third model has rated no condition of the round when this is merged.
 
+**Version 3 (24 December 2026, after the third vote, before any sentence was written and any engine score).** One change: an unsupported core condition is
+removed, as an unsupported secondary one is, and the question stays. Versions 1 and 2 dropped the question, which would have cost 17 of 188. Reason:
+the sentence is written from the remaining conditions anyway, so nothing of the old condition is left in it, and each of the 17 still has at least two core
+conditions, disputed ones included. The builder decided this knowing the 17 questions and counts of their labels, but no engine's results on them. Five of the 17 have six other
+conditions that are still disputed, because the third model was not asked about questions already dropped. It now votes on them too, by the same rule.
+
 **Question.** How well do search engines find datasets that meet a researcher's requirements?
 
 ## Why round 2026-12 ended
@@ -55,14 +61,17 @@ either round before digest 2b. Prompts, answers, models, costs and failures are 
 
 | Result | Secondary condition | Core condition |
 |---|---|---|
-| both say unsupported | removed, labels recomputed | question dropped |
+| both say unsupported | removed, labels recomputed | removed; pairs that failed only there are judged again (version 3) |
 | they disagree, or an answer is unreadable | stays, marked as disputed | stays, marked as disputed |
 | both say supported | stays | stays |
 
 **Third vote (version 2).** Claude Fable rates the questions that have a disputed condition, with the same prompt and without knowing which conditions are
 disputed or what the others said. Only its ratings of disputed conditions count. Two of three votes decide: supported stays, unsupported is removed
-or drops the question as in the table. A condition without two equal votes, because an answer is unreadable or refused, stays and is still disputed.
+as in the table. A condition without two equal votes, because an answer is unreadable or refused, stays and is still disputed.
 Fable is a Claude model too and may share the others' mistakes, so the human check of step 2 is unchanged and tests the result after the vote.
+
+A question with fewer than two core conditions left is dropped. Judges stop at the first core condition that fails, so a pair that failed at a
+removed one is judged again on the remaining conditions. The analysis is repeated without the questions that lost a core condition.
 
 A detail that both Sonnet and Opus call too strict stays as worded and is marked. If fewer than 150 questions remain, the round stops. The first protocol asked for
 180 so that 132 would be new to BIDS-Eye; this round reports one score over all questions, and 132 are enough to detect a difference of 0.10.
@@ -102,7 +111,7 @@ used if it wrongly rejects at most 1% of the relevant and partially relevant pai
 
 - **Headline:** nDCG@10 as in the first protocol, all pairs of the four main runs, intervals resampled by paper, Holm's correction. Recall@100 is
   no longer a headline: it counts only relevant datasets that are already known.
-- **Robustness:** without questions that still have disputed conditions after the third vote, if there are any; without those marked too strict; with core conditions only; and with a dataset
+- **Robustness:** without questions that lost a core condition; without questions that still have disputed conditions after the third vote, if there are any; without those marked too strict; with core conditions only; and with a dataset
   counted as right only if it meets every condition, which does not use the levels.
 - **Secondary:** recall@100 of the known relevant datasets; `used`@10; the engines' order when only the `used` datasets count as right; the extra
   runs, with the share of their results nobody judged.

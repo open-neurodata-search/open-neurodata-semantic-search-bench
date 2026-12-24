@@ -1,0 +1,122 @@
+[
+ {
+  "of": "needs only",
+  "what": "right sentence",
+  "wrong": "",
+  "sentence": "I need resting-state fMRI from adults aged 60 or older, with a verbal memory score for each participant."
+ },
+ {
+  "of": "typical",
+  "what": "right sentence, reworded",
+  "wrong": "",
+  "sentence": "I need scalp EEG from native speakers listening to continuous speech in their own language, with the audio or word-timed transcripts of what they heard. Ideally there are 20 or more participants and also a speech-in-noise condition."
+ },
+ {
+  "of": "overlap and purpose",
+  "what": "right sentence, purpose left out",
+  "wrong": "",
+  "sentence": "I need intracranial ECoG recordings covering the temporal lobe in epilepsy patients, with electrode positions in a standard space. Ideally heart rate was recorded simultaneously."
+ },
+ {
+  "of": "needs only",
+  "what": "need missing (age)",
+  "wrong": "missing",
+  "sentence": "I need resting-state fMRI with a verbal memory score for each participant."
+ },
+ {
+  "of": "typical",
+  "what": "need missing (stimuli)",
+  "wrong": "missing",
+  "sentence": "I need scalp EEG from native speakers listening to continuous speech in their own language. Ideally there are at least 20 participants and also a speech-in-noise condition."
+ },
+ {
+  "of": "many",
+  "what": "wish missing among many (field maps)",
+  "wrong": "missing",
+  "sentence": "I need fMRI from a reward learning task with separate monetary gain and loss trials, trial-by-trial choices and response times, cue and outcome timings, and a T1-weighted scan for each participant, from both patients with major depressive disorder and healthy controls scanned with the same protocol. Ideally the patients were rated on a clinical depression scale and took no antidepressants at the time of the scan, and the data come from more than one scanner."
+ },
+ {
+  "of": "needs only",
+  "what": "property added (healthy)",
+  "wrong": "added",
+  "sentence": "I need resting-state fMRI from cognitively healthy adults aged 60 or older, with a verbal memory score for each participant."
+ },
+ {
+  "of": "needs only",
+  "what": "purpose added",
+  "wrong": "added",
+  "sentence": "I need resting-state fMRI from adults aged 60 or older with a verbal memory score for each participant, to study how connectivity relates to memory decline."
+ },
+ {
+  "of": "typical",
+  "what": "wish stated as need",
+  "wrong": "stated as a need",
+  "sentence": "I need scalp EEG from at least 20 native speakers listening to continuous speech in their own language, with the audio or word-timed transcripts. Ideally there is also a speech-in-noise condition."
+ },
+ {
+  "of": "or and each",
+  "what": "need stated as wish",
+  "wrong": "stated as a wish",
+  "sentence": "I need MEG or high-density EEG with at least 128 channels from participants who each came for at least three sessions on different days. Ideally they performed a finger tapping task with the left and the right hand, also have a resting-state recording, and the raw unfiltered data are available."
+ },
+ {
+  "of": "or and each",
+  "what": "stricter: MEG or EEG became MEG and EEG",
+  "wrong": "changed",
+  "sentence": "I need MEG and high-density EEG with at least 128 channels from participants tapping their fingers with the left and with the right hand, each in at least three sessions on different days. Ideally the same participants also have a resting-state recording and the raw, unfiltered data are available."
+ },
+ {
+  "of": "or and each",
+  "what": "looser: three sessions became several",
+  "wrong": "changed",
+  "sentence": "I need MEG or high-density EEG with at least 128 channels from participants tapping their fingers with the left and with the right hand, each in several sessions on different days. Ideally the same participants also have a resting-state recording and the raw, unfiltered data are available."
+ },
+ {
+  "of": "implied",
+  "what": "new: right, EEG implied by polysomnography",
+  "wrong": "",
+  "sentence": "I need whole-night human polysomnography with expert-scored sleep stages. Ideally some participants have insomnia."
+ },
+ {
+  "of": "fragments",
+  "what": "new: right, purpose left out",
+  "wrong": "",
+  "sentence": "I need diffusion MRI with at least two b-values from children aged 6 to 12 whose reading ability was tested with a standardised measure. Ideally at least some of them have a follow-up scan."
+ },
+ {
+  "of": "animals",
+  "what": "new: right, reworded",
+  "wrong": "",
+  "sentence": "I need single-neuron spike times from the visual cortex of awake mice viewing natural images or movies, with running speed for every session. Ideally several visual areas were recorded and pupil size was tracked."
+ },
+ {
+  "of": "fragments",
+  "what": "new: looser, any reading measure",
+  "wrong": "changed",
+  "sentence": "I need diffusion MRI with at least two b-values from children aged 6 to 12, with some information about their reading. Ideally at least some of them have a follow-up scan."
+ },
+ {
+  "of": "fragments",
+  "what": "new: stricter, all children followed up",
+  "wrong": "changed",
+  "sentence": "I need diffusion MRI with at least two b-values from children aged 6 to 12 whose reading ability was tested with a standardised measure. Ideally every child has a follow-up scan."
+ },
+ {
+  "of": "animals",
+  "what": "new: need missing (awake)",
+  "wrong": "awake",
+  "sentence": "I need single-neuron spike times from the visual cortex of mice viewing natural images or movies, with running speed for every session. Ideally several visual areas were recorded and pupil size was tracked."
+ },
+ {
+  "of": "animals",
+  "what": "new: property added (Neuropixels)",
+  "wrong": "added",
+  "sentence": "I need single-neuron spike times recorded with Neuropixels probes in the visual cortex of awake mice viewing natural images or movies, with running speed for every session. Ideally several visual areas were recorded and pupil size was tracked."
+ },
+ {
+  "of": "implied",
+  "what": "new: wish stated as need",
+  "wrong": "stated as a need",
+  "sentence": "I need whole-night human polysomnography with EEG and expert-scored sleep stages, including some participants with insomnia."
+ }
+]

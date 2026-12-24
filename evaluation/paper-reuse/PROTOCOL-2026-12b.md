@@ -3,6 +3,12 @@
 **Status: fixed** by the merge into `main` on or after 24 December 2026, before any engine score of either round. A later change is a new version of this
 file, with the reason. What this file does not mention stays as in [`PROTOCOL.md`](PROTOCOL.md), the protocol of round 2026-12.
 
+**Version 2 (24 December 2026, after both models had rated every condition, before any engine score).** One change: a third model votes on the
+disputed conditions of step 1. Reason: the first two agreed on supported or not in 937 of 1,049 conditions (kappa 0.56), which left 116 disputed, in 77
+of the 178 remaining questions. In 101 of the 116 Sonnet said unsupported and Opus supported. Version 1 kept disputed conditions and repeated the analysis without
+their questions, but the 101 questions left for that are too few. By version 1's rule, 10 questions were dropped and 78 secondary conditions
+removed; that stands. The third model has rated no condition of the round when this is merged.
+
 **Question.** How well do search engines find datasets that meet a researcher's requirements?
 
 ## Why round 2026-12 ended
@@ -53,7 +59,12 @@ either round before digest 2b. Prompts, answers, models, costs and failures are 
 | they disagree, or an answer is unreadable | stays, marked as disputed | stays, marked as disputed |
 | both say supported | stays | stays |
 
-A detail that both call too strict stays as worded and is marked. If fewer than 150 questions remain, the round stops. The first protocol asked for
+**Third vote (version 2).** Claude Fable rates the questions that have a disputed condition, with the same prompt and without knowing which conditions are
+disputed or what the others said. Only its ratings of disputed conditions count. Two of three votes decide: supported stays, unsupported is removed
+or drops the question as in the table. A condition without two equal votes, because an answer is unreadable or refused, stays and is still disputed.
+Fable is a Claude model too and may share the others' mistakes, so the human check of step 2 is unchanged and tests the result after the vote.
+
+A detail that both Sonnet and Opus call too strict stays as worded and is marked. If fewer than 150 questions remain, the round stops. The first protocol asked for
 180 so that 132 would be new to BIDS-Eye; this round reports one score over all questions, and 132 are enough to detect a difference of 0.10.
 
 **2. Human check of the conditions.** Two readers who work on none of the engines rate all conditions of 10 papers, about 60, blind and
@@ -91,7 +102,7 @@ used if it wrongly rejects at most 1% of the relevant and partially relevant pai
 
 - **Headline:** nDCG@10 as in the first protocol, all pairs of the four main runs, intervals resampled by paper, Holm's correction. Recall@100 is
   no longer a headline: it counts only relevant datasets that are already known.
-- **Robustness:** without questions that have disputed conditions; without those marked too strict; with core conditions only; and with a dataset
+- **Robustness:** without questions that still have disputed conditions after the third vote, if there are any; without those marked too strict; with core conditions only; and with a dataset
   counted as right only if it meets every condition, which does not use the levels.
 - **Secondary:** recall@100 of the known relevant datasets; `used`@10; the engines' order when only the `used` datasets count as right; the extra
   runs, with the share of their results nobody judged.

@@ -745,3 +745,26 @@ def test_outside_judge(world, openai_like):
     assert "budget of $0.00 reached" in run(*args, w / "O2", "--outside", ok=False, MAXUSD="0.001", PAR="1", **env)
     assert "no credit left" in run(*args, w / "O3", "--outside", ok=False, **{**env, "OPENAI_API_KEY": "empty"})
     assert not any("k" == json.loads(l).get("key") or "Bearer" in l for f in (w / "O" / "calls").glob("*") for l in open(f))
+
+
+def test_resume_only_after_the_usage_limit(tmp_path):
+    """resume.sh with a made-up gh: which runs it re-runs, and whether there is anything left to watch."""
+    (tmp_path / "gh").write_text("""#!/usr/bin/env python3
+import json, os, sys
+runs, a = json.load(open(os.environ["RUNS_FILE"])), sys.argv[1:]
+if a[:2] == ["run", "rerun"]: open(os.environ["RUNS_FILE"] + ".rerun", "a").write(a[2] + "\\n")
+elif a[0] == "api": print("2026-12-26T00:00:00.0000000Z 9 calls made, 0 reused; stopped: " + {"11": "the plan's usage limit is reached", "12": "budget of $50 reached"}[a[1].split("/")[-2]])
+elif "jobs" in a: print("\\n".join(f"{j} judge" for j in runs[a[2]][1]))
+else: print(runs[a[2]][0])
+""")
+    (tmp_path / "gh").chmod(0o755)
+    old, new = "2026-01-01T00:00:00Z", "2099-01-01T00:00:00Z"
+    limit, budget = ["11"], ["12"]
+    cases = {"1": (f"in_progress none 1 {old}", []), "2": (f"completed success 2 {old}", []), "3": (f"completed failure 1 {old}", budget + limit),
+             "4": (f"completed failure 1 {old}", budget), "5": (f"completed failure 1 {new}", limit), "6": (f"completed failure 40 {old}", limit)}
+    (tmp_path / "runs.json").write_text(json.dumps(cases))
+    env = {**os.environ, "PATH": f"{tmp_path}:{os.environ['PATH']}", "RUNS_FILE": str(tmp_path / "runs.json"), "GITHUB_REPOSITORY": "o/r"}
+    look = lambda *r: subprocess.run([ROUND / "resume.sh", *r], env=env, capture_output=True, text=True)
+    assert [look(r).returncode for r in "123456"] == [0, 3, 0, 3, 0, 3]
+    assert (tmp_path / "runs.json.rerun").read_text() == "3\n"
+    assert look("2", "4").returncode == 3 and look("2", "1").returncode == 0

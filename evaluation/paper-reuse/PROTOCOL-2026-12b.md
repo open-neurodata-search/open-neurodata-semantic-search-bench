@@ -46,6 +46,14 @@ conditions and some sentences, but no engine's results.
   whether a dataset has it comes from the dataset's files, or from a paper it names where this protocol already allows that.
 - *71 sentences are written again,* because what they ask for changed. The other 117 stay. The earlier versions are kept and published at the reveal.
 
+**Version 7 (25 December 2026, before any keyword query, any human reader's answer and any engine score).** Three changes. No condition, sentence or label changes.
+
+- *One dataset has to meet all needs by itself.* The labels always worked like this, but the protocol didn't say so. Whether the studies fit the rule was
+  checked for all 188 questions (Terms), and the analysis is repeated without the 5 where one dataset may not have been enough.
+- *The readers' page of step 2 is clearer.* It now says that only the study described by the passages counts, not other analyses in the same paper. The
+  models of steps 1b and 1c had been told this from the start.
+- *An internal review by an AI model* is reported in step 2. It is how the unclear page was noticed. It doesn't replace the two readers.
+
 **Question.** How well do search engines find datasets that meet a researcher's requirements?
 
 ## Why round 2026-12 ended
@@ -87,6 +95,9 @@ version of BIDS-Eye. BIDS-Eye was frozen before any question of either round exi
 - **Core, or need:** without it, the main analysis can't be done or no longer answers the authors' question. That includes the group, disease, species,
   task or recording the question is about. **Secondary, or wish:** only a side analysis, a control, more precision or a preference is lost.
   The levels were first set by the model that wrote the conditions; step 1b decides them (version 5).
+- **Relevant dataset (version 7):** one dataset that meets all needs by itself. Several datasets that meet them only together don't count. Sonnet read the 188
+  whole papers and asked whether one source of data the study used met all needs: yes in 183. Opus read the other 5: yes in 4, no in 1.
+  Opus did not read the 183. On 10 made-up cases the answers were all as expected.
 
 ## Steps
 
@@ -168,6 +179,12 @@ independently: supported or not, core or secondary. They get the single conditio
 same (keep or not; from version 6 on, steps 1 and 1c together) in at least 80%, or the round stops. The same holds for the levels (version 5): where the two agree on core or secondary, steps 1b and 1c must have decided
 the same in at least 80%. The readers rate all conditions of the 10 papers, also those the limit of 4 leaves out.
 
+*Internal review (version 7).* Before any human reader started, an AI model answered the readers' page for the 10 papers, 86 conditions in 11 questions. It decided as steps 1 to 1c
+did in 82 of 85 on supported or not (one "can't tell" left out), and in 74 of the 77 that both call supported on need or wish. The 3 differences on
+the level are in one question, where it judged the whole paper instead of the one use of the data; the page is clearer now. Two removed conditions are doubtful. They stay
+removed, because the conditions were already fixed. It also named possible missing requirements in all 11 questions, mostly coverage of the whole brain and enough participants.
+They are not added, because dataset files often don't state them. This review doesn't count for the pass marks.
+
 **3. Sentences.** A model writes each sentence from the conditions left after step 1b (from version 6 on, 1c) only, without paper, purpose, dataset or first sentence. Core
 conditions are stated as needs, secondary ones as wishes. A second model checks that every condition is there and nothing is added. A sentence that
 fails goes back up to three times. If it still fails, code builds a plain sentence from the conditions ("I need a dataset with ...") and the question is marked;
@@ -219,7 +236,7 @@ not relevant pairs failed at such a condition. These labels stay.
 
 - **Headline:** nDCG@10 as in the first protocol, all pairs of the four main runs, intervals resampled by paper, Holm's correction. Recall@100 is
   no longer a headline: it counts only relevant datasets that are already known.
-- **Robustness:** without questions that lost a core condition; without questions that still have disputed conditions after the third vote, if there are any; without those marked too strict; without the 7 label corrections of version 4; without the 35 questions with more than 4 needs before splitting; without the conditions still disputed after step 1c; with core conditions only; and with a dataset
+- **Robustness:** without questions that lost a core condition; without questions that still have disputed conditions after the third vote, if there are any; without those marked too strict; without the 7 label corrections of version 4; without the 35 questions with more than 4 needs before splitting; without the conditions still disputed after step 1c; without the 5 questions where one dataset may not have been enough (version 7); with core conditions only; and with a dataset
   counted as right only if it meets every condition, which does not use the levels.
 - **Secondary:** recall@100 of the known relevant datasets; `used`@10; the engines' order when only the `used` datasets count as right; the extra
   runs, with the share of their results nobody judged.
@@ -239,6 +256,7 @@ and conditions. Its scores are computed then and reported as a supplement, to sh
 - The models that write, check and judge are Claude models. A judge from another provider labels a sample.
 - Files that are silent count against a dataset, even where its paper would show the condition. Where the paper could be read, this was wrong in 7 of 204
   pairs. "For each participant" is read strictly, so a dataset with a few missing values fails.
+- The bench tests the search for one dataset, not for several to combine.
 - One archive, and one keyword query per question.
 
 ## The pipeline for new papers

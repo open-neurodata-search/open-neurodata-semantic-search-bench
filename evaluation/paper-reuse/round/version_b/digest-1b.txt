@@ -1,0 +1,3 @@
+# digest 1b: 188 questions, each with a sentence, a keyword query and two requests to OpenNeuro
+262500c2b52319eb97e136d6180df3bd328c3af0751a13a28bb95413c6012226  sets/openneuro-paper-reuse-2026-12b
+9740891e45cc382c8b5f0e5cb49379dd1310e93a0647e9c90e85b1ef798fd0d8  info.json

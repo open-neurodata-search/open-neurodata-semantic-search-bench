@@ -19,6 +19,7 @@ files that stay closed until the reveal (questions, blanked papers, labels), so 
 | `make_set.py`, `analyse.py` | Version 10: digests 1b and 2b, and the analysis of step 7. Tested in `tests/test_version_b.py` |
 | `run_engine_b.sh`, `openneuro_engine.py`, `openneuro_search/` | Version 10: one run per engine with the right input; the local copy of OpenNeuro's search |
 | `open_questions.sh` | The questions for `.github/workflows/round-engines-b.yml`: 20 made-up ones to try it, or the sealed set of digest 1b |
+| `digest-1b.txt`, `digest-1b.age` | Step 5: the hashes that fix the 188 questions and every engine's input, and the same set sealed until the reveal. Neurobagel's filters are a file of their own, sha256 `b83e4268679cbbc37a3dc494155a171bd6e0e1c30a9e7174df8d09c248f67eb4` |
 | `neurobagel/` | Version 10: local copy of its index, and the step from a sentence to its filters |
 | `keywords/*.json`, `conditions/test_reasons.json` | Made-up sentences, queries, requests and reasons the prompts were tested on |
 | `sentences/*.json` | Made-up conditions and sentences the prompts were tested on |

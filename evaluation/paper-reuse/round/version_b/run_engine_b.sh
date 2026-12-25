@@ -10,7 +10,7 @@ case $RUN in
 esac
 case $RUN in
   bm25*) V=2.4.0; SHA=f08cb2f36401899e59288620328a5f258b990bf9488ed11134ab4434633d7d90; JAR=${JAR:-/tmp/anserini-$V-fatjar.jar}   # as in bm25.sh
-    [ -f "$JAR" ] || curl -sSfL -o "$JAR" "https://repo1.maven.org/maven2/io/anserini/anserini/$V/anserini-$V-fatjar.jar"
+    [ -f "$JAR" ] || curl -sSfL --retry 8 --retry-all-errors -o "$JAR" "https://repo1.maven.org/maven2/io/anserini/anserini/$V/anserini-$V-fatjar.jar"
     echo "$SHA  $JAR" | sha256sum -c - >/dev/null || { echo "the Anserini jar is not the expected file"; exit 1; }
     X=(--engine bm25-anserini --opt "jar=$JAR" --cards "$CARDS") ;;
   embedding*) X=(--engine embedding --opt model=BAAI/bge-base-en-v1.5 --opt revision=a5beb1e3e68b9ab74eb54cfd186867f64f240e1a --opt device=cpu --cards "$CARDS"

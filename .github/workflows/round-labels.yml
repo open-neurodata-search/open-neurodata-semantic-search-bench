@@ -125,18 +125,29 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -yq age
       - uses: actions/download-artifact@v4
         with: {name: job}
-      - name: What is kept from the earlier run
+      - name: What earlier runs keep
+        # Only the list of the kept datasets is loaded, not the files: the judging shards read them from the run that keeps them.
+        # A run from before 26 Dec 2026 has no list: its part is read once to make it, without unpacking or copying it.
         env:
           AGE_KEY: ${{ secrets.AGE_KEY }}
           CONT: ${{ inputs.continue_run || inputs.files_run }}
         run: |
           $PR/round/seal.sh open job.age work
-          mkdir -p store new
-          if [ -n "$CONT" ] && gh run download "$CONT" -R "$GITHUB_REPOSITORY" -n "files-$PART" -D earlier; then
-            $PR/round/seal.sh open "earlier/files-$PART.age" store && mv "earlier/files-$PART.age" . && rm -r earlier
+          mkdir -p store new kept
+          if [ -n "$CONT" ]; then
+            gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$CONT/artifacts" --jq '.artifacts[]|select(.expired|not)|.name' > names
+            if grep -qx "kept-$PART" names; then
+              gh run download "$CONT" -R "$GITHUB_REPOSITORY" -n "kept-$PART" -D earlier && $PR/round/seal.sh open "earlier/kept-$PART.age" kept
+            elif grep -qx "files-$PART" names; then
+              gh run download "$CONT" -R "$GITHUB_REPOSITORY" -n "files-$PART" -D earlier
+              $PR/round/seal.sh stream "earlier/files-$PART.age" | /usr/bin/python3 $PR/round/files.py index kept/list.json "$CONT" | tee -a "$GITHUB_STEP_SUMMARY"
+            fi
+            rm -rf earlier
           fi
-          /usr/bin/python3 $PR/round/files.py missing work/pairs.json work/catalogue.tsv store "$PART/8" | tee -a "$GITHUB_STEP_SUMMARY"
+          have=(); [ ! -e kept/list.json ] || have=(kept/list.json)
+          /usr/bin/python3 $PR/round/files.py missing work/pairs.json work/catalogue.tsv store "$PART/8" "${have[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
           cp work/catalogue.tsv store/ids.txt new/
+          [ ! -s new/ids.txt ] || echo "FETCH=yes" >> "$GITHUB_ENV"
       - name: Fetch the missing ones and build their table (sandboxed, names kept out of the log)
         run: |
           if [ -s new/ids.txt ]; then
@@ -148,19 +159,19 @@ jobs:
           /usr/bin/python3 $PR/round/files.py add new store "$GITHUB_RUN_ID" | tee -a "$GITHUB_STEP_SUMMARY"
         env:
           FETCH_GIT: github
-      - name: Seal
+      - name: Seal the new files, and the list of all kept ones
         run: |
-          # A part with nothing new is passed on as it came: sealing the 31 GB part again took 1 h 54 min in run 50859735219.
-          if [ -e "files-$PART.age" ] && [ ! -s new/ids.txt ]; then
-            echo "nothing new: the part of the earlier run is passed on unchanged" | tee -a "$GITHUB_STEP_SUMMARY"
-            sha256sum "files-$PART.age" | tee -a "$GITHUB_STEP_SUMMARY"
-          else
-            rm -f "files-$PART.age"
+          /usr/bin/python3 $PR/round/files.py layer kept/list.json "$GITHUB_RUN_ID" store | tee -a "$GITHUB_STEP_SUMMARY"
+          $PR/round/seal.sh seal kept "kept-$PART.age" | tee -a "$GITHUB_STEP_SUMMARY"
+          if [ "${FETCH:-}" = yes ]; then
             $PR/round/seal.sh seal store "files-$PART.age" | tee -a "$GITHUB_STEP_SUMMARY"
+            ls -lh "files-$PART.age" | cut -d' ' -f5 | tee -a "$GITHUB_STEP_SUMMARY"
           fi
-          ls -lh "files-$PART.age" | cut -d' ' -f5 | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
+        if: env.FETCH == 'yes'
         with: {name: "files-${{ matrix.part }}", path: "files-${{ matrix.part }}.age", retention-days: 90, compression-level: 0, overwrite: true}
+      - uses: actions/upload-artifact@v4
+        with: {name: "kept-${{ matrix.part }}", path: "kept-${{ matrix.part }}.age", retention-days: 90, overwrite: true}
   judge:
     needs: files
     runs-on: ubuntu-24.04
@@ -204,13 +215,19 @@ jobs:
         run: |
           # A shard judges the pairs whose dataset is in the part with its own number, so it loads that part only.
           # Until 21 Dec 2026 it cut the pairs by position and loaded all 8 parts (75 GB, 1 1/2 hours) to use a third.
-          for try in 1 2 3 4 5; do  # a part is up to 31 GB, and a broken connection would otherwise end the shard
-            rm -rf part; gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "files-$SHARD" -D part && break
-            echo "download of the part failed, try $try"; [ "$try" -lt 5 ] || exit 1; sleep $((try * 60))
+          # The part's list names the runs that keep its files. Each is read there, and only if it holds a dataset of this shard.
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "kept-$SHARD" -D kept && $PR/round/seal.sh open "kept/kept-$SHARD.age" kept
+          mkdir -p none/tables && /usr/bin/python3 $PR/round/files.py take work/pairs.json none work/data "$SHARD/8" > /dev/null  # an empty table, if no run has anything for this shard
+          runs=$(/usr/bin/python3 $PR/round/files.py layers work/pairs.json kept/list.json "$SHARD/8")
+          for r in $runs; do
+            for try in 1 2 3 4 5; do  # a part is up to 31 GB, and a broken connection would otherwise end the shard
+              rm -rf part; gh run download "$r" -R "$GITHUB_REPOSITORY" -n "files-$SHARD" -D part && break
+              echo "download of the part failed, try $try"; [ "$try" -lt 5 ] || exit 1; sleep $((try * 60))
+            done
+            $PR/round/seal.sh open "part/files-$SHARD.age" part/store && rm "part/files-$SHARD.age"
+            /usr/bin/python3 $PR/round/files.py take work/pairs.json part/store work/data "$SHARD/8"
+            rm -rf part
           done
-          $PR/round/seal.sh open "part/files-$SHARD.age" part/store && rm "part/files-$SHARD.age"
-          /usr/bin/python3 $PR/round/files.py take work/pairs.json part/store work/data "$SHARD/8"
-          rm -rf part
           /usr/bin/python3 $PR/round/files.py check work/pairs.json work/data "$SHARD/8"
       - name: Judge (sandboxed)
         env:

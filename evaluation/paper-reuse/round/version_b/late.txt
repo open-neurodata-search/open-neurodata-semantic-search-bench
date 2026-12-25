@@ -1,0 +1,10 @@
+# Datasets of the catalogue whose first version on OpenNeuro is newer than the first pin of BIDS-Eye (tag bench-freeze-2026-12-08, 2026-12-08T14:44:14Z).
+# Left out for every engine, from results and right answers (protocol version 12). Dates: firstSnapshotCreatedAt in OpenNeuro's API, 25 December 2026.
+# id	first version
+ds009152	2026-12-09T16:24:57.899Z
+ds009167	2026-12-10T09:23:37.567Z
+ds009181	2026-12-10T03:54:52.670Z
+ds009187	2026-12-10T18:44:19.190Z
+ds009189	2026-12-11T18:41:16.295Z
+ds009191	2026-12-11T05:23:38.688Z
+ds009198	2026-12-11T19:17:09.729Z

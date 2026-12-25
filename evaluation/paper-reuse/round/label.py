@@ -193,14 +193,14 @@ def cmd_known(a):
     print(len(pairs), "pairs of a question and a dataset its authors used" + (f", {len(have)} more labelled before" if have else ""))
 
 
-def unlabelled(runs, ids, cat, have, lo, hi):
-    """(pairs in ranks lo to hi of any run without a label, questions that any run answered)."""
+def unlabelled(runs, ids, cat, have, lo, hi, out=frozenset()):
+    """(pairs in ranks lo to hi of any run without a label, questions that any run answered). out: datasets taken out of the runs before the ranks are counted."""
     pairs, asked, gone = set(), set(), withdrawn()
     for run in runs:
         for r in load(run):
             if r["question"] in ids:
                 asked.add(r["question"])
-                for d in list(dict.fromkeys(r["ranking"]))[lo - 1:hi]:
+                for d in [d for d in dict.fromkeys(r["ranking"]) if d.split(":")[-1] not in out][lo - 1:hi]:
                     ds = d.split(":")[-1]
                     if ds in cat and ds not in gone and (r["question"], ds) not in have:
                         pairs.add((r["question"], ds))
@@ -211,7 +211,7 @@ def cmd_pool(a):
     cat, have = catalogue(a.catalogue), labelled(a.labels)
     lo, hi = map(int, a.ranks.split("-"))
     ids = {q["id"] for q in load(a.questions)}
-    pairs, ids = unlabelled(a.runs, ids, cat, have, lo, hi)      # questions the human check dropped are in no run
+    pairs, ids = unlabelled(a.runs, ids, cat, have, lo, hi, catalogue(a.leave_out) if a.leave_out else frozenset())      # questions the human check dropped are in no run
     if a.questions_n:
         ids = set(draw(ids, a.questions_n, a.seed))
         pairs = [p for p in pairs if p[0] in ids]
@@ -330,6 +330,7 @@ if __name__ == "__main__":
     s.add_argument("--labels", nargs="*")
     s = add("pool", "questions", "catalogue", "pairs")
     s.add_argument("--runs", nargs="+", required=True); s.add_argument("--ranks", default="1-10")
+    s.add_argument("--leave-out", help="datasets taken out of the runs before the ranks are counted (version_b/late.txt)")
     s.add_argument("--labels", nargs="*"); s.add_argument("--questions", dest="questions_n", type=int); s.add_argument("--seed", default="")
     s = add("sample", "pairs")
     s.add_argument("--labels", nargs="+", required=True); s.add_argument("--n", type=int, default=200); s.add_argument("--seed", required=True)

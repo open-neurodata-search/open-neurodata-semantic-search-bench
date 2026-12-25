@@ -89,6 +89,22 @@ def test_headline_is_on_the_whole_catalogue_and_the_coverage_rule_a_check(world)
     assert c["BIDS-Eye"]["mean"] == 1 > h["BIDS-Eye"]["mean"] and all(h[n] == c[n] for n in h if n != "BIDS-Eye")
 
 
+def test_datasets_newer_than_the_first_pin_are_left_out_for_everyone(world):
+    w, ids, good = world; new = {good[q][1] for q in ids[4:]} - {d for q in ids for d in good[q][:1]}; (w / "late.txt").write_text("# id\n" + "".join(f"{d}\tx\n" for d in new))
+    f = w / "runs/BIDS-Eye.jsonl"; put(f, [{**(r := json.loads(l)), "ranking": [d for d in r["ranking"] if d.split(":")[1] not in new]} for l in open(f)])
+    b = bundle(w); go("analyse.py", b, w / "out", LATE=w / "late.txt"); o = json.loads((w / "out/report.json").read_text())
+    assert o["headline"]["runs"]["BIDS-Eye"]["mean"] == 1 > o["checks"]["with the datasets newer than the first pin of BIDS-Eye"]["runs"]["BIDS-Eye"]["mean"]
+    qs = analyse.score.load_sets(b / "two/sets")[make_set.ID]; gone = {f"openneuro:{d}" for d in new}; less = analyse.without(qs, gone)
+    assert less.catalogue == qs.catalogue - gone and not any(gone & set(q.labels) for q in less.questions.values()) and any(gone & set(q.labels) for q in qs.questions.values())
+
+
+def test_the_top_10_is_counted_without_them(world):
+    w, ids, good = world; run = w / "r.jsonl"; put(run, [{"question": "q", "ranking": [f"openneuro:{d}" for d in DS[:12]]}])
+    ask = lambda out: {d for _, d in make_set.label.unlabelled([run], {"q"}, set(DS), set(), 1, 10, out)[0]}
+    assert ask(set()) == set(DS[:10]) and ask({DS[0], DS[3]}) == set(DS[:12]) - {DS[0], DS[3]}
+    real = analyse.late(); assert len(real) == 7 and all(d.startswith("openneuro:ds009") for d in real)
+
+
 def test_verdict_is_the_same_in_both_directions(world):
     w, ids, good = world                                                            # one OpenNeuro run is as good as BIDS-Eye
     (w / "runs/openneuro-reliable.jsonl").write_text((w / "runs/BIDS-Eye.jsonl").read_text()); b = bundle(w); go("analyse.py", b, w / "out"); o = json.loads((w / "out/report.json").read_text())

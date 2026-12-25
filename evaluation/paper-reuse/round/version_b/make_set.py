@@ -7,7 +7,7 @@
 
 A question has these fields for run_engine.py --query-field: `question` (the sentence), `keywords`, and as JSON for OpenNeuro's search `request_all`,
 `request_reliable` and `request_plain` (the keywords without filters).
-two: LABELS holds {"question", "dataset", "label"}. It stops if a dataset in the top 10 of a main run (analyse.MAIN) or a live service (analyse.LIVE) has no label. A variant holds only the pairs
+two: LABELS holds {"question", "dataset", "label"}. It stops if a dataset in the top 10 of a main run (analyse.MAIN) or a live service (analyse.LIVE), counted without the datasets of late.txt, has no label. A variant holds only the pairs
 whose label differs; label null means the pair counts as not judged. OUT is sealed, OUT.txt (hashes and counts) is public. Prints counts only.
 """
 import argparse, collections, json, os, shutil, sys
@@ -76,7 +76,7 @@ def two(first, catalogue, out, labels, runs, variants):
     rows = {(r["question"], r["dataset"]): r["label"] for r in rd(labels) if r["dataset"] not in gone}
     if any(q not in ids for q, _ in rows) or set(rows.values()) - set(score.JUDGED) - {"unsure"}: sys.exit("a label belongs to no question of digest 1b, or is not one of the four")
     files = sorted(Path(runs).glob("*.jsonl")); main = [f for f in files if f.stem in analyse.MAIN]; live = [f for f in files if f.stem in analyse.LIVE]
-    missing, _ = label.unlabelled(main + live, ids, cat, set(rows) | used, 1, 10)
+    missing, _ = label.unlabelled(main + live, ids, cat, set(rows) | used, 1, 10, {d.split(":")[1] for d in analyse.late()})
     if len(main) != len(analyse.MAIN) or missing: sys.exit(f"{len(main)} of {len(analyse.MAIN)} main runs, {len(missing)} pairs in a top 10 without a label")
     write(Q, cat, out, rows); os.makedirs(f"{out}/variants")
     for v in variants:

@@ -14,6 +14,7 @@ on:
       engines_run: {description: "Run id with the sealed engine runs, artifact `runs` (pool, depth, deep)"}
       labels_runs: {description: "Run ids of earlier round-labels runs, space-separated. For known: earlier known runs, whose labels are taken over"}
       continue_run: {description: "Run id of an earlier round-labels run of the same stage, finished or not: its labels and its kept dataset files are taken over"}
+      list: {description: "listed: the sealed list in round/version_b/, without .age", default: rejudge}
       files_run: {description: "listed: run id whose kept dataset files are used; its labels are not taken over"}
       seed: {description: "Merge commit of run A's prompts", required: true}
       cards_release: {description: "Tag of the published cards release", required: true}
@@ -54,12 +55,15 @@ jobs:
           DQ: ${{ inputs.depth_questions }}
           DR: ${{ inputs.depth_ranks }}
           DS: ${{ inputs.deep_sizes }}
+          LIST: ${{ inputs.list }}
         shell: bash
         run: |
           get() { gh run download "$1" -R "$GITHUB_REPOSITORY" -n "$2" -D "dl/$1-$2"; $PR/round/seal.sh open "dl/$1-$2/$2.age" "$3"; }
           if [ "$STAGE" = listed ]; then
-            sha256sum $PR/round/version_b/rejudge.age | tee -a "$GITHUB_STEP_SUMMARY"
-            $PR/round/seal.sh open $PR/round/version_b/rejudge.age q && mkdir -p job && cp q/questions.jsonl job/
+            [[ "$LIST" =~ ^[a-z0-9-]+$ ]] || { echo "no such list"; exit 1; }
+            sha256sum "$PR/round/version_b/$LIST.age" | tee -a "$GITHUB_STEP_SUMMARY"
+            $PR/round/seal.sh open "$PR/round/version_b/$LIST.age" q && mkdir -p job && cp q/questions.jsonl job/
+            [ ! -d q/kept ] || cp -r q/kept job/  # which earlier run keeps which dataset's files
           else
             get "$QRUN" pool q
             mkdir -p job && head -n "$COUNT" q/pool.jsonl > job/questions.jsonl
@@ -144,6 +148,7 @@ jobs:
             fi
             rm -rf earlier
           fi
+          if [ ! -e kept/list.json ] && [ -e "work/kept/$PART.json" ]; then cp "work/kept/$PART.json" kept/list.json; echo "the list of kept files came with the pairs" | tee -a "$GITHUB_STEP_SUMMARY"; fi
           have=(); [ ! -e kept/list.json ] || have=(kept/list.json)
           /usr/bin/python3 $PR/round/files.py missing work/pairs.json work/catalogue.tsv store "$PART/8" "${have[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
           cp work/catalogue.tsv store/ids.txt new/

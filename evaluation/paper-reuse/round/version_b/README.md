@@ -12,6 +12,7 @@ files that stay closed until the reveal (questions, blanked papers, labels), so 
 | `sentences/write_sentences.py` | Writes each sentence from its conditions; a second model checks it |
 | `sentences/rewrite.py` | Version 6: writes the 71 changed sentences again |
 | `conditions/reuse_answers.py`, `read_reasons.py` | Version 8: labels for the single conditions from stored answers and from the judges' written reasons |
+| `conditions/build_top10.py`, `top10-main.age` | Step 6: the sealed list of the 3,318 results in the top 10 of the five main runs that have no label yet, for the stage `listed` |
 | `conditions/build_rejudge.py` | Version 8: the sealed list `rejudge.age` for the stage `listed` of `round-labels` |
 | `question_groups.py` | Version 8: which questions are linked by paper or dataset, and which sentences are nearly the same |
 | `keywords/write_keywords.py` | Step 4: one keyword query per sentence; a second model checks it |

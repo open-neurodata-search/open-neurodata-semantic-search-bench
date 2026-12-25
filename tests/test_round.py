@@ -565,8 +565,11 @@ def test_a_later_run_reads_the_kept_files_where_they_are(tmp_path):
     assert [(x["run"], x["ids"]) for x in json.loads(listed.read_text())["layers"]] == [("1", ids[:6]), ("2", ids[6:9]), ("3", ids[9:])]
     assert run("files.py", "layers", pairs("p", ids[7:8]), listed, "0/1").split() == ["2"]
     want, data = pairs("p", ids[4:]), tmp_path / "data"
+    twice = tmp_path / "store3b"  # another run kept a dataset of run 3 as well
+    shutil.copytree(tmp_path / "store3", twice)
     for r in run("files.py", "layers", want, listed, "0/1").split():
         run("files.py", "take", want, tmp_path / f"store{r}", data, "0/1")
+    run("files.py", "take", want, twice, data, "0/1")
     run("files.py", "check", want, data, "0/1")
     db = sqlite3.connect(data / "meta.sqlite")
     for d in ids[4:]:

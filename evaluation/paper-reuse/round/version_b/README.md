@@ -8,7 +8,12 @@ files that stay closed until the reveal (questions, blanked papers, labels), so 
 | `conditions/check_support.py`, `finish_step1.py`, `third_vote.py` | Does the paper support each condition? Sonnet and Opus, then Fable on the disputed ones |
 | `conditions/check_levels.py`, `levels_vote.py` | Need or wish? Opus, then Fable on the disputed ones; the limit of 4 conditions |
 | `conditions/reasons.py` | One file with every condition, its level, the votes and the reason |
+| `conditions/split_vote.py`, `finalize_parts.py`, `count_rejudge.py` | Step 1c: Fable on the open splits; the final conditions; how many pairs are judged again |
 | `sentences/write_sentences.py` | Writes each sentence from its conditions; a second model checks it |
+| `sentences/rewrite.py` | Version 6: writes the 71 changed sentences again |
 | `sentences/*.json` | Made-up conditions and sentences the prompts were tested on |
 
 The made-up papers for the checks in `conditions/` follow at the reveal, so that nothing in them can be compared with the questions.
+
+`conditions/split.py` and `conditions/check_parts.py`, the prompts of step 1c, and their made-up tests also follow at the reveal, because examples in them resemble
+conditions of the round. Their hashes are in [`closed_files.sha256`](closed_files.sha256).

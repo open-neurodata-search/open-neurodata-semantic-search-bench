@@ -4,12 +4,14 @@
     label.py pool   QUESTIONS CATALOGUE.tsv PAIRS.json --runs RUN.jsonl... [--ranks 1-10] [--labels LABELS.jsonl...]
                     [--questions N --seed S]
     label.py sample PAIRS.json --labels LABELS.jsonl... --n 200 --seed S [--rejected | --decided | --twice]
+    label.py listed LIST.json PAIRS.json [--labels LABELS.jsonl...]
     label.py judge  QUESTIONS PAIRS.json DATA PROMPTS OUT [--known | --both] [--reverse] [--deciders MODEL...] [--outside] [--refused-unsure] [--shard K/N]
     label.py set    QUESTIONS CATALOGUE.tsv SET_DIR --labels LABELS.jsonl...
 
 QUESTIONS: pool.jsonl from questions.py, or its first lines. --questions N takes N of them by the seed (depth check).
 known: the datasets the authors used, without the pairs an earlier known-item check already labelled (--labels).
 pool: every catalogue dataset within --ranks of any run that has no label yet. Nobody chooses pairs.
+listed: the pairs of a sealed list made before (version_b/), without those labelled in an earlier run of the same list (--labels).
 Datasets in withdrawn.txt, which OpenNeuro no longer serves, are in no pair of pool or sample, and digest.py two leaves
 out the pooled labels they got before. WITHDRAWN names another list (tests).
 judge: DATA holds cards/<id>.md, meta.sqlite and mirror/<id>/ of the pairs' datasets. The first model answers
@@ -225,6 +227,14 @@ def cmd_sample(a):
     print(len(pairs), "labelled pairs drawn")
 
 
+def cmd_listed(a):
+    have, gone = labelled(a.labels), withdrawn()
+    every = [tuple(p) for p in json.load(open(a.listed))]
+    pairs = sorted(p for p in every if p not in have and p[1] not in gone)
+    json.dump(pairs, open(a.pairs, "w"))
+    print(f"{len(pairs)} of {len(every)} listed pairs to judge")
+
+
 def cmd_judge(a):
     qs = {q["id"]: q for q in load(a.questions)}
     k, n = map(int, a.shard.split("/"))
@@ -326,6 +336,8 @@ if __name__ == "__main__":
     s.add_argument("--rejected", action="store_true", help="only pairs the first model alone rejected")
     s.add_argument("--decided", action="store_true", help="only pairs a decider settled")
     s.add_argument("--twice", action="store_true", help="only pairs two judges saw")
+    s = add("listed", "listed", "pairs")
+    s.add_argument("--labels", nargs="*")
     s = add("judge", "questions", "pairs", "data", "prompts", "out")
     s.add_argument("--known", action="store_true"); s.add_argument("--both", action="store_true"); s.add_argument("--refused-unsure", action="store_true"); s.add_argument("--shard", default="0/1")
     s.add_argument("--reverse", action="store_true", help="conditions numbered last to first within core and within secondary")

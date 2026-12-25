@@ -11,6 +11,11 @@ files that stay closed until the reveal (questions, blanked papers, labels), so 
 | `conditions/split_vote.py`, `finalize_parts.py`, `count_rejudge.py` | Step 1c: Fable on the open splits; the final conditions; how many pairs are judged again |
 | `sentences/write_sentences.py` | Writes each sentence from its conditions; a second model checks it |
 | `sentences/rewrite.py` | Version 6: writes the 71 changed sentences again |
+| `conditions/reuse_answers.py`, `read_reasons.py` | Version 8: labels for the single conditions from stored answers and from the judges' written reasons |
+| `conditions/build_rejudge.py` | Version 8: the sealed list `rejudge.age` for the stage `listed` of `round-labels` |
+| `question_groups.py` | Version 8: which questions are linked by paper or dataset, and which sentences are nearly the same |
+| `keywords/write_keywords.py` | Step 4: one keyword query per sentence; a second model checks it |
+| `keywords/*.json`, `conditions/test_reasons.json` | Made-up sentences, queries and reasons the prompts were tested on |
 | `sentences/*.json` | Made-up conditions and sentences the prompts were tested on |
 
 The made-up papers for the checks in `conditions/` follow at the reveal, so that nothing in them can be compared with the questions.

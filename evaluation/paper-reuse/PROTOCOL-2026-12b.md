@@ -94,6 +94,15 @@ headline and to the comparison with Neurobagel. The builder decided it knowing h
 - *Matches without a label count in two ways,* and a rule fixed now says when a sample of them is judged.
 - *The code is fixed:* [`analyse.py`](round/version_b/analyse.py), and [`compare.py`](round/version_b/neurobagel/compare.py), tested on made-up data.
 
+**Version 12 (26 December 2026, after the engine runs, whose results are sealed; before digest 2b and before any engine score).** One change: which datasets are too new to count.
+
+- *Datasets newer than the first pin of BIDS-Eye are left out, for every engine.* Version 11 took 17 December, when the version that ran was fixed here, and didn't mention that an earlier version had been pinned on 8 December
+  (tag `bench-freeze-2026-12-08`, 14:44 UTC). It was replaced before any question of either round existed. The cutoff is now that first pin. It takes out 7 datasets with a first version from 9 to 11 December
+  ([`late.txt`](round/version_b/late.txt)), as if they had never been in the catalogue: from the results of every engine and from the right answers. No paper behind the 188 questions used one of them.
+- *This favours BIDS-Eye slightly.* Its index, last updated on 4 December, holds none of the 7, although the version that ran was pinned after they appeared. So one more check repeats the headline with them. The other 110 datasets its index lacks
+  still count against it. The builder decided this knowing these counts, but no engine's results.
+- *Judging:* the top 10 of a run is counted without the 7, so that every engine still has 10 judged results.
+
 **Question.** How well do search engines find datasets that meet a researcher's requirements?
 
 ## Why round 2026-12 ended
@@ -324,12 +333,12 @@ not relevant pairs failed at such a condition. These labels stay.
 
 **7. Analysis.**
 
-- **Headline:** nDCG@10 as in the first protocol, but with every engine on the whole catalogue (version 11), all pairs of the main runs, intervals resampled by paper (from version 8 on by group: questions whose papers used a common dataset, or come from the same paper, belong together), Holm's correction. Recall@100 is
+- **Headline:** nDCG@10 as in the first protocol, but with every engine on the whole catalogue (version 11) without the 7 datasets newer than the first pin of BIDS-Eye (version 12), all pairs of the main runs, intervals resampled by paper (from version 8 on by group: questions whose papers used a common dataset, or come from the same paper, belong together), Holm's correction. Recall@100 is
   no longer a headline: it counts only relevant datasets that are already known.
 - **BIDS-Eye against OpenNeuro's search (version 10):** "BIDS-Eye ahead" if it is ahead of both OpenNeuro runs; "OpenNeuro ahead" if at least one of them is ahead of BIDS-Eye; otherwise "no clear difference". Ahead means a higher mean and a corrected p below 0.05.
   So which filters are used can't work in favour of BIDS-Eye, whose builder runs this bench. Every other pair is reported by the same test.
 - **Live services (version 10):** nDCG@10 of each next to BIDS-Eye on the same questions, with interval and uncorrected p, apart from the headline. NEMAR is compared on the 51 questions whose used datasets hold EEG, MEG or iEEG.
-- **Robustness:** without questions that lost a core condition; without questions that still have disputed conditions after the third vote, if there are any; without those marked too strict; without the 7 label corrections of version 4; without the 35 questions with more than 4 needs before splitting; without the conditions still disputed after step 1c; without the 5 questions where one dataset may not have been enough (version 7); with each group of questions with nearly the same sentence (`question_groups.py`, at least 70% of the words shared) counted as one, and with intervals by paper (version 8); with core conditions only; with the rule before version 11, where right answers outside BIDS-Eye's declared index count neither way; and with a dataset
+- **Robustness:** without questions that lost a core condition; without questions that still have disputed conditions after the third vote, if there are any; without those marked too strict; without the 7 label corrections of version 4; without the 35 questions with more than 4 needs before splitting; without the conditions still disputed after step 1c; without the 5 questions where one dataset may not have been enough (version 7); with each group of questions with nearly the same sentence (`question_groups.py`, at least 70% of the words shared) counted as one, and with intervals by paper (version 8); with core conditions only; with the rule before version 11, where right answers outside BIDS-Eye's declared index count neither way; with the 7 datasets of version 12 included; and with a dataset
   counted as right only if it meets every condition, which does not use the levels.
 - **Neurobagel (version 9):** its public index of OpenNeuro held 952 datasets on 25 December 2026, 934 of them in the catalogue of 1,975. For 150 of the 188 questions it holds a dataset the paper used. A
   need can only be put as age, sex, diagnosis, assessment, type of scan, number of sessions or pipeline, and the index had a disorder as diagnosis for few datasets. A model turns each sentence into these
@@ -346,7 +355,7 @@ not relevant pairs failed at such a condition. These labels stay.
   - *Who is ahead:* the test of the headline, Neurobagel against each main run, with Holm's correction over the 5 pairs. If `low` and `high` give the same result for all 5, that is the result. If not, 3 matches without a label per question
     (all, if there are fewer; at most 564 pairs) are drawn by the hash of the filter file, published with digest 1b, and judged as in step 6. The score with this sample then decides. The new labels count for all engines in that table and nowhere else.
     If the sample is not judged, the report shows both scores and draws no conclusion.
-  - *Shared datasets:* the same scores on the 935 datasets that both the catalogue and the local copy hold (version 9 counted 934 on Neurobagel's server, whose index had one dataset less). A question without a right answer among them is left out for every engine.
+  - *Shared datasets:* the same scores on the datasets that both the catalogue and the local copy hold: 935, none of them among the 7 of version 12 (version 9 counted 934 on Neurobagel's server, whose index had one dataset less). A question without a right answer among them is left out for every engine.
   - *Same number:* on the shared datasets, Neurobagel and one run at a time, both cut to the shorter of their two lists, because a broad filter can match more datasets than a run returns (100). Reported are the share of results that are relevant,
     the share of the known relevant datasets found and the share of results without a label, on the questions where both have a result, with their number.
   - *What the report says with it:* Neurobagel is made to find participants across datasets by filters, not to answer such questions. Its index holds under half of the catalogue. A model set the filters, so the result is that of Neurobagel with these filters,

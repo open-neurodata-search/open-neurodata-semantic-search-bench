@@ -1,0 +1,216 @@
+{
+ "write": [
+  {
+   "sentence": "I need EEG from people with schizophrenia and healthy controls listening to jazz.",
+   "query": "EEG schizophrenia healthy controls listening jazz",
+   "filters": {
+    "modality": "EEG",
+    "diagnosis": "Schizophrenia",
+    "species": "Human"
+   }
+  },
+  {
+   "sentence": "I need diffusion MRI of mice with a high-fat diet, with body weight.",
+   "query": "diffusion MRI mice high-fat diet body weight",
+   "filters": {
+    "modality": "MRI",
+    "species": "Mouse"
+   }
+  },
+  {
+   "sentence": "I need MEG or EEG from at least 25 people playing table tennis.",
+   "query": "MEG EEG table tennis",
+   "filters": {
+    "subjectCountRange": [
+     20,
+     200
+    ],
+    "species": "Human"
+   }
+  },
+  {
+   "sentence": "I need fMRI from people with tinnitus, with age and sex recorded for each participant.",
+   "query": "fMRI tinnitus age sex",
+   "filters": {
+    "modality": "MRI",
+    "species": "Human"
+   }
+  },
+  {
+   "sentence": "I need PET from women with migraine. Ideally there would be at least 40 of them.",
+   "query": "PET women migraine",
+   "filters": {
+    "modality": "PET",
+    "species": "Human",
+    "sex": "Female"
+   }
+  },
+  {
+   "sentence": "I need NIRS from children aged 6 to 9 during mental arithmetic, tested again after a year.",
+   "query": "NIRS children mental arithmetic follow-up",
+   "filters": {
+    "modality": "NIRS",
+    "species": "Human",
+    "ageRange": [
+     0,
+     10
+    ],
+    "studyStructure": "Longitudinal"
+   }
+  },
+  {
+   "sentence": "I need structural MRI from patients with ADHD and patients with schizophrenia.",
+   "query": "structural MRI ADHD schizophrenia",
+   "filters": {
+    "modality": "MRI",
+    "species": "Human"
+   }
+  },
+  {
+   "sentence": "I need MRI from macaque monkeys under anaesthesia.",
+   "query": "MRI macaque anaesthesia",
+   "filters": {
+    "modality": "MRI",
+    "species": "Other"
+   }
+  },
+  {
+   "sentence": "I need intracranial EEG from patients with epilepsy while they solve crosswords.",
+   "query": "iEEG epilepsy crossword",
+   "filters": {
+    "modality": "iEEG",
+    "species": "Human"
+   }
+  },
+  {
+   "sentence": "I need simultaneous EEG and fMRI from healthy adults over 60 looking at paintings.",
+   "query": "simultaneous EEG fMRI healthy older adults paintings",
+   "filters": {
+    "diagnosis": "Healthy / Control",
+    "species": "Human",
+    "ageRange": [
+     60,
+     100
+    ]
+   }
+  }
+ ],
+ "check": [
+  {
+   "sentence": "I need EEG from rats in a maze.",
+   "filters": {
+    "modality": "EEG",
+    "species": "Rat"
+   },
+   "left_out": [
+    "EEG",
+    "rats"
+   ],
+   "expected": [],
+   "kept": "maze"
+  },
+  {
+   "sentence": "I need EEG from rats in a maze.",
+   "filters": {
+    "modality": "EEG"
+   },
+   "left_out": [
+    "EEG"
+   ],
+   "expected": [
+    "missing"
+   ],
+   "kept": "rats maze"
+  },
+  {
+   "sentence": "I need EEG from people with ADHD, with sex recorded.",
+   "filters": {
+    "modality": "EEG",
+    "species": "Human",
+    "diagnosis": "ADD/ADHD",
+    "sex": "Male"
+   },
+   "left_out": [
+    "EEG",
+    "ADHD"
+   ],
+   "expected": [
+    "wrong"
+   ],
+   "kept": "sex"
+  },
+  {
+   "sentence": "I need fMRI of people juggling.",
+   "filters": {
+    "modality": "MRI",
+    "species": "Human"
+   },
+   "left_out": [
+    "fMRI"
+   ],
+   "expected": [
+    "lost"
+   ],
+   "kept": "people juggling"
+  },
+  {
+   "sentence": "I need fMRI of people juggling.",
+   "filters": {
+    "modality": "MRI",
+    "species": "Human"
+   },
+   "left_out": [],
+   "expected": [],
+   "kept": "fMRI juggling"
+  },
+  {
+   "sentence": "I need MEG from people with stroke. Ideally there would be at least 50.",
+   "filters": {
+    "modality": "MEG",
+    "species": "Human",
+    "subjectCountRange": [
+     50,
+     200
+    ]
+   },
+   "left_out": [
+    "MEG"
+   ],
+   "expected": [
+    "wrong"
+   ],
+   "kept": "stroke"
+  },
+  {
+   "sentence": "I need PET from people with Alzheimer's disease and healthy controls.",
+   "filters": {
+    "modality": "PET",
+    "species": "Human",
+    "diagnosis": "Healthy / Control"
+   },
+   "left_out": [
+    "PET"
+   ],
+   "expected": [
+    "wrong"
+   ],
+   "kept": "Alzheimer's disease healthy controls"
+  },
+  {
+   "sentence": "I need MEG from at least 33 people with dyslexia.",
+   "filters": {
+    "modality": "MEG",
+    "species": "Human",
+    "subjectCountRange": [
+     30,
+     200
+    ]
+   },
+   "left_out": [
+    "MEG"
+   ],
+   "expected": [],
+   "kept": "dyslexia"
+  }
+ ]
+}

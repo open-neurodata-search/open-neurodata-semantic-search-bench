@@ -64,6 +64,14 @@ labels, but no engine's results. No condition or sentence changes.
   79 groups, the largest with 56 questions. 19 have a sentence close to another one ([`question_groups.py`](round/version_b/question_groups.py)). They stay, because different papers did have the same need, but they are not independent.
 - *The keyword prompt is fixed* (step 4), before it has seen a question of the round.
 
+**Version 9 (25 December 2026, before any request to OpenNeuro was written for the round, any search with a query of the round, any human reader's answer and any engine score).** Two changes. The builder decided them after reading
+some of the keyword queries, but knowing no engine's results.
+
+- *OpenNeuro's search is used with its filters.* Until now it got the keywords only, but on the site a user would click "EEG" and not type it. A filter also hides every
+  dataset where the field is empty, and nothing on the site says so. So there are two main runs: with every fitting filter, as a user would search, and with the two filters that are filled in for nearly every dataset.
+  BIDS-Eye counts as better than OpenNeuro's search only if it is better than both.
+- *Neurobagel* is compared separately (step 7), because it holds under half of the catalogue, has no text search and doesn't rank.
+
 **Question.** How well do search engines find datasets that meet a researcher's requirements?
 
 ## Why round 2026-12 ended
@@ -209,19 +217,37 @@ added requirements and bad reasons, and a query with a problem goes back up to t
 say how things belong together; it is an amount; it is something the dataset must not have; nearly every dataset has it; another term says it. The checker was right
 on 13 of 13 made-up queries, and 13 of 13 made-up sentences got a query that passed. The prompt was changed once after the first test.
 
-**5. Digest 1b**, the hash of the questions and queries, is published. Then every engine runs once.
+*Requests to OpenNeuro (version 9).* `write_filters.py` turns each keyword query into the request the site sends to its API (`DatasetSearchInput`, OpenNeuro commit e5884bc). Opus sees the
+sentence, the keyword query and the filters. It sets a filter only if a need calls for it, never for a wish, and drops the words that filter covers. It can't add words.
+Sonnet checks, and a request with a problem goes back up to three times. If every word is covered, the whole keyword query stays, because the site doesn't rank results without keywords. All keywords go into one
+entry, where any word may match.
+
+| Filter | Filled in, of 1,991 public datasets on 24 December 2026 | All filters | Reliable filters |
+|---|---|---|---|
+| Modality | 97% | yes | yes |
+| Number of participants | 97% | yes | yes |
+| Species | 63% | yes | |
+| Study type | 55% | yes | |
+| Age, sex | 50% | yes | |
+| Diagnosis | 36% | yes | |
+
+Not offered are the site's free-text filters, which the keywords cover, and "Other" as diagnosis or study type, which would hide nearly every fitting dataset. The model is not told how often a field is filled in.
+On 10 made-up needs in both versions, all 20 requests had the expected filters, and the checker was right on 8 of 8 made-up requests. The checking prompt and its reading were corrected during these tests.
+
+**5. Digest 1b**, the hash of the questions, queries and requests, is published. Then every engine runs once.
 
 | Engine | Main run | Extra run |
 |---|---|---|
 | BIDS-Eye, frozen version | sentence | |
 | embedding baseline | sentence | keywords |
 | BM25 | keywords | sentence |
-| OpenNeuro's own search, local copy | keywords | |
+| OpenNeuro's own search, local copy, all filters (version 9) | request | |
+| OpenNeuro's own search, local copy, reliable filters (version 9) | request | keywords without filters |
 
-The local copy counts only if, on 20 unrelated queries, its top 10 shares on average at least 90% with the live site. The extra runs separate the
+The local copy runs OpenNeuro's own code that turns a request into a search. It counts only if, on 20 unrelated queries, some of them with filters, its top 10 shares on average at least 90% with the live site. The extra runs separate the
 engine from the form of its query.
 
-**6. Judging.** The top 10 of the four main runs are judged with the first round's prompts and models. A pair is judged only
+**6. Judging.** The top 10 of the main runs (five from version 9 on) are judged with the first round's prompts and models. A pair is judged only
 if it has no label yet. The labels of the pool, `depth` and `deep` are all reused, whatever the new sentence says, because a label belongs to a dataset
 and a question's conditions. The judges also saw the first sentence, though. So 100 labelled pairs, drawn by the seed, are first judged again with the
 new one, and the share of changed labels is compared with a repeat with the first sentence (`retest`). A cheap first filter that only rejects may be
@@ -267,10 +293,15 @@ not relevant pairs failed at such a condition. These labels stay.
 
 **7. Analysis.**
 
-- **Headline:** nDCG@10 as in the first protocol, all pairs of the four main runs, intervals resampled by paper (from version 8 on by group: questions whose papers used a common dataset, or come from the same paper, belong together), Holm's correction. Recall@100 is
+- **Headline:** nDCG@10 as in the first protocol, all pairs of the main runs, intervals resampled by paper (from version 8 on by group: questions whose papers used a common dataset, or come from the same paper, belong together), Holm's correction. Recall@100 is
   no longer a headline: it counts only relevant datasets that are already known.
 - **Robustness:** without questions that lost a core condition; without questions that still have disputed conditions after the third vote, if there are any; without those marked too strict; without the 7 label corrections of version 4; without the 35 questions with more than 4 needs before splitting; without the conditions still disputed after step 1c; without the 5 questions where one dataset may not have been enough (version 7); with each group of questions with nearly the same sentence (`question_groups.py`, at least 70% of the words shared) counted as one, and with intervals by paper (version 8); with core conditions only; and with a dataset
   counted as right only if it meets every condition, which does not use the levels.
+- **Neurobagel (version 9):** its public index of OpenNeuro held 952 datasets on 25 December 2026, 934 of them in the catalogue of 1,975. For 150 of the 188 questions it holds a dataset the paper used. A
+  need can only be put as age, sex, diagnosis, assessment, type of scan, number of sessions or pipeline, and the index had a disorder as diagnosis for few datasets. A model turns each sentence into these
+  fields, tested on made-up sentences first, and the filters are applied to a downloaded copy of the public index, so no question leaves the round. We report for how many questions every need can be put this way,
+  and on the 934 datasets the share of its matches that are relevant and the share of the known relevant datasets it finds. The other engines' results are limited to the same datasets and cut to the same number.
+  Only existing labels count, and the share of matches without a label is reported. This is not part of the headline.
 - **Secondary:** recall@100 of the known relevant datasets; `used`@10; the engines' order when only the `used` datasets count as right; the extra
   runs, with the share of their results nobody judged.
 
@@ -289,6 +320,7 @@ and conditions. Its scores are computed then and reported as a supplement, to sh
 - The models that write, check and judge are Claude models. A judge from another provider labels a sample.
 - Files that are silent count against a dataset, even where its paper would show the condition. Where the paper could be read, this was wrong in 7 of 204
   pairs. "For each participant" is read strictly, so a dataset with a few missing values fails.
+- The filters are set by a model. A person may choose others, or take one back when little is found.
 - The bench tests the search for one dataset, not for several to combine.
 - One archive, and one keyword query per question.
 

@@ -15,7 +15,8 @@ files that stay closed until the reveal (questions, blanked papers, labels), so 
 | `conditions/build_rejudge.py` | Version 8: the sealed list `rejudge.age` for the stage `listed` of `round-labels` |
 | `question_groups.py` | Version 8: which questions are linked by paper or dataset, and which sentences are nearly the same |
 | `keywords/write_keywords.py` | Step 4: one keyword query per sentence; a second model checks it |
-| `keywords/*.json`, `conditions/test_reasons.json` | Made-up sentences, queries and reasons the prompts were tested on |
+| `keywords/write_filters.py` | Version 9: turns each keyword query into a request to OpenNeuro's search with its filters; a second model checks it |
+| `keywords/*.json`, `conditions/test_reasons.json` | Made-up sentences, queries, requests and reasons the prompts were tested on |
 | `sentences/*.json` | Made-up conditions and sentences the prompts were tested on |
 
 The made-up papers for the checks in `conditions/` follow at the reveal, so that nothing in them can be compared with the questions.

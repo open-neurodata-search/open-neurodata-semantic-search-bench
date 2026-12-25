@@ -1,11 +1,9 @@
-# Goes on with a round run that stopped on the plan's usage limit, so that this does not depend on the builder's computer.
-# Every half hour it looks at ONE run, the one named in the repository variable RESUME_RUN, and re-runs its failed jobs
-# when all of this holds: the run has ended without success, at least 30 minutes ago; a failed job says in its log that
-# it stopped on the usage limit; the run has had fewer than 40 attempts. In every other case it does nothing: a job that
-# reached its budget is not a reason to go on, and neither is a failure of another kind, which a person must look at.
-# The builder starts a run and sets its cap himself (maxusd per shard holds across re-runs: a shard counts the calls of
-# its earlier attempts). This workflow starts no run and changes no cap. To switch it on: `gh variable set RESUME_RUN
-# --body RUN_ID`. To switch it off: `gh variable delete RESUME_RUN`. Prints the jobs' count lines only.
+# Goes on with judging runs that stopped on the plan's usage limit, so that this does not depend on the builder's computer.
+# It watches the runs named in the repository variable RESUME_RUN, separated by spaces: evaluation/paper-reuse/round/resume.sh
+# says when it re-runs a job and when it does not. One job looks every 10 minutes for 5 1/2 hours and then starts its successor.
+# Until 26 Dec 2026 a schedule did this every half hour, but GitHub ran it only every 5 to 7 hours; it stays as a second way in.
+# The builder starts a run and sets its cap himself. To switch it on: `gh variable set RESUME_RUN --body "RUN RUN"`, then
+# `gh workflow run round-resume.yml`. To switch it off: `gh variable delete RESUME_RUN`, and cancel the job.
 name: round-resume
 on:
   schedule:
@@ -14,36 +12,29 @@ on:
 permissions:
   actions: write
   contents: read
-concurrency: round-resume
+concurrency: round-resume  # one at a time; a successor waits until this one has ended
 jobs:
   resume:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 350
     env:
       GH_TOKEN: ${{ github.token }}
-      RUN: ${{ vars.RESUME_RUN }}
-      MOST: 40
+      RUNS: ${{ vars.RESUME_RUN }}
+      MINUTES: 330
     steps:
-      - name: Re-run the jobs that stopped on the usage limit
+      - uses: actions/checkout@v4
+      - name: Watch, and re-run the jobs that stopped on the usage limit
         shell: bash
         run: |
-          say() { echo "$*" | tee -a "$GITHUB_STEP_SUMMARY"; }
-          [[ "$RUN" =~ ^[0-9]+$ ]] || { say "RESUME_RUN names no run: nothing to do"; exit 0; }
-          R=$GITHUB_REPOSITORY
-          read -r status conclusion attempt updated < <(gh run view "$RUN" -R "$R" --json status,conclusion,attempt,updatedAt \
-            --jq '"\(.status) \(if .conclusion == "" then "none" else .conclusion end) \(.attempt) \(.updatedAt)"')
-          say "run $RUN: $status $conclusion, attempt $attempt"
-          [ "$status" = completed ] || { say "still running"; exit 0; }
-          [ "$conclusion" != success ] || { say "finished: RESUME_RUN can be deleted"; exit 0; }
-          [ "$attempt" -lt "$MOST" ] || { say "$MOST attempts: a person must look at it"; exit 0; }
-          age=$(( $(date +%s) - $(date -d "$updated" +%s) ))
-          [ "$age" -ge 1800 ] || { say "ended $((age / 60)) minutes ago: waiting for 30"; exit 0; }
-          limit=0
-          while read -r job name; do
-            line=$(gh api "repos/$R/actions/jobs/$job/logs" 2>/dev/null | grep -E "calls made" | tail -1 | cut -c30-200 || true)
-            say "  $name: ${line:-no count line}"
-            case "$line" in *"usage limit"*) limit=1 ;; esac
-          done < <(gh run view "$RUN" -R "$R" --json jobs --jq '.jobs[] | select(.conclusion == "failure") | "\(.databaseId) \(.name)"')
-          [ $limit = 1 ] || { say "no job stopped on the usage limit: nothing re-run"; exit 0; }
-          gh run rerun "$RUN" -R "$R" --failed
-          say "failed jobs re-run"
+          [ -n "$RUNS" ] || { echo "RESUME_RUN names no run: nothing to do" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; }
+          read -ra runs <<< "$RUNS"; end=$((SECONDS + MINUTES * 60)); last=
+          while :; do
+            code=0; now=$(evaluation/paper-reuse/round/resume.sh "${runs[@]}") || code=$?
+            if [ "$now" != "$last" ]; then { date -u +%FT%TZ; echo "$now"; } | tee -a "$GITHUB_STEP_SUMMARY"; last=$now; fi
+            [ $code != 3 ] || { echo "nothing left to watch: RESUME_RUN can be deleted" | tee -a "$GITHUB_STEP_SUMMARY"; exit 0; }
+            [ $code = 0 ] || echo "this look failed, the next one is in 10 minutes"
+            [ $((SECONDS + 600)) -lt $end ] || break
+            sleep 600
+          done
+          gh workflow run round-resume.yml -R "$GITHUB_REPOSITORY" --ref main && echo "successor started" | tee -a "$GITHUB_STEP_SUMMARY"

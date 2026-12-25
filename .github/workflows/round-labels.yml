@@ -3,16 +3,18 @@
 # retest, order and decider (22 Dec 2026) check the judges themselves on labelled pairs and change no label; deep (23 Dec 2026)
 # judges a random sample of ranks 11 to 100 for the recall estimate; outside has a model of another provider judge the pairs two
 # judges saw, with labels_runs = the pool run and the rejected run: round/README.md.
+# listed (25 Dec 2026, round 2026-12b) judges the pairs of the sealed list version_b/rejudge.age, each with its own conditions.
 name: round-labels
 on:
   workflow_dispatch:
     inputs:
-      stage: {description: "What to judge", type: choice, options: [known, pool, depth, rejected, sensitivity, retest, order, decider, deep, outside], required: true}
+      stage: {description: "What to judge", type: choice, options: [known, pool, depth, rejected, sensitivity, retest, order, decider, deep, outside, listed], required: true}
       questions_run: {description: "Run id of round-questions", required: true}
       count: {description: "Questions from the top of the order", default: "180"}
       engines_run: {description: "Run id with the sealed engine runs, artifact `runs` (pool, depth, deep)"}
       labels_runs: {description: "Run ids of earlier round-labels runs, space-separated. For known: earlier known runs, whose labels are taken over"}
       continue_run: {description: "Run id of an earlier round-labels run of the same stage, finished or not: its labels and its kept dataset files are taken over"}
+      files_run: {description: "listed: run id whose kept dataset files are used; its labels are not taken over"}
       seed: {description: "Merge commit of run A's prompts", required: true}
       cards_release: {description: "Tag of the published cards release", required: true}
       maxusd: {description: "Most one of the 8 shards may spend, in USD", default: "150"}
@@ -55,8 +57,13 @@ jobs:
         shell: bash
         run: |
           get() { gh run download "$1" -R "$GITHUB_REPOSITORY" -n "$2" -D "dl/$1-$2"; $PR/round/seal.sh open "dl/$1-$2/$2.age" "$3"; }
-          get "$QRUN" pool q
-          mkdir -p job && head -n "$COUNT" q/pool.jsonl > job/questions.jsonl
+          if [ "$STAGE" = listed ]; then
+            sha256sum $PR/round/version_b/rejudge.age | tee -a "$GITHUB_STEP_SUMMARY"
+            $PR/round/seal.sh open $PR/round/version_b/rejudge.age q && mkdir -p job && cp q/questions.jsonl job/
+          else
+            get "$QRUN" pool q
+            mkdir -p job && head -n "$COUNT" q/pool.jsonl > job/questions.jsonl
+          fi
           gh release download "$TAG" -R "$GITHUB_REPOSITORY" -D job -p catalogue.tsv -p cards.tar.gz
           for r in $LRUNS; do get "$r" labels "labels/$r"; done
           mkdir -p earlier && touch earlier/labels.jsonl
@@ -81,6 +88,7 @@ jobs:
             sensitivity|retest|order) "${L[@]}" sample job/pairs.json --labels "${have[@]}" --n 200 --seed "$SEED" ;;  # the same 200 pairs
             decider) "${L[@]}" sample job/pairs.json --labels "${have[@]}" --n 100000 --seed "$SEED" --decided ;;
             outside) "${L[@]}" sample job/pairs.json --labels "${have[@]}" --n 100000 --seed "$SEED" --twice ;;
+            listed) "${L[@]}" listed q/listed.json job/pairs.json --labels "${have[@]}" ;;
             deep)  # drawn from what had no label before; pairs that continue_run already judged are left out after the draw
               mapfile -t before < <(find labels -name labels.jsonl -not -path 'labels/cont/*'); mapfile -t done < <(find labels/cont -name labels.jsonl 2>/dev/null)
               /usr/bin/python3 $PR/round/deep.py draw job/questions.jsonl job/catalogue.tsv job/pairs.json --runs runs/*.jsonl --labels "${before[@]}" --sizes "$DS" --seed "$SEED" --done "${done[@]}" ;;
@@ -120,7 +128,7 @@ jobs:
       - name: What is kept from the earlier run
         env:
           AGE_KEY: ${{ secrets.AGE_KEY }}
-          CONT: ${{ inputs.continue_run }}
+          CONT: ${{ inputs.continue_run || inputs.files_run }}
         run: |
           $PR/round/seal.sh open job.age work
           mkdir -p store new
@@ -182,7 +190,7 @@ jobs:
           mkdir -p work/data && tar -C work/data -xzf work/cards.tar.gz && rm work/cards.tar.gz
           if [ "$GITHUB_RUN_ATTEMPT" -gt 1 ] && gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "labels-$SHARD" -D earlier; then
             $PR/round/seal.sh open "earlier/labels-$SHARD.age" work/out
-          elif [ -n "$CONT" ] && [[ " pool depth deep " == *" $STAGE "* ]] && gh run download "$CONT" -R "$GITHUB_REPOSITORY" -n "labels-$SHARD" -D earlier; then
+          elif [ -n "$CONT" ] && [[ " pool depth deep listed " == *" $STAGE "* ]] && gh run download "$CONT" -R "$GITHUB_REPOSITORY" -n "labels-$SHARD" -D earlier; then
             # The labels came in through the job `pairs`. The answers of a pair that run left half judged are here: without them
             # it starts again (run 51453552154). A dataset is in the same shard in every run. Not for the stages that repeat a judging.
             $PR/round/seal.sh open "earlier/labels-$SHARD.age" before

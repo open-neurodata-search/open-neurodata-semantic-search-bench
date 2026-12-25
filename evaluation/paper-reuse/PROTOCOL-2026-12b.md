@@ -54,6 +54,16 @@ conditions and some sentences, but no engine's results.
   models of steps 1b and 1c had been told this from the start.
 - *An internal review by an AI model* is reported in step 2. It is how the unclear page was noticed. It doesn't replace the two readers.
 
+**Version 8 (25 December 2026, before any keyword query of the round, any human reader's answer and any engine score).** Four changes. The builder decided them knowing counts of the
+labels, but no engine's results. No condition or sentence changes.
+
+- *Judging may start before the readers of step 2 are done.* If step 2 fails, the round still stops, and only the cost of judging is lost. Digest 1b and the engines wait for step 2 as before.
+- *More of the earlier answers are used* (step 6). Version 6 would have judged every pair again whose label the splitting left open. Now a pair is judged again only if stored
+  answers and written reasons don't settle it, and only on the conditions that are still open. Two samples judged from scratch show how well that works.
+- *Linked questions are resampled together* (step 7). 133 of the 188 questions are linked to another by their paper or a dataset their papers used. That leaves
+  79 groups, the largest with 56 questions. 19 have a sentence close to another one ([`question_groups.py`](round/version_b/question_groups.py)). They stay, because different papers did have the same need, but they are not independent.
+- *The keyword prompt is fixed* (step 4), before it has seen a question of the round.
+
 **Question.** How well do search engines find datasets that meet a researcher's requirements?
 
 ## Why round 2026-12 ended
@@ -101,7 +111,7 @@ version of BIDS-Eye. BIDS-Eye was frozen before any question of either round exi
 
 ## Steps
 
-A step starts when the one before has passed its check, except that steps 3 and 4 may be done before step 2 (version 5). The builder decides on no single condition, sentence or query. Nobody computes a score of
+A step starts when the one before has passed its check, except that steps 3 and 4 (version 5) and the judging of earlier pairs in step 6 (version 8) may be done before step 2. The builder decides on no single condition, sentence or query. Nobody computes a score of
 either round before digest 2b. Prompts, answers, models, costs and failures are kept and published at the reveal, except the papers' texts.
 
 **1. Conditions.** Sonnet and Opus each rate every condition as supported or unsupported, from the whole blanked paper.
@@ -194,6 +204,11 @@ no question is dropped (version 4). The prompts are tested on made-up conditions
 out is recorded with its reason; that it would be hard to find is not a valid one. Separately, outside researchers write queries for the 69 scored
 questions of the public demand set, and the difference to the model's queries there is reported with an interval.
 
+*The prompt (version 8)* is in [`round/version_b/keywords/`](round/version_b/keywords/) (`write_keywords.py`, sha256 `69fb7a82c0c90371…`). Opus writes, Sonnet checks for missing and
+added requirements and bad reasons, and a query with a problem goes back up to three times. After that the last version stays and is marked. Valid reasons for leaving something out: single words can't
+say how things belong together; it is an amount; it is something the dataset must not have; nearly every dataset has it; another term says it. The checker was right
+on 13 of 13 made-up queries, and 13 of 13 made-up sentences got a query that passed. The prompt was changed once after the first test.
+
 **5. Digest 1b**, the hash of the questions and queries, is published. Then every engine runs once.
 
 | Engine | Main run | Extra run |
@@ -212,6 +227,24 @@ and a question's conditions. The judges also saw the first sentence, though. So 
 new one, and the share of changed labels is compared with a repeat with the first sentence (`retest`). A cheap first filter that only rejects may be
 used if it wrongly rejects at most 1% of the relevant and partially relevant pairs already labelled. `deep` ended with 1,492 of its 1,500 pairs. The human check of
 100 labels stays as planned, on the pairs already drawn. Then **digest 2b**.
+
+**Labels after splitting (version 8).** All 6,720 judged pairs of the 188 questions: the known-item check, the pool, `depth` and `deep`, without withdrawn datasets.
+
+| Where the label comes from | Pairs |
+|---|---|
+| The pair's own stored answers: every way to fill in what is unknown gives the same label | 5,818 |
+| Also the same condition, word for word, answered for the same dataset in another question | 37 |
+| Also the judges' written reasons: Sonnet and Opus both say that they show which part failed | 468 |
+| Judged again | 397 |
+
+The two models saw the old condition, its parts and the reasons, but no question, dataset, label or level. A part is never set to met this way. On made-up reasons Opus gave 12 of
+12 expected answers and Sonnet 11; the one miss was on the careful side. The 397 pairs are judged with the first round's judges and prompt and the new sentence, only on the conditions
+still open. Known answers and new ones together give the label.
+
+*Checks, fixed before the judging.* 40 of the 468 and 100 of the 5,855, drawn by the seed, are judged from scratch with the new sentence and all conditions. The 100 replace the comparison planned
+above for the new sentences. We report the share of changed labels in both. If it is more than 10 percentage points higher in the 40 than in the 100, all 468 are judged again. These judgings
+change no other label. The list is sealed in [`round/version_b/rejudge.age`](round/version_b/rejudge.age) (sha256 `dc429207ca674da6…`) and
+is judged by the stage `listed` of the workflow `round-labels`.
 
 **Silent files and named papers (version 4).** Of the 3,701 pairs labelled not relevant in the pool, 375 failed only where the files are silent while the dataset
 names a paper, counted with word patterns in the judges' reasons. Claude Opus judged them again from the dataset's card and that paper, wherever a
@@ -234,9 +267,9 @@ not relevant pairs failed at such a condition. These labels stay.
 
 **7. Analysis.**
 
-- **Headline:** nDCG@10 as in the first protocol, all pairs of the four main runs, intervals resampled by paper, Holm's correction. Recall@100 is
+- **Headline:** nDCG@10 as in the first protocol, all pairs of the four main runs, intervals resampled by paper (from version 8 on by group: questions whose papers used a common dataset, or come from the same paper, belong together), Holm's correction. Recall@100 is
   no longer a headline: it counts only relevant datasets that are already known.
-- **Robustness:** without questions that lost a core condition; without questions that still have disputed conditions after the third vote, if there are any; without those marked too strict; without the 7 label corrections of version 4; without the 35 questions with more than 4 needs before splitting; without the conditions still disputed after step 1c; without the 5 questions where one dataset may not have been enough (version 7); with core conditions only; and with a dataset
+- **Robustness:** without questions that lost a core condition; without questions that still have disputed conditions after the third vote, if there are any; without those marked too strict; without the 7 label corrections of version 4; without the 35 questions with more than 4 needs before splitting; without the conditions still disputed after step 1c; without the 5 questions where one dataset may not have been enough (version 7); with each group of questions with nearly the same sentence (`question_groups.py`, at least 70% of the words shared) counted as one, and with intervals by paper (version 8); with core conditions only; and with a dataset
   counted as right only if it meets every condition, which does not use the levels.
 - **Secondary:** recall@100 of the known relevant datasets; `used`@10; the engines' order when only the `used` datasets count as right; the extra
   runs, with the share of their results nobody judged.

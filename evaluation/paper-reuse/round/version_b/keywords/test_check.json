@@ -1,0 +1,134 @@
+[
+ {
+  "sentence": "I need EEG from adults with migraine during a flicker stimulus. Ideally, headache diaries are included.",
+  "query": "EEG migraine adults flicker headache diary",
+  "left_out": [],
+  "expected": []
+ },
+ {
+  "sentence": "I need EEG from adults with migraine during a flicker stimulus. Ideally, headache diaries are included.",
+  "query": "EEG migraine flicker headache diary",
+  "left_out": [],
+  "expected": [
+   "missing"
+  ]
+ },
+ {
+  "sentence": "I need EEG from adults with migraine during a flicker stimulus.",
+  "query": "EEG adults migraine aura flicker",
+  "left_out": [],
+  "expected": [
+   "added"
+  ]
+ },
+ {
+  "sentence": "I need arterial spin labelling MRI in marathon runners before and after a race.",
+  "query": "ASL MRI marathon runners race",
+  "left_out": [
+   [
+    "before and after the race",
+    "relation"
+   ]
+  ],
+  "expected": []
+ },
+ {
+  "sentence": "I need arterial spin labelling MRI in marathon runners before and after a race.",
+  "query": "ASL MRI race",
+  "left_out": [
+   [
+    "the participants are marathon runners",
+    "relation"
+   ]
+  ],
+  "expected": [
+   "bad_reason"
+  ]
+ },
+ {
+  "sentence": "I need MEG from at least 30 dancers watching dance videos, with no history of concussion.",
+  "query": "MEG dancers dance videos",
+  "left_out": [
+   [
+    "at least 30",
+    "amount"
+   ],
+   [
+    "no history of concussion",
+    "absence"
+   ]
+  ],
+  "expected": []
+ },
+ {
+  "sentence": "I need MEG from at least 30 dancers watching dance videos, with no history of concussion.",
+  "query": "MEG dancers dance videos",
+  "left_out": [
+   [
+    "at least 30",
+    "amount"
+   ]
+  ],
+  "expected": [
+   "missing"
+  ]
+ },
+ {
+  "sentence": "I need resting-state fMRI from people with tinnitus and a hearing test for each of them.",
+  "query": "resting-state fMRI tinnitus audiometry",
+  "left_out": [
+   [
+    "the test is there for each of them",
+    "relation"
+   ]
+  ],
+  "expected": []
+ },
+ {
+  "sentence": "I need resting-state fMRI from people with tinnitus and a hearing test for each of them.",
+  "query": "fMRI tinnitus audiometry",
+  "left_out": [
+   [
+    "recorded at rest",
+    "every_entry"
+   ],
+   [
+    "the test is there for each of them",
+    "relation"
+   ]
+  ],
+  "expected": [
+   "bad_reason"
+  ]
+ },
+ {
+  "sentence": "I need intracranial EEG during a spatial navigation game, with electrode coordinates.",
+  "query": "iEEG spatial navigation virtual reality game electrode coordinates",
+  "left_out": [],
+  "expected": [
+   "added"
+  ]
+ },
+ {
+  "sentence": "I need ECoG during singing, with electrode positions in a standard space.",
+  "query": "ECoG singing electrode positions MNI",
+  "left_out": [],
+  "expected": [
+   "added"
+  ]
+ },
+ {
+  "sentence": "I need ECoG during singing, with electrode positions in a standard space.",
+  "query": "ECoG singing electrode positions standard space",
+  "left_out": [],
+  "expected": []
+ },
+ {
+  "sentence": "I need fMRI of tennis players with a rating of their playing strength.",
+  "query": "fMRI tennis players ATP ranking",
+  "left_out": [],
+  "expected": [
+   "added"
+  ]
+ }
+]

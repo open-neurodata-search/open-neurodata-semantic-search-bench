@@ -1,0 +1,15 @@
+[
+ "I need diffusion MRI of macaque monkeys.",
+ "I need magnetoencephalography from professional chess players and from people who never learned chess, with the chess rating of each player. Ideally there would also be an anatomical MRI for each participant.",
+ "I need functional near-infrared spectroscopy recorded during a finger tapping task in infants under 12 months, without any sedation.",
+ "I need electrocorticography over the temporal lobe from at least ten patients with epilepsy listening to music, with electrode positions in a standard space.",
+ "I need polysomnography from night-shift nurses recorded in the same person after a night shift and after a day off, with sleep stages scored. Ideally heart rate was recorded at the same time.",
+ "I need PET with a dopamine tracer such as raclopride or fallypride in people addicted to gambling. Ideally there would also be a score of gambling severity.",
+ "I need T2*-weighted fMRI at 7 T or higher with a spatial resolution of 1 mm or finer during visual motion stimulation.",
+ "I need MRI scans of the spinal cord from patients with multiple sclerosis, scanned at least twice at least a year apart. Ideally, disability was rated on the EDSS at each scan and the lesions are outlined by hand.",
+ "I need EEG from bilingual adults reading sentences with grammatical errors in both of their languages, with event markers for each word.",
+ "I need calcium imaging or electrophysiology from the hippocampus of rats running on a linear track, with the position of the animal over time.",
+ "I need structural MRI from people with chronic itch, with a questionnaire on itch intensity and age and sex recorded for each participant.",
+ "I need thermal images and skin conductance from firefighters in a heat chamber at 40 degrees, from people who do not take medication.",
+ "I need fMRI from children or teenagers with a reading disorder and from typical readers, during a rhyming task or a spelling task. Ideally, handedness is recorded and the raw scanner files are included."
+]

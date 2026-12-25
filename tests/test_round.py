@@ -177,6 +177,10 @@ def test_labels_and_set(world):
     run("label.py", "judge", w / "pool.jsonl", w / "pairs.json", w / "data", w / "A", w / "L4", "--reverse")
     back = {(r["question"], r["dataset"]): r for r in map(json.loads, open(w / "L4" / "labels.jsonl"))}
     assert {k: r["decided_by"] for k, r in back.items()} == {(r["question"], r["dataset"]): r["decided_by"] for r in rows}
+    # a sealed list: withdrawn datasets and pairs judged in an earlier run of the list are left out
+    (w / "listed.json").write_text(json.dumps([[pool[0]["id"], "ds000003"], [pool[0]["id"], "ds000004"], [pool[0]["id"], "ds000002"]]))
+    run("label.py", "listed", w / "listed.json", w / "l.json", "--labels", w / "L3" / "labels.jsonl")
+    assert json.loads((w / "l.json").read_text()) == [[pool[0]["id"], "ds000002"], [pool[0]["id"], "ds000003"]]
     run("label.py", "set", w / "pool.jsonl", cat, w / "sets" / "test-set", "--labels", w / "L0" / "labels.jsonl", w / "L1" / "labels.jsonl")
     r = subprocess.run([sys.executable, str(ROUND.parent.parent / "score.py"), "validate", "--sets", str(w / "sets")], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr

@@ -1,0 +1,162 @@
+# Step 5 of round 2026-12b: every engine we run answers the questions, each once, with its own input (run_engine_b.sh).
+# questions=demo: 20 made-up searches, to try everything. questions=round: the sealed set in round/version_b/digest-1b.age, only if it is the
+# one digest-1b.txt names. The run files are sealed, their hashes are public at once. Nothing in here computes a score.
+name: round-engines-b
+on:
+  workflow_dispatch:
+    inputs:
+      questions: {description: "Which questions", type: choice, options: [demo, round], required: true}
+      cards_release: {description: "Tag of the published cards release", required: true, default: cards-2026-12-14}
+      seed: {description: "Merge commit of run A's prompts", required: true, default: 306de7e91a37eda706b4181226635b732a45dd6b}
+      index_release: {description: "Tag of the release that holds BIDS-Eye's index, sealed for the paper key", required: true, default: bidseye-index-2026-12-04}
+      openneuro_release: {description: "Tag of the release that holds the data of the local copy of OpenNeuro's search, sealed: openneuro_docs.age", required: true, default: openneuro-index-2026-12-25}
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+  attestations: write
+concurrency: {group: "round-engines-b-${{ inputs.questions }}", cancel-in-progress: false}
+env:
+  PR: evaluation/paper-reuse
+  B: evaluation/paper-reuse/round/version_b
+  GH_TOKEN: ${{ github.token }}
+  SET: openneuro-paper-reuse-2026-12b
+  QUESTIONS: ${{ inputs.questions }}
+  TAG: ${{ inputs.cards_release }}
+defaults:
+  run:
+    shell: bash  # with pipefail: a step that fails before `| tee` fails the job
+jobs:
+  engines:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: bench
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        run: [embedding, bm25, openneuro-all, openneuro-reliable, embedding-keywords, bm25-sentence, openneuro-plain]
+    env:
+      RUN: ${{ matrix.run }}
+      DOCS: ${{ inputs.openneuro_release }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - uses: actions/setup-java@v4
+        if: startsWith(matrix.run, 'bm25')
+        with: {distribution: temurin, java-version: "21"}
+      - uses: actions/setup-node@v4
+        if: startsWith(matrix.run, 'openneuro')
+        with: {node-version: "20"}
+      - run: sudo apt-get update -q && sudo apt-get install -yq age && pip install -q pyyaml==6.0.2
+      - name: Embedding model, at one exact revision
+        if: startsWith(matrix.run, 'embedding')
+        run: |
+          pip install -q torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q sentence-transformers==6.3.0 transformers==5.27.1 numpy==2.5.5 huggingface_hub==2.7.0
+          python -c "from sentence_transformers import SentenceTransformer as S; S('BAAI/bge-base-en-v1.5', revision='a5beb1e3e68b9ab74eb54cfd186867f64f240e1a')"
+      - name: Cards of the release
+        run: |
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p cards.tar.gz -p catalogue.tsv -p SHA256SUMS
+          grep -E ' (cards.tar.gz|catalogue.tsv)$' SHA256SUMS | sha256sum -c - && tar -xzf cards.tar.gz
+      - name: The questions
+        env:
+          AGE_KEY: ${{ secrets.AGE_KEY }}
+        run: $B/open_questions.sh "$QUESTIONS" catalogue.tsv one
+      - name: Local copy of OpenNeuro's search
+        if: startsWith(matrix.run, 'openneuro')
+        # sealed, because the public descriptions in it hold mail addresses; openneuro_search/fetch.py gets the same fields from OpenNeuro
+        env:
+          AGE_KEY: ${{ secrets.AGE_KEY }}
+        run: |
+          gh release download "$DOCS" -R "$GITHUB_REPOSITORY" -p openneuro_docs.age && $PR/round/seal.sh open openneuro_docs.age $B/openneuro_search/runs
+          echo "$(python -c "import json; print(json.load(open('$B/openneuro_search/pinned.json'))['data']['docs.jsonl sha256'])")  $B/openneuro_search/runs/docs.jsonl" | sha256sum -c -
+          $B/openneuro_search/start.sh
+      - name: Run
+        env:
+          HF_HUB_OFFLINE: "1"
+          TRANSFORMERS_OFFLINE: "1"
+        run: |
+          $B/run_engine_b.sh "$RUN" one/sets cards run > run.log 2>&1 || { [ "$QUESTIONS" = demo ] && tail -20 run.log; echo "the run failed"; exit 1; }
+          $PR/round/seal.sh seal run "run-$RUN.age"
+      - uses: actions/upload-artifact@v4
+        with: {name: "run-${{ matrix.run }}", path: "run-${{ matrix.run }}.age", retention-days: 90, overwrite: true}
+  bidseye:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    environment: bench
+    timeout-minutes: 350
+    env:
+      INDEX: ${{ inputs.index_release }}
+      SEED: ${{ inputs.seed }}
+    steps:
+      - uses: actions/checkout@v4
+        with: {fetch-depth: 0}
+      - name: BIDS-Eye was frozen before the seed
+        run: $PR/round/check_freeze.sh "$SEED" | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
+      - name: Tools and disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc
+          sudo apt-get update -q && sudo apt-get install -yq age python3-yaml
+      - name: BIDS-Eye's index
+        # sealed for the paper key, which is never published: the index holds abstracts and text from papers.
+        # bidseye.sh checks the opened dump against index_sha256 in bidseye_freeze.txt
+        env:
+          AGE_PAPERS_KEY: ${{ secrets.AGE_PAPERS_KEY }}
+        run: |
+          gh release download "$INDEX" -R "$GITHUB_REPOSITORY" -p bidseye_index.age
+          $PR/round/seal.sh open bidseye_index.age index && rm bidseye_index.age
+      - name: The questions, and what an earlier attempt answered
+        env:
+          AGE_KEY: ${{ secrets.AGE_KEY }}
+        run: |
+          gh release download "$TAG" -R "$GITHUB_REPOSITORY" -p catalogue.tsv -p SHA256SUMS && grep ' catalogue.tsv$' SHA256SUMS | sha256sum -c -
+          $B/open_questions.sh "$QUESTIONS" catalogue.tsv one
+          if [ "$GITHUB_RUN_ATTEMPT" -gt 1 ] && gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n bidseye-work -D earlier; then
+            $PR/round/seal.sh open earlier/bidseye-work.age work
+          fi
+      - name: Run the frozen version
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          $PR/round/bidseye.sh "one/sets/$SET" work index/bidseye_index.dump | tee -a "$GITHUB_STEP_SUMMARY"
+          /usr/bin/python3 evaluation/run_engine.py --engine precomputed --opt file=work/ranking.jsonl --opt engine_name=BIDS-Eye \
+            --opt "engine_version=$(awk '$1 == "commit" {print $2}' $PR/round/bidseye_freeze.txt)" --set "$SET" --sets one/sets --out run --k 100
+          cp -r work run/engine && $PR/round/seal.sh seal run run-BIDS-Eye.age
+        shell: bash
+      - name: Keep what was answered
+        if: always()
+        run: if [ -d work ]; then sudo chown -R "$(id -u)" work; $PR/round/seal.sh seal work bidseye-work.age; fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: bidseye-work, path: bidseye-work.age, retention-days: 90, overwrite: true, if-no-files-found: ignore}
+      - uses: actions/upload-artifact@v4
+        with: {name: run-BIDS-Eye, path: run-BIDS-Eye.age, retention-days: 90, overwrite: true}
+  gather:
+    needs: [engines, bidseye]
+    runs-on: ubuntu-24.04
+    environment: bench
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update -q && sudo apt-get install -yq age python3-yaml
+      - uses: actions/download-artifact@v4
+        with: {pattern: "run-*", merge-multiple: true}
+      - name: One sealed folder of runs, and their hashes
+        env:
+          AGE_KEY: ${{ secrets.AGE_KEY }}
+        run: |
+          named=()
+          for f in run-*.age; do e=${f#run-}; e=${e%.age}; $PR/round/seal.sh open "$f" "in/$e"; named+=("$e=in/$e"); done
+          [ ${#named[@]} = 8 ] || { echo "${#named[@]} of 8 runs"; exit 1; }
+          /usr/bin/python3 $PR/round/runs.py gather runs "${named[@]}"
+          /usr/bin/python3 -c "import glob, json; [print(f.split('/')[1][:-6], sum(1 for _ in open(f)), 'questions,', sum(not json.loads(l)['ranking'] for l in open(f)), 'without a result') for f in sorted(glob.glob('runs/*.jsonl'))]" | tee -a "$GITHUB_STEP_SUMMARY"
+          /usr/bin/python3 $PR/round/runs.py hashes runs | tee runs.sha256 | tee -a "$GITHUB_STEP_SUMMARY"
+          $PR/round/seal.sh seal runs runs.age
+      - uses: actions/attest-build-provenance@v2
+        with: {subject-path: "runs.age, runs.sha256"}
+      - uses: actions/upload-artifact@v4
+        with: {name: runs, path: runs.age, retention-days: 90, overwrite: true}
+      - uses: actions/upload-artifact@v4
+        with: {name: runs-sha256, path: runs.sha256, retention-days: 90, overwrite: true}

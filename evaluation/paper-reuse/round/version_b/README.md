@@ -16,6 +16,9 @@ files that stay closed until the reveal (questions, blanked papers, labels), so 
 | `question_groups.py` | Version 8: which questions are linked by paper or dataset, and which sentences are nearly the same |
 | `keywords/write_keywords.py` | Step 4: one keyword query per sentence; a second model checks it |
 | `keywords/write_filters.py` | Version 9: turns each keyword query into a request to OpenNeuro's search with its filters; a second model checks it |
+| `make_set.py`, `analyse.py` | Version 10: digests 1b and 2b, and the analysis of step 7. Tested in `tests/test_version_b.py` |
+| `run_engine_b.sh`, `openneuro_engine.py`, `openneuro_search/` | Version 10: one run per engine with the right input; the local copy of OpenNeuro's search |
+| `neurobagel/` | Version 10: local copy of its index, and the step from a sentence to its filters |
 | `keywords/*.json`, `conditions/test_reasons.json` | Made-up sentences, queries, requests and reasons the prompts were tested on |
 | `sentences/*.json` | Made-up conditions and sentences the prompts were tested on |
 

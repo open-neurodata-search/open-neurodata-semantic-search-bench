@@ -1,0 +1,106 @@
+{
+  "properties": {
+    "id": { "type": "keyword" },
+    "created": { "type": "date" },
+    "public": { "type": "boolean" },
+    "brainInitiative": { "type": "boolean" },
+    "metadata": {
+      "properties": {
+        "datasetName": { "type": "keyword" },
+        "datasetUrl": { "type": "keyword" },
+        "dataProcessed": { "type": "boolean" },
+        "firstSnapshotCreatedAt": { "type": "date" },
+        "latestSnapshotCreatedAt": { "type": "date" },
+        "ages": { "type": "float" },
+        "modalities": { "type": "keyword" },
+        "datasetId": { "type": "keyword" },
+        "dxStatus": { "type": "keyword" },
+        "trialCount": { "type": "long" },
+        "tasksCompleted": { "type": "keyword" },
+        "studyDesign": { "type": "keyword" },
+        "studyDomain": { "type": "keyword" },
+        "studyLongitudinal": { "type": "keyword" },
+        "species": { "type": "keyword" },
+        "associatedPaperDOI": { "type": "keyword" },
+        "openneuroPaperDOI": { "type": "keyword" },
+        "seniorAuthor": { "type": "keyword" },
+        "grantFunderName": { "type": "keyword" },
+        "grantIdentifier": { "type": "keyword" },
+        "syntheticDataset": { "type": "boolean" }
+      }
+    },
+    "latestSnapshot": {
+      "properties": {
+        "id": { "type": "keyword" },
+        "tag": { "type": "keyword" },
+        "summary": {
+          "properties": {
+            "tasks": { "type": "keyword" },
+            "modalities": { "type": "keyword" },
+            "secondaryModalities": { "type": "keyword" },
+            "subjects": { "type": "keyword" },
+            "subjectMetadata": {
+              "properties": {
+                "participantId": { "type": "keyword" },
+                "group": { "type": "keyword" },
+                "sex": { "type": "keyword" },
+                "age": { "type": "float" }
+              }
+            },
+            "pet": {
+              "properties": {
+                "BodyPart": { "type": "keyword" },
+                "ScannerManufacturer": { "type": "keyword" },
+                "ScannerManufacturersModelName": { "type": "keyword" },
+                "TracerName": { "type": "keyword" },
+                "TracerRadionuclide": { "type": "keyword" }
+              }
+            }
+          }
+        },
+        "validation": {
+          "properties": {
+            "errors": { "type": "integer" }
+          }
+        },
+        "description": {
+          "properties": {
+            "Name": { "type": "text" },
+            "Authors": { "type": "text" },
+            "SeniorAuthor": { "type": "text" },
+            "DatasetType": { "type": "keyword" },
+            "License": { "type": "keyword" },
+            "Acknowledgements": { "type": "text" },
+            "HowToAcknowledge": { "type": "text" },
+            "Funding": { "type": "text" },
+            "EthicsApprovals": { "type": "text" },
+            "ReferencesAndLinks": { "type": "text" },
+            "DatasetDOI": { "type": "text" }
+          }
+        },
+        "readme": {
+          "type": "text"
+        }
+      }
+    },
+    "permissions": {
+      "properties": {
+        "userPermissions": {
+          "properties": {
+            "level": { "type": "keyword" },
+            "user": {
+              "properties": {
+                "id": { "type": "keyword" }
+              }
+            }
+          }
+        }
+      }
+    },
+    "analytics": {
+      "properties": {
+        "downloads": { "type": "integer" }
+      }
+    }
+  }
+}

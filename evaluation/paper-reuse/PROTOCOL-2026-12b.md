@@ -82,6 +82,18 @@ some of the keyword queries, but knowing no engine's results.
 - *The analysis code is fixed* before any engine runs ([`analyse.py`](round/version_b/analyse.py), [`make_set.py`](round/version_b/make_set.py)), and so are the local copy of OpenNeuro's search and the step for Neurobagel.
 - *The internal review of version 7* was done by Claude Opus 5.6 at medium effort. The same model took part in steps 1 to 1c, so the agreement shows that the answers are stable, not that they are right.
 
+**Version 11 (26 December 2026, after digest 1b, after the engine runs, whose results are sealed, and after the Neurobagel filters were fixed; before the filters were applied to its index, before digest 2b and before any engine score).** Two changes (step 7), to the
+headline and to the comparison with Neurobagel. The builder decided it knowing how many filters there are of each kind and that 2 questions have none, but not what any question finds, and the counts below about BIDS-Eye's index, but no engine's results.
+
+- *Every engine is scored on the whole catalogue, in the headline too.* Until now, right answers outside an engine's declared index counted neither way. Only BIDS-Eye declared one, with 1,858 of the 1,975 datasets, so the rule could only help
+  BIDS-Eye, and its builder runs this bench. Now only datasets published after BIDS-Eye was frozen are left out. The catalogue has none that we know of: BIDS-Eye's commit is from 16 December 2026 and was fixed here on 17 December, and the newest
+  first version in the catalogue is from 11 December. Of the 117 datasets its index lacks, 108 have a first version from 4 December, the index's last update, or before, 8 a later one, and for 1 we found no date. These are the dates of the first version; a dataset
+  may have become public later. For all 188 questions the index holds every dataset the paper used. The rule before is now one of the checks.
+- *Neurobagel gets the same comparison as the other engines:* all 188 questions, the whole catalogue, nDCG@10. Version 9 only compared it on the datasets that both hold, with all lists cut to the same number.
+  That stays as a second table. Alone it would hide what a user of Neurobagel misses, and it left open what happens to a question without a match.
+- *Matches without a label count in two ways,* and a rule fixed now says when a sample of them is judged.
+- *The code is fixed:* [`analyse.py`](round/version_b/analyse.py), and [`compare.py`](round/version_b/neurobagel/compare.py), tested on made-up data.
+
 **Question.** How well do search engines find datasets that meet a researcher's requirements?
 
 ## Why round 2026-12 ended
@@ -312,20 +324,33 @@ not relevant pairs failed at such a condition. These labels stay.
 
 **7. Analysis.**
 
-- **Headline:** nDCG@10 as in the first protocol, all pairs of the main runs, intervals resampled by paper (from version 8 on by group: questions whose papers used a common dataset, or come from the same paper, belong together), Holm's correction. Recall@100 is
+- **Headline:** nDCG@10 as in the first protocol, but with every engine on the whole catalogue (version 11), all pairs of the main runs, intervals resampled by paper (from version 8 on by group: questions whose papers used a common dataset, or come from the same paper, belong together), Holm's correction. Recall@100 is
   no longer a headline: it counts only relevant datasets that are already known.
 - **BIDS-Eye against OpenNeuro's search (version 10):** "BIDS-Eye ahead" if it is ahead of both OpenNeuro runs; "OpenNeuro ahead" if at least one of them is ahead of BIDS-Eye; otherwise "no clear difference". Ahead means a higher mean and a corrected p below 0.05.
   So which filters are used can't work in favour of BIDS-Eye, whose builder runs this bench. Every other pair is reported by the same test.
 - **Live services (version 10):** nDCG@10 of each next to BIDS-Eye on the same questions, with interval and uncorrected p, apart from the headline. NEMAR is compared on the 51 questions whose used datasets hold EEG, MEG or iEEG.
-- **Robustness:** without questions that lost a core condition; without questions that still have disputed conditions after the third vote, if there are any; without those marked too strict; without the 7 label corrections of version 4; without the 35 questions with more than 4 needs before splitting; without the conditions still disputed after step 1c; without the 5 questions where one dataset may not have been enough (version 7); with each group of questions with nearly the same sentence (`question_groups.py`, at least 70% of the words shared) counted as one, and with intervals by paper (version 8); with core conditions only; and with a dataset
+- **Robustness:** without questions that lost a core condition; without questions that still have disputed conditions after the third vote, if there are any; without those marked too strict; without the 7 label corrections of version 4; without the 35 questions with more than 4 needs before splitting; without the conditions still disputed after step 1c; without the 5 questions where one dataset may not have been enough (version 7); with each group of questions with nearly the same sentence (`question_groups.py`, at least 70% of the words shared) counted as one, and with intervals by paper (version 8); with core conditions only; with the rule before version 11, where right answers outside BIDS-Eye's declared index count neither way; and with a dataset
   counted as right only if it meets every condition, which does not use the levels.
 - **Neurobagel (version 9):** its public index of OpenNeuro held 952 datasets on 25 December 2026, 934 of them in the catalogue of 1,975. For 150 of the 188 questions it holds a dataset the paper used. A
   need can only be put as age, sex, diagnosis, assessment, type of scan, number of sessions or pipeline, and the index had a disorder as diagnosis for few datasets. A model turns each sentence into these
   fields, tested on made-up sentences first, and the filters are applied to a downloaded copy of the public index, so no question leaves the round. We report for how many questions every need can be put this way,
   and on the 934 datasets the share of its matches that are relevant and the share of the known relevant datasets it finds. The other engines' results are limited to the same datasets and cut to the same number.
-  Only existing labels count, and the share of matches without a label is reported. This is not part of the headline.
+  Only existing labels count, and the share of matches without a label is reported. This is not part of the headline. (Version 11 adds to this, see below.)
   From version 10 on: the copy comes from the files Neurobagel publishes (`neurobagel/openneuro-annotations`, commit `116676db7114b68338c48df2d6bb804c99e8c354`, 953 datasets). On 11 general filters it gave the node's count in 8
   and one dataset more in 3. The prompt ([`round/version_b/neurobagel/`](round/version_b/neurobagel/)) gave the expected filters for 9 of 9 made-up needs, and the checker was right on 6 of 6, after two changes to the prompts.
+- **Neurobagel, how it is compared (version 11):** apart from the headline, by [`compare.py`](round/version_b/neurobagel/compare.py), next to the five main runs.
+  - *Whole catalogue:* nDCG@10 on all 188 questions, every engine on the whole catalogue. Neurobagel doesn't rank, so its score is the mean over all orders of its matches, which can be computed exactly. A question without a match scores 0,
+    and so do the 2 questions without a filter, because an empty filter would return the whole index. Both numbers are reported.
+  - *Missing labels:* the top 10 of the other engines were judged, Neurobagel's matches were not. So it gets two scores. `low` counts a match without a label as not relevant, which works against it. `high` leaves it out, as for the other engines.
+    That probably works in its favour, because a broad filter is then scored mostly on datasets other engines had put in their top 10; it is no upper bound.
+  - *Who is ahead:* the test of the headline, Neurobagel against each main run, with Holm's correction over the 5 pairs. If `low` and `high` give the same result for all 5, that is the result. If not, 3 matches without a label per question
+    (all, if there are fewer; at most 564 pairs) are drawn by the hash of the filter file, published with digest 1b, and judged as in step 6. The score with this sample then decides. The new labels count for all engines in that table and nowhere else.
+    If the sample is not judged, the report shows both scores and draws no conclusion.
+  - *Shared datasets:* the same scores on the 935 datasets that both the catalogue and the local copy hold (version 9 counted 934 on Neurobagel's server, whose index had one dataset less). A question without a right answer among them is left out for every engine.
+  - *Same number:* on the shared datasets, Neurobagel and one run at a time, both cut to the shorter of their two lists, because a broad filter can match more datasets than a run returns (100). Reported are the share of results that are relevant,
+    the share of the known relevant datasets found and the share of results without a label, on the questions where both have a result, with their number.
+  - *What the report says with it:* Neurobagel is made to find participants across datasets by filters, not to answer such questions. Its index holds under half of the catalogue. A model set the filters, so the result is that of Neurobagel with these filters,
+    and a person might choose others. The bench is hard on purpose.
 - **Secondary:** recall@100 of the known relevant datasets; `used`@10; the engines' order when only the `used` datasets count as right; the extra
   runs, with the share of their results nobody judged.
 

@@ -80,6 +80,15 @@ def test_analysis_finds_what_was_built_in(world):
     f = b / "runs/bm25.jsonl"; f.write_text(f.read_text() + "\n"); assert "not the ones digest 2 names" in go("analyse.py", b, w / "no", ok=False)
 
 
+def test_headline_is_on_the_whole_catalogue_and_the_coverage_rule_a_check(world):
+    w, ids, good = world; held = [d for d in DS if d not in {good[q][1] for q in ids}]      # the index lacks right answers, so the run misses them
+    f = w / "runs/BIDS-Eye.jsonl"; put(f, [{**(r := json.loads(l)), "ranking": [d for d in r["ranking"] if d.split(":")[1] in held]} for l in open(f)])
+    (w / "coverage.yaml").write_text(json.dumps({"BIDS-Eye": {"archives": ["openneuro"], "datasets": held}}))
+    go("analyse.py", bundle(w), w / "out", "--coverage", w / "coverage.yaml"); o = json.loads((w / "out/report.json").read_text())
+    h, c = o["headline"]["runs"], o["checks"]["right answers outside BIDS-Eye's declared index count neither way"]["runs"]
+    assert c["BIDS-Eye"]["mean"] == 1 > h["BIDS-Eye"]["mean"] and all(h[n] == c[n] for n in h if n != "BIDS-Eye")
+
+
 def test_verdict_is_the_same_in_both_directions(world):
     w, ids, good = world                                                            # one OpenNeuro run is as good as BIDS-Eye
     (w / "runs/openneuro-reliable.jsonl").write_text((w / "runs/BIDS-Eye.jsonl").read_text()); b = bundle(w); go("analyse.py", b, w / "out"); o = json.loads((w / "out/report.json").read_text())
@@ -102,3 +111,68 @@ def test_swapping_two_runs_swaps_the_result(world):
     w, ids, good = world; a, b = w / "runs/BIDS-Eye.jsonl", w / "runs/openneuro-all.jsonl"; x, y = a.read_text(), b.read_text(); a.write_text(y); b.write_text(x)
     go("analyse.py", bundle(w), w / "out"); h = json.loads((w / "out/report.json").read_text())["headline"]
     assert h["differences"]["BIDS-Eye minus openneuro-all"]["ahead"] == "openneuro-all" and h["against_openneuro"] == "OpenNeuro ahead"
+
+
+# ── Neurobagel (neurobagel/compare.py) ──────────────────────────────────────
+
+sys.path.insert(0, str(B / "neurobagel"))
+import compare  # noqa: E402
+MRI, EEG = "nidm:FlowWeighted", "nidm:Electroencephalography"
+
+
+def neurobagel(w, ids, monkeypatch, held, dx, request):
+    """Its index: dataset d in `held`, one participant with the diagnoses dx(d). request(n, q): the filters of question n."""
+    put(w / "nb.jsonl", [{"question": q, "request": (r := request(n, q)), "not_expressed": [] if n == 1 else ["x"]} for n, q in enumerate(ids)])
+    (w / "index.json").write_text(json.dumps({"datasets": {d: {"s1": [[[30, None, dx(d), []]], [[[MRI], []]]]} for d in held}})); (w / "gone.txt").write_text("# id\n")
+    monkeypatch.setenv("WITHDRAWN", str(w / "gone.txt"))
+    for name, f in (("FILTERS_SHA", "nb.jsonl"), ("INDEX_SHA", "index.json")): monkeypatch.setattr(compare, name, compare.score.sha256((w / f).read_bytes()))
+    return [str(w / "nb.jsonl"), str(w / "index.json")]
+
+
+def test_expected_score_is_the_mean_over_all_orders():
+    from itertools import permutations
+    q = compare.score.Question("q", {}, {"a": "relevant", "b": "partially_relevant", "c": "not_relevant", "z": "relevant"}); M = ["a", "b", "c", "no label"]
+    one = lambda order, how: compare.score.score_question("s", q, {*q.labels, "no label"}, list(order), 10, 100, "", how).ndcg
+    qs = compare.score.QuestionSet("s", {}, {*q.labels, "no label"}, {"q": q})
+    for how, unlisted in (("low", "not_relevant"), ("high", "unjudged")):
+        want = [one(p, unlisted) for p in permutations(M)]; assert compare.scores(qs, {"q": set(M)}, how)["q"] == pytest.approx(sum(want) / len(want))
+    many = {f"d{n:02}": "relevant" if n < 3 else "not_relevant" for n in range(14)}; q = compare.score.Question("q", {}, many); rng = random.Random(3)      # more matches than places
+    want = [compare.score.score_question("s", q, set(many), rng.sample(sorted(many), 14), 10, 100).ndcg for _ in range(20000)]
+    assert compare.expected(6, 14, q) == pytest.approx(sum(want) / len(want), abs=.01)
+
+
+def test_neurobagel_gets_the_same_comparison(world, monkeypatch, capfd):
+    w, ids, good = world; cond = lambda n: f"dx{n}"
+    dx = lambda d: [cond(n) for n, q in enumerate(ids) if d in good[q]]                                           # each question's filter gives its good datasets
+    files = neurobagel(w, ids, monkeypatch, DS, dx, lambda n, q: {} if n == 0 else {"diagnosis": ["none"]} if n == 1 else {"diagnosis": [cond(n)]}); b = bundle(w)
+    compare.main([str(b), *files, str(w / "nb")]); out = capfd.readouterr().out; o = json.loads((w / "nb/report.json").read_text()); t = o["whole_catalogue"]["low"]
+    assert "0." not in out and "ahead" not in out and (o["no_filter"], o["no_match"], o["every_need_as_filter"], o["matches_without_label"]) == (1, 1, 1, 0)
+    assert t["runs"]["Neurobagel"]["questions"] == t["runs"]["bm25"]["questions"] == N                             # no question is left out
+    ideal = compare.score.dcg([2, 2, 2, 1, 1]); assert t["runs"]["Neurobagel"]["mean"] == pytest.approx((N - 2) / N * 8 / 5 * compare.score.dcg([1] * 5) / ideal, abs=1e-4)
+    assert t["runs"]["BIDS-Eye"]["mean"] == 1 and t["ahead"]["openneuro-reliable"] == "Neurobagel" and o["low_and_high_agree"] and o["conclusion"] == t["ahead"]
+    assert not (w / "nb/sample.jsonl").exists() and "## Whole catalogue, low" in (w / "nb/report.md").read_text()
+    (w / "nb.jsonl").write_text((w / "nb.jsonl").read_text() + "\n")
+    with pytest.raises(SystemExit, match="not the file that was fixed"): compare.main([str(b), *files, str(w / "no")])
+
+
+def test_shared_datasets_and_same_number(world, monkeypatch):
+    w, ids, good = world; held = DS[:14]                                                                          # only used and never-good datasets
+    files = neurobagel(w, ids, monkeypatch, held, lambda d: [], lambda n, q: {"image_modal": [MRI]}); compare.main([str(bundle(w)), *files, str(w / "nb")])
+    s = json.loads((w / "nb/report.json").read_text())["shared"]; r = s["same_number"]["BIDS-Eye"]
+    assert s["datasets"] == 14 and s["scores"]["low"]["runs"]["BIDS-Eye"]["mean"] == 1 and r["questions"] == N
+    assert r["relevant"]["Neurobagel"] == round(1 / 14, 4) < r["relevant"]["BIDS-Eye"] and r["known_relevant_found"]["BIDS-Eye"] == 1 > r["known_relevant_found"]["Neurobagel"]
+
+
+def test_missing_labels_are_sampled_when_they_decide(world, monkeypatch):
+    w, ids, good = world; rows = [json.loads(l) for l in open(w / "labels.jsonl")]; hidden = {q: [d for d in DS if d not in good[q]][12:] for q in ids}
+    put(w / "labels.jsonl", [r for r in rows if r["dataset"] not in hidden[r["question"]]])                       # Neurobagel finds the good ones among many nobody judged
+    dx = lambda d: [f"dx{n}" for n, q in enumerate(ids) if d in good[q] + hidden[q]]
+    files = neurobagel(w, ids, monkeypatch, DS, dx, lambda n, q: {"diagnosis": [f"dx{n}"]}); b = bundle(w); compare.main([str(b), *files, str(w / "nb")])
+    o = json.loads((w / "nb/report.json").read_text()); low, high = (o["whole_catalogue"][h]["runs"]["Neurobagel"]["mean"] for h in ("low", "high"))
+    assert low < high and not o["low_and_high_agree"] and o["conclusion"] is None and "open until the sample is judged" in (w / "nb/report.md").read_text()
+    ask = [json.loads(l) for l in open(w / "nb/sample.jsonl")]; assert len(ask) == 3 * N and all(r["dataset"] in hidden[r["question"]] for r in ask)
+    for l, same in (("not_relevant", low), ("relevant", None)):
+        put(w / f"{l}.jsonl", [{**r, "label": l} for r in ask]); compare.main([str(b), *files, str(w / l), "--sample", str(w / f"{l}.jsonl")]); s = json.loads((w / l / "report.json").read_text())
+        x = s["whole_catalogue"]["sampled"]; assert s["conclusion"] == x["ahead"] and (x["runs"]["Neurobagel"]["mean"] == same if same else x["runs"]["Neurobagel"]["mean"] > low)
+    put(w / "bad.jsonl", [{**r, "label": "relevant"} for r in ask[1:]])
+    with pytest.raises(SystemExit, match="not the pairs the seed draws"): compare.main([str(b), *files, str(w / "no"), "--sample", str(w / "bad.jsonl")])

@@ -107,6 +107,7 @@ def analyse(qs, runs, info, variants, index):
     add("intervals by paper", table(of, {q: i["paper"] for q, i in info.items()}))
     add("needs only", table(per_question(relabelled(qs, lambda q, d, l: "relevant" if l == "partially_relevant" else l), main, index), linked))
     add("right only if every condition is met", table(per_question(relabelled(qs, lambda q, d, l: "not_relevant" if l == "partially_relevant" else l), main, index), linked))
+    add("every engine on the whole catalogue", table(per_question(qs, main, {}), linked))       # version 11: right answers outside a declared index count too
     sec = out["secondary"] = {k: {n: (r := rescore.by_paper(v, linked)) and {"mean": r["mean"], "ci95": r["ci95"]} for n, v in per_question(qs, main, index, k).items()} for k in ("recall", "used_at_k")}
     only = per_question(relabelled(replace(qs, meta={**qs.meta, "unlisted": "not_relevant"}), lambda q, d, l: "not_relevant"), main, index)
     m = {n: sum(v.values()) / len(v) for n, v in only.items()}; sec["order_if_only_used_datasets_count"] = [[n, round(m[n], 4)] for n in sorted(m, key=lambda n: -m[n])]

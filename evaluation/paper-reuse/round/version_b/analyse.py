@@ -5,7 +5,8 @@
 BUNDLE: digest-1.txt and one/, digest-2.txt and two/ (make_set.py), runs/ with a file per run, named as in MAIN and EXTRA. It stops before any score if a hash doesn't fit.
 OUT_DIR gets report.json and report.md. These are scores: sealed until the reveal. Printed: counts only.
 
-Headline   nDCG@10 of the five main runs and the difference of every pair. Intervals: 10,000 times whole groups of linked questions are drawn. p: the signs of a group's
+Headline   nDCG@10 of the five main runs and the difference of every pair, every engine on the whole catalogue (version 11). The rule before, where right answers outside an
+           engine's declared index (--coverage) count neither way, is one of the checks. Intervals: 10,000 times whole groups of linked questions are drawn. p: the signs of a group's
            differences are flipped together. Holm's correction over all 10 pairs.
 Verdict    Every pair of engines gets the same test in both directions: the first is ahead, the second is ahead (corrected p below 0.05), or no clear difference.
            OpenNeuro's search has two runs. BIDS-Eye against it: "BIDS-Eye ahead" only if it is ahead of both; "OpenNeuro ahead" if at least one of the two is ahead of BIDS-Eye;
@@ -93,7 +94,8 @@ def verdict(pairs):
     return "OpenNeuro ahead" if -1 in a else "BIDS-Eye ahead" if a == [1, 1] else "no clear difference"
 
 
-def analyse(qs, runs, info, variants, index):
+def analyse(qs, runs, info, variants, declared):
+    index = {}      # version 11: nobody is scored inside a declared index, but for one check
     main = {n: runs[n] for n in MAIN}; linked = {q: i["linked"] for q, i in info.items()}; of = per_question(qs, main, index)
     out = {"questions": len(qs.questions), "headline": table(of, linked), "checks": {}}; add = lambda name, t: out["checks"].__setitem__(name, t)
     for m, text in MARKS.items():
@@ -107,7 +109,7 @@ def analyse(qs, runs, info, variants, index):
     add("intervals by paper", table(of, {q: i["paper"] for q, i in info.items()}))
     add("needs only", table(per_question(relabelled(qs, lambda q, d, l: "relevant" if l == "partially_relevant" else l), main, index), linked))
     add("right only if every condition is met", table(per_question(relabelled(qs, lambda q, d, l: "not_relevant" if l == "partially_relevant" else l), main, index), linked))
-    add("every engine on the whole catalogue", table(per_question(qs, main, {}), linked))       # version 11: right answers outside a declared index count too
+    add("right answers outside BIDS-Eye's declared index count neither way", table(per_question(qs, main, declared), linked) if any(declared.values()) else {"missing": "no declared index given"})
     sec = out["secondary"] = {k: {n: (r := rescore.by_paper(v, linked)) and {"mean": r["mean"], "ci95": r["ci95"]} for n, v in per_question(qs, main, index, k).items()} for k in ("recall", "used_at_k")}
     only = per_question(relabelled(replace(qs, meta={**qs.meta, "unlisted": "not_relevant"}), lambda q, d, l: "not_relevant"), main, index)
     m = {n: sum(v.values()) / len(v) for n, v in only.items()}; sec["order_if_only_used_datasets_count"] = [[n, round(m[n], 4)] for n in sorted(m, key=lambda n: -m[n])]

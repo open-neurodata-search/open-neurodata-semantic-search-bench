@@ -80,13 +80,13 @@ def test_analysis_finds_what_was_built_in(world):
     f = b / "runs/bm25.jsonl"; f.write_text(f.read_text() + "\n"); assert "not the ones digest 2 names" in go("analyse.py", b, w / "no", ok=False)
 
 
-def test_whole_catalogue_check_undoes_the_coverage_rule(world):
+def test_headline_is_on_the_whole_catalogue_and_the_coverage_rule_a_check(world):
     w, ids, good = world; held = [d for d in DS if d not in {good[q][1] for q in ids}]      # the index lacks right answers, so the run misses them
     f = w / "runs/BIDS-Eye.jsonl"; put(f, [{**(r := json.loads(l)), "ranking": [d for d in r["ranking"] if d.split(":")[1] in held]} for l in open(f)])
     (w / "coverage.yaml").write_text(json.dumps({"BIDS-Eye": {"archives": ["openneuro"], "datasets": held}}))
     go("analyse.py", bundle(w), w / "out", "--coverage", w / "coverage.yaml"); o = json.loads((w / "out/report.json").read_text())
-    h, c = o["headline"]["runs"], o["checks"]["every engine on the whole catalogue"]["runs"]
-    assert h["BIDS-Eye"]["mean"] == 1 > c["BIDS-Eye"]["mean"] and all(h[n] == c[n] for n in h if n != "BIDS-Eye")
+    h, c = o["headline"]["runs"], o["checks"]["right answers outside BIDS-Eye's declared index count neither way"]["runs"]
+    assert c["BIDS-Eye"]["mean"] == 1 > h["BIDS-Eye"]["mean"] and all(h[n] == c[n] for n in h if n != "BIDS-Eye")
 
 
 def test_verdict_is_the_same_in_both_directions(world):

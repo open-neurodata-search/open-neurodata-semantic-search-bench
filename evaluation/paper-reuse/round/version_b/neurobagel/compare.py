@@ -5,7 +5,7 @@
 BUNDLE is the one of analyse.py. FILTERS and INDEX are the files of write_neurobagel.py and index.py; it stops before any score if a hash doesn't fit.
 OUT_DIR gets report.json and report.md, and sample.jsonl if the rule below asks for it. These are scores: sealed until the reveal. Printed: counts only.
 
-Whole catalogue  nDCG@10 on all questions. Every engine is scored on the whole catalogue here, BIDS-Eye too, whose headline score leaves out what its index doesn't hold.
+Whole catalogue  nDCG@10 on all questions. Every engine is scored on the whole catalogue, as in the headline.
                  Neurobagel doesn't rank, so its score is the mean over all orders of its matches: mean gain of the matches times the discounts of the first 10 places.
                  No match, or no filter for the question: 0.
 Missing labels   Its matches were not pooled, so it gets two scores: `low` counts a match without a label as not relevant, `high` leaves it out, as for the other engines. `high` is no upper bound.

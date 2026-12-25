@@ -101,7 +101,7 @@ def add(new, store, name):
 
 
 def take(pairs_file, store, data, shard):
-    want = shard_datasets(pairs_file, shard) & held(store)
+    want = shard_datasets(pairs_file, shard) & held(store) - held(data)  # two runs may keep the same dataset
     os.makedirs(f"{data}/mirror", exist_ok=True)
     db = sqlite3.connect(f"{data}/meta.sqlite")
     for t, cols in TABLES.items():

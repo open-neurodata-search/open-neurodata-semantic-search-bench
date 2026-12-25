@@ -540,6 +540,42 @@ def test_files_are_fetched_once_and_a_shard_needs_its_part_only(tmp_path):
     run("files.py", "missing", everything, cat, tmp_path / "store0", "0/3", ok=False)
 
 
+def test_a_later_run_reads_the_kept_files_where_they_are(tmp_path):
+    """Run 1 is from before the lists, runs 2 and 3 keep only what they fetched. The shard gets what one big store would give it."""
+    ids = [f"ds{990000 + i}" for i in range(12)]
+    cat = tmp_path / "catalogue.tsv"
+    cat.write_text("a catalogue\n")
+    pairs = lambda name, some: (tmp_path / f"{name}.json").write_text(json.dumps([["q", d] for d in some])) and tmp_path / f"{name}.json"
+    listed = tmp_path / "list.json"
+    for name, wanted, new_ids in (("1", ids[:6], ids[:6]), ("2", ids[3:9], ids[6:9]), ("3", ids[:2] + ids[9:], ids[9:]), ("4", ids, [])):
+        store, new = tmp_path / f"store{name}", tmp_path / f"new{name}"
+        run("files.py", "missing", pairs("p", wanted), cat, store, "0/1", *([listed] if listed.exists() else []))
+        assert (store / "ids.txt").read_text().split() == new_ids  # nothing twice
+        for d in new_ids:
+            (new / "mirror" / d).mkdir(parents=True)
+            (new / "mirror" / d / "README").write_text(d)
+        if new_ids:
+            small_table(new / "meta.sqlite", new_ids)
+        run("files.py", "add", new, store, name)
+        if name == "1":
+            tar = subprocess.run(["tar", "-C", store, "-czf", "-", "."], capture_output=True, check=True).stdout
+            subprocess.run([sys.executable, ROUND / "files.py", "index", listed, "1"], input=tar, check=True, capture_output=True)
+        else:
+            run("files.py", "layer", listed, name, store)
+    assert [(x["run"], x["ids"]) for x in json.loads(listed.read_text())["layers"]] == [("1", ids[:6]), ("2", ids[6:9]), ("3", ids[9:])]
+    assert run("files.py", "layers", pairs("p", ids[7:8]), listed, "0/1").split() == ["2"]
+    want, data = pairs("p", ids[4:]), tmp_path / "data"
+    for r in run("files.py", "layers", want, listed, "0/1").split():
+        run("files.py", "take", want, tmp_path / f"store{r}", data, "0/1")
+    run("files.py", "check", want, data, "0/1")
+    db = sqlite3.connect(data / "meta.sqlite")
+    for d in ids[4:]:
+        assert [r[0] for r in db.execute("select value from meta where dataset = ?", (d,))] == [f"{d}-{i}" for i in range(3)]
+    assert not db.execute("select 1 from meta where dataset = ?", (ids[0],)).fetchall()
+    cat.write_text("another catalogue\n")
+    run("files.py", "missing", want, cat, tmp_path / "other", "0/1", listed, ok=False)
+
+
 def test_deep_sample_estimates_recall(tmp_path):
     """The draw leaves out labelled pairs and nests; a full sample gives the true recall; a part of it is right on average."""
     import random

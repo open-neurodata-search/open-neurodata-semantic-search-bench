@@ -1,9 +1,15 @@
 """The metadata files and tables of the judged datasets, fetched once and kept for every re-run and later run.
 
-    files.py missing PAIRS.json CATALOGUE.tsv STORE K/N      datasets of part K that STORE lacks, written to STORE/ids.txt
+    files.py missing PAIRS.json CATALOGUE.tsv STORE K/N [LIST.json]   datasets of part K that neither STORE nor LIST has, written to STORE/ids.txt
     files.py add     NEW STORE NAME                          move NEW/mirror/* and NEW/meta.sqlite into STORE
     files.py take    PAIRS.json STORE DATA K/N               move what judging shard K needs from its part into DATA
     files.py check   PAIRS.json DATA K/N                     fail unless DATA holds every dataset of judging shard K
+    files.py index   LIST.json RUN < STORE.tar.gz            write the list of a store that a run keeps, without unpacking it
+    files.py layer   LIST.json RUN STORE                     add the datasets of STORE, which run RUN keeps, to the list
+    files.py layers  PAIRS.json LIST.json K/N                the runs whose stores hold a dataset judging shard K needs
+
+A run keeps only the datasets it fetched itself. LIST names, per part, every run that keeps a store and the datasets in it, so
+a later run reads each store where it is instead of copying it (26 Dec 2026: 78 GB were copied to judge 209 pairs).
 
 STORE is one part: mirror/<id>/, tables/<name>.sqlite (from build_table.py), logs/<name>.json (fetch_meta.py's log),
 catalogue.sha256. add prints how many datasets have a file that could not be downloaded; such a file is missing
@@ -20,6 +26,7 @@ import os
 import shutil
 import sqlite3
 import sys
+import tarfile
 
 TABLES = {"meta": "dataset, source, path, field, value, n_files integer",
           "truncated": "dataset, path, field, distinct_values integer",
@@ -54,7 +61,7 @@ def held(store):
     return {x for x in os.listdir(d) if x.startswith("ds")} if os.path.isdir(d) else set()
 
 
-def missing(pairs_file, catalogue, store, part):
+def missing(pairs_file, catalogue, store, part, listed=None):
     k, n = split(part)
     os.makedirs(f"{store}/mirror", exist_ok=True)
     os.makedirs(f"{store}/tables", exist_ok=True)
@@ -62,8 +69,14 @@ def missing(pairs_file, catalogue, store, part):
     if held(store) and (not os.path.exists(mark) or open(mark).read().strip() != sha):
         sys.exit("the kept files were made with another catalogue: start without them")
     open(mark, "w").write(sha + "\n")
+    have = held(store)
+    if listed:
+        old = json.load(open(listed))
+        if old["catalogue"] != sha:
+            sys.exit("the kept files were made with another catalogue: start without them")
+        have = have.union(*(x["ids"] for x in old["layers"]))
     want = {ds for _, ds in pairs(pairs_file) if part_of(ds, n) == k}
-    todo = sorted(want - held(store))
+    todo = sorted(want - have)
     open(f"{store}/ids.txt", "w").write("".join(d + "\n" for d in todo))
     print(f"part {part}: {len(want)} datasets needed, {len(want) - len(todo)} kept from before, {len(todo)} to fetch")
 
@@ -117,8 +130,39 @@ def check(pairs_file, data, shard):
     print(f"files of all {len(want)} datasets are here")
 
 
+def index(listed, run):
+    ids, sha = set(), None
+    with tarfile.open(fileobj=sys.stdin.buffer, mode="r|gz") as t:
+        for m in t:
+            path = os.path.normpath(m.name).split("/")
+            if path == ["catalogue.sha256"]:
+                sha = t.extractfile(m).read().decode().strip()
+            elif path[0] == "mirror" and len(path) > 1 and path[1].startswith("ds"):
+                ids.add(path[1])
+    if not sha or not ids:
+        sys.exit("this is not a store of kept files")
+    json.dump({"catalogue": sha, "layers": [{"run": str(run), "ids": sorted(ids)}]}, open(listed, "w"))
+    print(f"{len(ids)} datasets listed")
+
+
+def layer(listed, run, store):
+    sha, new = open(f"{store}/catalogue.sha256").read().strip(), held(store)
+    old = json.load(open(listed)) if os.path.exists(listed) else {"catalogue": sha, "layers": []}
+    if old["catalogue"] != sha:
+        sys.exit("the kept files were made with another catalogue: start without them")
+    old["layers"] = [x for x in old["layers"] if x["run"] != str(run)] + ([{"run": str(run), "ids": sorted(new)}] if new else [])
+    json.dump(old, open(listed, "w"))
+    print(f"{len(new)} datasets kept by this run, {sum(len(x['ids']) for x in old['layers'])} in {len(old['layers'])} runs")
+
+
+def layers(pairs_file, listed, shard):
+    want = shard_datasets(pairs_file, shard)
+    print("\n".join(x["run"] for x in json.load(open(listed))["layers"] if want & set(x["ids"])))
+
+
 if __name__ == "__main__":
-    run = {"missing": (missing, 4), "add": (add, 3), "take": (take, 4), "check": (check, 3)}
-    if len(sys.argv) < 2 or sys.argv[1] not in run or len(sys.argv) - 2 != run[sys.argv[1]][1]:
+    run = {"missing": (missing, (4, 5)), "add": (add, (3,)), "take": (take, (4,)), "check": (check, (3,)),
+           "index": (index, (2,)), "layer": (layer, (3,)), "layers": (layers, (3,))}
+    if len(sys.argv) < 2 or sys.argv[1] not in run or len(sys.argv) - 2 not in run[sys.argv[1]][1]:
         sys.exit(__doc__)
     run[sys.argv[1]][0](*sys.argv[2:])

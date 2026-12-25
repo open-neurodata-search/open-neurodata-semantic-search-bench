@@ -1,0 +1,12 @@
+{
+ "openneuro": {"repository": "https://github.com/OpenNeuroOrg/openneuro", "commit": "e5884bc7d9d271a7481867dcba6ed23059bcf4d0", "tag": "v5.14.1", "committed": "2026-12-21T17:06:55Z",
+  "files (local name: path in the repository, git blob)": {
+   "build-search-query.ts": ["packages/openneuro-server/src/graphql/resolvers/build-search-query.ts", "10b63773be0524e96c559cd99bf14eff3859cb3e"],
+   "dataset-search.ts": ["packages/openneuro-server/src/graphql/resolvers/dataset-search.ts", "d068e894fb5d8018d0fecb50287589f1ae4be2d5"],
+   "index-query.ts": ["packages/openneuro-search/src/query.ts", "cbc0cdd39a91b9b2d9ea105837df2c158f3c5a24"],
+   "datasets-mapping.json": ["packages/openneuro-search/src/mappings/datasets-mapping.json", "a640d8ac4d9a8c10d3bebc65a44d9c8038e8f41d"]}},
+ "live_site": {"version": "5.14.0", "asked": "2026-12-25", "note": "the four files are identical in v5.14.0 and v5.14.1"},
+ "elasticsearch": "docker.elastic.co/elasticsearch/elasticsearch:8.18.2@sha256:7506a97309af9fa3221ce1d60068223aabb613afe96c1d3a0add5f6bb0e0b61c",
+ "esbuild": "0.28.2", "node": "v20.20.2",
+ "data": {"fetched": "2026-12-25T17:29:12Z", "datasets": 1991, "docs.jsonl sha256": "44ec1753ff44db1d71f0880eeb004e240c97283603b260111ffc79879f05ffdf"}
+}

@@ -1,0 +1,17 @@
+{"write": [
+ {"sentence": "I need EEG from people with migraine and healthy controls.", "filters": {"image_modal": ["EEG"], "diagnosis": ["Migraine"]}, "something_left": true},
+ {"sentence": "I need functional MRI of adults aged 70 or older.", "filters": {"image_modal": ["BOLD fMRI"], "min_age": 70}, "something_left": false},
+ {"sentence": "I need MEG from people juggling.", "filters": {"image_modal": ["MEG"]}, "something_left": true},
+ {"sentence": "I need functional and structural MRI from women. Ideally they would also have filled in the Beck depression inventory.", "filters": {"image_modal": ["BOLD fMRI", "T1-weighted MRI"], "sex": "Female"}, "something_left": false},
+ {"sentence": "I need PET from people with tinnitus.", "filters": {"image_modal": ["PET"]}, "something_left": true},
+ {"sentence": "I need diffusion MRI and a mini-mental state examination for each participant.", "filters": {"image_modal": ["Diffusion-weighted MRI"], "assessment": ["Mini-mental state examination"]}, "something_left": true},
+ {"sentence": "I need EEG or MEG recorded while people listen to jazz.", "filters": {}, "something_left": true},
+ {"sentence": "I need anatomical MRI of the same people from at least three scan sessions.", "filters": {"image_modal": ["T1-weighted MRI"], "min_num_imaging_sessions": 3}, "something_left": false},
+ {"sentence": "I need functional MRI that was already preprocessed with fMRIPrep, with age and sex recorded.", "filters": {"image_modal": ["BOLD fMRI"], "pipeline": ["fMRIPrep"]}, "something_left": true}],
+ "check": [
+ {"sentence": "I need EEG from people with dyslexia.", "filters": {"image_modal": ["EEG"], "diagnosis": ["Dyslexia"]}, "not_expressed": [], "expected": []},
+ {"sentence": "I need EEG from people with dyslexia.", "filters": {"image_modal": ["EEG"]}, "not_expressed": ["the participants have dyslexia"], "expected": ["missing"]},
+ {"sentence": "I need MEG from people juggling.", "filters": {"image_modal": ["MEG"]}, "not_expressed": [], "expected": ["hidden"]},
+ {"sentence": "I need PET from people with migraine and healthy controls.", "filters": {"image_modal": ["PET"], "diagnosis": ["Migraine", "Healthy Control"]}, "not_expressed": [], "expected": ["wrong"]},
+ {"sentence": "I need PET. Ideally the participants would be over 60.", "filters": {"image_modal": ["PET"], "min_age": 60}, "not_expressed": [], "expected": ["wrong"]},
+ {"sentence": "I need functional MRI of people with tinnitus.", "filters": {"image_modal": ["BOLD fMRI"]}, "not_expressed": ["people with tinnitus"], "expected": []}]}

@@ -1,0 +1,22 @@
+[
+ {"keywords": ["juggling training"]},
+ {"keywords": ["piano musicians improvisation"]},
+ {"keywords": ["macaque anaesthesia"]},
+ {"keywords": ["tinnitus"]},
+ {"keywords": ["table tennis players EEG"]},
+ {"keywords": ["odor smell perception"]},
+ {"keywords": ["chess experts"]},
+ {"keywords": ["bilingual language switching"]},
+ {"keywords": ["phantom traveling subjects scanner comparison"]},
+ {"keywords": ["mouse optogenetic"]},
+ {"keywords": ["serotonin receptor"], "modality": "pet"},
+ {"keywords": ["brain computer interface motor imagery"], "modality": "eeg"},
+ {"keywords": ["auditory oddball"], "modality": "meg", "species": "Human"},
+ {"keywords": ["finger tapping"], "modality": "nirs"},
+ {"keywords": ["video game"], "modality": "mri", "species": "Human", "ageRange": [10, 20]},
+ {"keywords": ["yoga meditation"], "studyStructure": "Longitudinal"},
+ {"keywords": ["stop signal task"], "modality": "mri", "diagnosis": "ADD/ADHD"},
+ {"keywords": ["hippocampus"], "species": "Rat"},
+ {"keywords": ["gambling reward"], "modality": "mri", "subjectCountRange": [50, null]},
+ {"keywords": ["breastfeeding mothers infants"], "sex": "Female", "species": "Human"}
+]

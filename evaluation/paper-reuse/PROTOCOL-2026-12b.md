@@ -72,6 +72,16 @@ some of the keyword queries, but knowing no engine's results.
   BIDS-Eye counts as better than OpenNeuro's search only if it is better than both.
 - *Neurobagel* is compared separately (step 7), because it holds under half of the catalogue, has no text search and doesn't rank.
 
+**Version 10 (25 December 2026, before digest 1b, any search with a query of the round, any human reader's answer and any engine score).** Five changes. No condition, sentence, query, request or label changes.
+
+- *The engines no longer wait for the readers of step 2.* No reader has been found yet. The readers' page, their pass marks and the 10 papers stay as they are, and the readers see no result.
+  The price: if the readers miss a pass mark after the scores are known, the round can't stop any more. Then the report says so in its first sentence and draws no conclusion about which engine is better.
+  If there are no two readers by the reveal, it says there that only models have checked the conditions.
+- *The comparison with OpenNeuro's search has three possible results, by the same test in both directions* (step 7). Version 9 only said when BIDS-Eye counts as better.
+- *Scigantic and NEMAR search get the sentences too,* at the same time as the other engines (step 5). They are live services that can't be frozen, so they have a table of their own.
+- *The analysis code is fixed* before any engine runs ([`analyse.py`](round/version_b/analyse.py), [`make_set.py`](round/version_b/make_set.py)), and so are the local copy of OpenNeuro's search and the step for Neurobagel.
+- *The internal review of version 7* was done by Claude Opus 5.6 at medium effort. The same model took part in steps 1 to 1c, so the agreement shows that the answers are stable, not that they are right.
+
 **Question.** How well do search engines find datasets that meet a researcher's requirements?
 
 ## Why round 2026-12 ended
@@ -119,7 +129,7 @@ version of BIDS-Eye. BIDS-Eye was frozen before any question of either round exi
 
 ## Steps
 
-A step starts when the one before has passed its check, except that steps 3 and 4 (version 5) and the judging of earlier pairs in step 6 (version 8) may be done before step 2. The builder decides on no single condition, sentence or query. Nobody computes a score of
+A step starts when the one before has passed its check, except that steps 3 and 4 (version 5), the judging of earlier pairs in step 6 (version 8) and steps 5 to 7 (version 10) may be done before step 2. The builder decides on no single condition, sentence or query. Nobody computes a score of
 either round before digest 2b. Prompts, answers, models, costs and failures are kept and published at the reveal, except the papers' texts.
 
 **1. Conditions.** Sonnet and Opus each rate every condition as supported or unsupported, from the whole blanked paper.
@@ -194,10 +204,10 @@ otherwise the pair is judged again. That is 488 of the 3,818 pairs counted, and 
 
 **2. Human check of the conditions.** Two readers who work on none of the engines rate all conditions of 10 papers, about 60, blind and
 independently: supported or not, core or secondary. They get the single conditions of step 1c, so there are more than 60 (version 6). The papers are drawn by the first round's seed. Where the two agree, step 1 must have decided the
-same (keep or not; from version 6 on, steps 1 and 1c together) in at least 80%, or the round stops. The same holds for the levels (version 5): where the two agree on core or secondary, steps 1b and 1c must have decided
+same (keep or not; from version 6 on, steps 1 and 1c together) in at least 80%, or the round stops (from version 10 on: or the report draws no conclusion). The same holds for the levels (version 5): where the two agree on core or secondary, steps 1b and 1c must have decided
 the same in at least 80%. The readers rate all conditions of the 10 papers, also those the limit of 4 leaves out.
 
-*Internal review (version 7).* Before any human reader started, an AI model answered the readers' page for the 10 papers, 86 conditions in 11 questions. It decided as steps 1 to 1c
+*Internal review (version 7).* Before any human reader started, an AI model (Claude Opus 5.6, version 10) answered the readers' page for the 10 papers, 86 conditions in 11 questions. It decided as steps 1 to 1c
 did in 82 of 85 on supported or not (one "can't tell" left out), and in 74 of the 77 that both call supported on need or wish. The 3 differences on
 the level are in one question, where it judged the whole paper instead of the one use of the data; the page is clearer now. Two removed conditions are doubtful. They stay
 removed, because the conditions were already fixed. It also named possible missing requirements in all 11 questions, mostly coverage of the whole brain and enough participants.
@@ -217,7 +227,7 @@ added requirements and bad reasons, and a query with a problem goes back up to t
 say how things belong together; it is an amount; it is something the dataset must not have; nearly every dataset has it; another term says it. The checker was right
 on 13 of 13 made-up queries, and 13 of 13 made-up sentences got a query that passed. The prompt was changed once after the first test.
 
-*Requests to OpenNeuro (version 9).* `write_filters.py` turns each keyword query into the request the site sends to its API (`DatasetSearchInput`, OpenNeuro commit e5884bc). Opus sees the
+*Requests to OpenNeuro (version 9).* `write_filters.py` turns each keyword query into the request the site sends to its API (`DatasetSearchInput`, OpenNeuro commit `e5884bc7d9d271a7481867dcba6ed23059bcf4d0`, release v5.14.1). Opus sees the
 sentence, the keyword query and the filters. It sets a filter only if a need calls for it, never for a wish, and drops the words that filter covers. It can't add words.
 Sonnet checks, and a request with a problem goes back up to three times. If every word is covered, the whole keyword query stays, because the site doesn't rank results without keywords. All keywords go into one
 entry, where any word may match.
@@ -234,6 +244,8 @@ entry, where any word may match.
 Not offered are the site's free-text filters, which the keywords cover, and "Other" as diagnosis or study type, which would hide nearly every fitting dataset. The model is not told how often a field is filled in.
 On 10 made-up needs in both versions, all 20 requests had the expected filters, and the checker was right on 8 of 8 made-up requests. The checking prompt and its reading were corrected during these tests.
 
+All 376 requests of the round are written, and 373 passed the check. In the other 3 the checker still calls a filter missing after three retries; they stay as they are (version 10).
+
 **5. Digest 1b**, the hash of the questions, queries and requests, is published. Then every engine runs once.
 
 | Engine | Main run | Extra run |
@@ -247,7 +259,14 @@ On 10 made-up needs in both versions, all 20 requests had the expected filters, 
 The local copy runs OpenNeuro's own code that turns a request into a search. It counts only if, on 20 unrelated queries, some of them with filters, its top 10 shares on average at least 90% with the live site. The extra runs separate the
 engine from the form of its query.
 
-**6. Judging.** The top 10 of the main runs (five from version 9 on) are judged with the first round's prompts and models. A pair is judged only
+*The local copy (version 10)* is in [`round/version_b/openneuro_search/`](round/version_b/openneuro_search/), with every version pinned in `pinned.json`. It holds the 1,991 public datasets that OpenNeuro's API returned on
+25 December 2026. On the 20 unrelated searches, 9 of them with filters and all fixed beforehand, its top 10 shared 98.5% with the live site. Of the catalogue's 1,975 datasets only the 3 withdrawn ones are missing.
+Results outside the catalogue are taken out.
+
+*Live services (version 10).* Scigantic and NEMAR search get each sentence once, by their public interface, on the days the other engines run. Every answer is kept in full, and nobody looks at the results before digest 2b.
+Their operators can see the questions from then on. They also got the first round's sentences on 21 December. An operator of Scigantic is a co-author of the builder on other work.
+
+**6. Judging.** The top 10 of the main runs (five from version 9 on) and of the two live services (version 10) are judged with the first round's prompts and models. A pair is judged only
 if it has no label yet. The labels of the pool, `depth` and `deep` are all reused, whatever the new sentence says, because a label belongs to a dataset
 and a question's conditions. The judges also saw the first sentence, though. So 100 labelled pairs, drawn by the seed, are first judged again with the
 new one, and the share of changed labels is compared with a repeat with the first sentence (`retest`). A cheap first filter that only rejects may be
@@ -295,6 +314,9 @@ not relevant pairs failed at such a condition. These labels stay.
 
 - **Headline:** nDCG@10 as in the first protocol, all pairs of the main runs, intervals resampled by paper (from version 8 on by group: questions whose papers used a common dataset, or come from the same paper, belong together), Holm's correction. Recall@100 is
   no longer a headline: it counts only relevant datasets that are already known.
+- **BIDS-Eye against OpenNeuro's search (version 10):** "BIDS-Eye ahead" if it is ahead of both OpenNeuro runs; "OpenNeuro ahead" if at least one of them is ahead of BIDS-Eye; otherwise "no clear difference". Ahead means a higher mean and a corrected p below 0.05.
+  So which filters are used can't work in favour of BIDS-Eye, whose builder runs this bench. Every other pair is reported by the same test.
+- **Live services (version 10):** nDCG@10 of each next to BIDS-Eye on the same questions, with interval and uncorrected p, apart from the headline. NEMAR is compared on the 51 questions whose used datasets hold EEG, MEG or iEEG.
 - **Robustness:** without questions that lost a core condition; without questions that still have disputed conditions after the third vote, if there are any; without those marked too strict; without the 7 label corrections of version 4; without the 35 questions with more than 4 needs before splitting; without the conditions still disputed after step 1c; without the 5 questions where one dataset may not have been enough (version 7); with each group of questions with nearly the same sentence (`question_groups.py`, at least 70% of the words shared) counted as one, and with intervals by paper (version 8); with core conditions only; and with a dataset
   counted as right only if it meets every condition, which does not use the levels.
 - **Neurobagel (version 9):** its public index of OpenNeuro held 952 datasets on 25 December 2026, 934 of them in the catalogue of 1,975. For 150 of the 188 questions it holds a dataset the paper used. A
@@ -302,6 +324,8 @@ not relevant pairs failed at such a condition. These labels stay.
   fields, tested on made-up sentences first, and the filters are applied to a downloaded copy of the public index, so no question leaves the round. We report for how many questions every need can be put this way,
   and on the 934 datasets the share of its matches that are relevant and the share of the known relevant datasets it finds. The other engines' results are limited to the same datasets and cut to the same number.
   Only existing labels count, and the share of matches without a label is reported. This is not part of the headline.
+  From version 10 on: the copy comes from the files Neurobagel publishes (`neurobagel/openneuro-annotations`, commit `116676db7114b68338c48df2d6bb804c99e8c354`, 953 datasets). On 11 general filters it gave the node's count in 8
+  and one dataset more in 3. The prompt ([`round/version_b/neurobagel/`](round/version_b/neurobagel/)) gave the expected filters for 9 of 9 made-up needs, and the checker was right on 6 of 6, after two changes to the prompts.
 - **Secondary:** recall@100 of the known relevant datasets; `used`@10; the engines' order when only the `used` datasets count as right; the extra
   runs, with the share of their results nobody judged.
 

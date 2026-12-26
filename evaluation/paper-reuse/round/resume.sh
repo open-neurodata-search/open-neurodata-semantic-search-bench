@@ -5,6 +5,9 @@
 # on, and neither is another failure: a person must look at it. Starts no new run and changes no cap: a job counts the calls of
 # its earlier attempts. Prints the jobs' count lines only. Exit 0: a run is still going or may be re-run later. Exit 3: nothing left to watch.
 set -uo pipefail
+# The logs come by curl: gh from 2.106 on (or a little earlier) refuses to print a log with colour codes, and until 26 Dec 2026 that error was
+# hidden and read as "no usage limit". A log that can't be read now keeps the run on the watch.
+log() { printf 'Authorization: Bearer %s\n' "${GH_TOKEN:-$(gh auth token)}" | curl -sSfL --retry 3 -H @- "https://api.github.com/repos/$R/actions/jobs/$1/logs"; }
 R=$GITHUB_REPOSITORY; MOST=${MOST:-40}; open=0
 for RUN in "$@"; do
   [[ "$RUN" =~ ^[0-9]+$ ]] || { echo "not a run id"; continue; }
@@ -15,12 +18,14 @@ for RUN in "$@"; do
   [ "$status" = completed ] || { open=1; continue; }
   [ "$conclusion" != success ] || { echo "  finished"; continue; }
   [ "$attempt" -lt "$MOST" ] || { echo "  $MOST attempts: a person must look at it"; continue; }
-  limit=0
+  limit=0; unread=0
   while read -r job name; do
-    line=$(gh api "repos/$R/actions/jobs/$job/logs" 2>/dev/null | grep -E "[0-9]+ calls made" | tail -1 | cut -c30-200)
+    text=$(log "$job") || { echo "  $name: the log can't be read"; unread=1; continue; }
+    line=$(grep -aE "[0-9]+ calls made" <<< "$text" | tail -1 | cut -c30-200)
     echo "  $name: ${line:-no count line}"
     case "$line" in *"usage limit"*) limit=1 ;; esac
   done < <(gh run view "$RUN" -R "$R" --json jobs --jq '.jobs[] | select(.conclusion == "failure") | "\(.databaseId) \(.name)"')
+  [ $limit = 1 ] || [ $unread = 0 ] || { echo "  asked again later"; open=1; continue; }
   [ $limit = 1 ] || { echo "  no job stopped on the usage limit: a person must look at it"; continue; }
   open=1; age=$(( $(date +%s) - $(date -d "$updated" +%s) ))
   [ "$age" -ge 1800 ] || { echo "  ended $((age / 60)) minutes ago: waiting for 30"; continue; }

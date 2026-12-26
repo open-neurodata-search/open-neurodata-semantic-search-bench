@@ -13,6 +13,7 @@ files that stay closed until the reveal (questions, blanked papers, labels), so 
 | `sentences/rewrite.py` | Version 6: writes the 71 changed sentences again |
 | `conditions/reuse_answers.py`, `read_reasons.py` | Version 8: labels for the single conditions from stored answers and from the judges' written reasons |
 | `conditions/build_top10.py`, `top10-main.age` | Step 6: the sealed list of the 3,318 results in the top 10 of the five main runs that have no label yet, for the stage `listed` |
+| `top10-live.age` | Step 6: the sealed list of 1,324 more results, made by the same script: 1,320 in the top 10 of Scigantic and NEMAR, and 4 that enter a top 10 once the 7 datasets of version 12 are left out |
 | `conditions/build_rejudge.py` | Version 8: the sealed list `rejudge.age` for the stage `listed` of `round-labels`. `rejudge-kept.age` is the same list, and says which run keeps which files |
 | `question_groups.py` | Version 8: which questions are linked by paper or dataset, and which sentences are nearly the same |
 | `keywords/write_keywords.py` | Step 4: one keyword query per sentence; a second model checks it |

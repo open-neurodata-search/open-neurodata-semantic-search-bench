@@ -142,7 +142,7 @@ jobs:
             gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$CONT/artifacts" --jq '.artifacts[]|select(.expired|not)|.name' > names
             if grep -qx "kept-$PART" names; then
               gh run download "$CONT" -R "$GITHUB_REPOSITORY" -n "kept-$PART" -D earlier && $PR/round/seal.sh open "earlier/kept-$PART.age" kept
-            elif grep -qx "files-$PART" names; then
+            elif [ ! -e "work/kept/$PART.json" ] && grep -qx "files-$PART" names; then
               gh run download "$CONT" -R "$GITHUB_REPOSITORY" -n "files-$PART" -D earlier
               $PR/round/seal.sh stream "earlier/files-$PART.age" | /usr/bin/python3 $PR/round/files.py index kept/list.json "$CONT" | tee -a "$GITHUB_STEP_SUMMARY"
             fi

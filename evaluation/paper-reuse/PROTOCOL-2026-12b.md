@@ -103,6 +103,13 @@ headline and to the comparison with Neurobagel. The builder decided it knowing h
   still count against it. The builder decided this knowing these counts, but no engine's results.
 - *Judging:* the top 10 of a run is counted without the 7, so that every engine still has 10 judged results.
 
+**Version 13 (26 December 2026, during the judging of the main runs' top 10, after the first refused pair; before digest 2b and before any engine score).** One addition: what happens to a pair a judge refuses.
+
+- *A pair that a judge's model refuses three times gets the label `unsure`,* whichever engine returned it. In the headline it then counts neither way, like every other `unsure` label, and the next result of the engine moves up.
+  A dataset the paper used stays relevant. In the two checks of step 6, a refused pair is left out of the share of changed labels.
+- *Reason:* the protocol didn't say, and digest 2b needs a label for every pair. `deep` already labels such pairs `unsure` ([`EXPLORATORY.md`](EXPLORATORY.md)). There they count as not relevant, because that analysis estimates how many relevant datasets were missed.
+- *Reported:* the number of refused pairs, in all and in the top 10 of each engine. One was known when this was written. The builder has not seen which question or dataset it is.
+
 **Question.** How well do search engines find datasets that meet a researcher's requirements?
 
 ## Why round 2026-12 ended

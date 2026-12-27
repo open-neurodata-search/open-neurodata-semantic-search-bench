@@ -225,15 +225,13 @@ jobs:
           mkdir -p none/tables && /usr/bin/python3 $PR/round/files.py take work/pairs.json none work/data "$SHARD/8" > /dev/null  # an empty table, if no run has anything for this shard
           runs=$(/usr/bin/python3 $PR/round/files.py layers work/pairs.json kept/list.json "$SHARD/8")
           for r in $runs; do
-            for try in 1 2 3 4 5; do  # a part is up to 31 GB, and a broken connection would otherwise end the shard
-              rm -rf part; gh run download "$r" -R "$GITHUB_REPOSITORY" -n "files-$SHARD" -D part && break
-              echo "download of the part failed, try $try"; [ "$try" -lt 5 ] || exit 1; sleep $((try * 60))
-            done
-            $PR/round/seal.sh open "part/files-$SHARD.age" part/store && rm "part/files-$SHARD.age"
+            # Read as a stream: a part is up to 31 GB, and gh run download needs twice that on disk (artifact.py). It asks again after a broken connection.
+            /usr/bin/python3 $PR/round/artifact.py "$r" "files-$SHARD" "files-$SHARD.age" | $PR/round/seal.sh open /dev/stdin part/store
             /usr/bin/python3 $PR/round/files.py take work/pairs.json part/store work/data "$SHARD/8"
             rm -rf part
           done
           /usr/bin/python3 $PR/round/files.py check work/pairs.json work/data "$SHARD/8"
+          df -h --output=avail . | tail -1
       - name: Judge (sandboxed)
         env:
           # each stage gets the key of its own provider only

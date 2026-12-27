@@ -1,0 +1,114 @@
+{"set": "openneuro-ephys-2026-12", "question": "e01", "needs": ["Resting-state data without tasks", "MEG (magnetoencephalography) data", "Data from people with psychotic disorders"]}
+{"set": "openneuro-ephys-2026-12", "question": "e02", "needs": ["Data is ECoG (electrocorticography)", "Open-source dataset", "Benchmark dataset", "Provides train/test splits", "Suitable for deep learning"]}
+{"set": "openneuro-ephys-2026-12", "question": "e03", "needs": ["A dataset with a small number of participants (a few)", "Includes EEG recordings", "Includes MRI data", "Includes resting-state recordings", "Includes task recordings", "EEG recorded with 64 to 256 electrodes"]}
+{"set": "openneuro-ephys-2026-12", "question": "e04", "needs": ["EEG dataset", "Contains somatosensory responses or early visual responses", "Includes channel locations"]}
+{"set": "openneuro-ephys-2026-12", "question": "e05", "needs": ["MEG or ECoG recordings", "Labels for interictal spikes or pre-ictal activity", "Anatomical data for source modelling"]}
+{"set": "openneuro-ephys-2026-12", "question": "e06", "needs": ["Is MEG data recorded on a Neuromag system", "Includes multiple subjects", "Includes EEG recordings", "Includes EOG recordings", "Includes ECG recordings", "Includes fine-calibration files", "Includes crosstalk files", "Includes cHPI head position data"]}
+{"set": "openneuro-ephys-2026-12", "question": "e07", "needs": ["Brain activity recorded with EEG", "Recorded during lie detection", "Labelled by whether the subject lied"]}
+{"set": "openneuro-ephys-2026-12", "question": "e08", "needs": ["Contains EEG recordings, together with fMRI or MRI data", "Data from epileptic patients", "Freely available"]}
+{"set": "openneuro-ephys-2026-12", "question": "e09", "needs": ["EEG data", "Covers different sleep stages", "Available for download"]}
+{"set": "openneuro-ephys-2026-12", "question": "e10", "needs": ["Contains EEG recordings", "Recordings are from neonates", "Abnormalities are clearly marked (annotated)"]}
+{"set": "openneuro-ephys-2026-12", "question": "e11", "needs": ["Concurrently acquired EEG and MEG data", "Data from patients with temporal lobe epilepsy"]}
+{"set": "openneuro-ephys-2026-12", "question": "e12", "needs": ["EEG database", "Includes normal EEG data", "Includes abnormal EEG data from epilepsy"]}
+{"set": "openneuro-ephys-2026-12", "question": "e13", "needs": ["fMRI-EEG data recorded simultaneously"]}
+{"set": "openneuro-ephys-2026-12", "question": "e14", "needs": ["Database of EEG recordings", "Free to access", "Normative database", "Healthy subjects", "Subjects aged 18 to 50", "Recordings in a relaxed eyes-open state", "Recordings in a relaxed eyes-closed state"]}
+{"set": "openneuro-ephys-2026-12", "question": "e15", "needs": ["Is an EEG database (recordings of subjects' EEG)", "Is free to access", "Contains recordings of subjects performing voluntary hand movements (actually executed, not motor imagery)"]}
+{"set": "openneuro-ephys-2026-12", "question": "e16", "needs": ["EEG data", "Recorded under anesthesia"]}
+{"set": "openneuro-ephys-2026-12", "question": "e17", "needs": ["The dataset is openly available", "The dataset uses TMS or tDCS brain stimulation", "The dataset includes EEG or MEG recordings", "Brain stimulation (TMS or tDCS) and electrophysiological recording (EEG or MEG) are both part of one protocol"]}
+{"set": "openneuro-ephys-2026-12", "question": "e18", "needs": ["Contains EEG recordings", "Recorded under an SSVEP (steady-state visual evoked potential) paradigm", "Free to access"]}
+{"set": "openneuro-ephys-2026-12", "question": "e19", "needs": ["EEG database of people with epilepsy", "Includes seizure times", "Includes the location of epileptic foci", "Labels seizure type as focal or generalized"]}
+{"set": "openneuro-ephys-2026-12", "question": "e20", "needs": ["Contains EEG data", "Concerns addiction", "Publicly available"]}
+{"set": "openneuro-ephys-2026-12", "question": "e21", "needs": ["Resting-state EEG recordings", "EEG recorded with eyes closed", "EEG recorded with eyes open", "Includes control subjects", "Includes epilepsy patients diagnosed with temporal lobe epilepsy (TLE)", "Includes epilepsy patients with non-TLE diagnoses"]}
+{"set": "openneuro-ephys-2026-12", "question": "e22", "needs": ["The dataset is a motor imagery dataset", "The dataset has sessions of at least 30 minutes", "The dataset keeps the original trial sequence"]}
+{"set": "openneuro-ephys-2026-12", "question": "e23", "needs": ["Includes EEG and eye tracking recorded simultaneously", "Publicly available"]}
+{"set": "openneuro-ephys-2026-12", "question": "e24", "needs": ["Resting-state EEG recordings", "Publicly available dataset", "At least 25 healthy participants", "Participants are adolescents and young adults aged about 12 to 30", "Around 70 EEG channels"]}
+{"set": "openneuro-ephys-2026-12", "question": "e25", "needs": ["EEG data", "Recorded from quadriplegic patients"]}
+{"set": "openneuro-ephys-2026-12", "question": "e26", "needs": ["Dataset is EEG data", "Dataset is openly available", "Participants are children aged 7-12 years", "Recordings are made during an oddball, semantic memory, word association, go/no-go, n-back, or Stroop task"]}
+{"set": "openneuro-ephys-2026-12", "question": "e27", "needs": ["Dataset consists of EEG recordings", "Dataset is publicly available", "Particularly long recordings per person (dense sampling)"]}
+{"set": "openneuro-ephys-2026-12", "question": "e28", "needs": ["Contains resting-state fMRI recordings", "Contains resting-state EEG recordings", "fMRI and EEG are from the same participants", "Publicly available"]}
+{"set": "openneuro-ephys-2026-12", "question": "e29", "needs": ["Open-access dataset on OpenNeuro", "Raw EEG data", "At least 19 EEG channels", "Includes A1 and A2 channels for contralateral referencing"]}
+{"set": "openneuro-ephys-2026-12", "question": "e30", "needs": ["Contains EEG data", "Includes left hand and right hand motor imagery", "Has at least 8 subjects"]}
+{"set": "openneuro-ephys-2026-12", "question": "e31", "needs": ["Contains EEG recorded in the resting state", "Covers Parkinson's disease and is suitable for classifying it", "Publicly available", "Includes diagnostic labels", "Has enough metadata to support cross-dataset evaluation"]}
+{"set": "openneuro-ephys-2026-12", "question": "e32", "needs": ["Is an EEG dataset", "Is publicly accessible", "Was recorded in driving-related scenarios", "Was collected from 2016 on", "Has at least 10 subjects"]}
+{"set": "openneuro-ephys-2026-12", "question": "e33", "needs": ["Records MEG or EEG", "Publicly available dataset", "Participants are healthy adult volunteers", "Participants listen passively to natural speech"]}
+{"set": "openneuro-ephys-2026-12", "question": "e34", "needs": ["Records EEG or MEG", "Publicly available dataset", "Records speech comprehension, or reading through a rapid serial visual presentation (RSVP) protocol"]}
+{"set": "openneuro-ephys-2026-12", "question": "e35", "needs": ["Resting-state EEG dataset", "Data from a normative study or a control group", "Explicit inclusion/exclusion criteria for participants", "At least 1 min of artifact-free eyes-closed recording"]}
+{"set": "openneuro-ephys-2026-12", "question": "e36", "needs": ["Contains EEG recordings of seizures", "Publicly available", "Includes the 19 electrodes of the international 10-20 system", "Sampling frequency of at least 256 Hz"]}
+{"set": "openneuro-ephys-2026-12", "question": "e37", "needs": ["Imagined speech EEG dataset", "Publicly available", "Features directional words such as up, down, left, right, forward and backward"]}
+{"set": "openneuro-ephys-2026-12", "question": "e38", "needs": ["Is an iEEG dataset", "Includes data from people with epilepsy", "Is open-source (openly available)", "Contains interictal recordings", "Recordings are sampled at at least 1000 Hz", "Has clinical channel annotations"]}
+{"set": "openneuro-ephys-2026-12", "question": "e39", "needs": ["Contains iEEG (intracranial EEG) recordings", "Is open access", "Includes recordings from channels in regions not affected by pathology", "Includes recordings during wakefulness", "Includes recordings during REM sleep", "Includes recordings during N2 sleep", "Includes recordings during N3 sleep"]}
+{"set": "openneuro-ephys-2026-12", "question": "e40", "needs": ["Data is intracranial EEG (iEEG)", "Publicly available dataset", "Patients with drug-resistant epilepsy", "States the monitoring modality (depth versus subdural electrodes)", "Recordings long enough to separate pre-ictal and ictal windows"]}
+{"set": "openneuro-ephys-2026-12", "question": "e41", "needs": ["Data are MEG recordings", "Dataset is open access", "Cross-sectional design", "Includes resting-state recordings with eyes closed", "Participants cover a broad age range"]}
+{"set": "openneuro-ephys-2026-12", "question": "e42", "needs": ["Contains scalp EEG recordings", "Has emotion or affect labels, either discrete emotion categories or valence, arousal and dominance ratings", "Has persistent documentation", "Has a persistent identifier or a published access request procedure that any researcher can complete"]}
+{"set": "openneuro-ephys-2026-12", "question": "e43", "needs": ["Data is from P300 or N400 ERP experiments", "Dataset is publicly accessible", "Provides raw (unprocessed) data", "Has ample event information"]}
+{"set": "openneuro-ephys-2026-12", "question": "e44", "needs": ["Is a P300 speller EEG dataset", "Uses the 6 × 6 alphanumeric symbol matrix", "Has at least 5,000 stimuli", "Contains all the information needed to train a classifier without asking the donors"]}
+{"set": "openneuro-demand-2026-11", "question": "qf01_bipolar_schizophrenia", "needs": ["Dataset is openly available", "Dataset covers bipolar syndrome or schizophrenia"]}
+{"set": "openneuro-demand-2026-11", "question": "qf02_eeg_autism_controls_like_abide", "needs": ["EEG dataset", "Includes subjects with autism", "Includes control subjects for comparison with the autism group", "Similar to fMRI datasets like ABIDE"]}
+{"set": "openneuro-demand-2026-11", "question": "qf03_rest_fmri_alcohol_questionnaires", "needs": ["Resting-state fMRI data", "Data from healthy controls", "Information about alcohol consumption or alcohol dependence questionnaires (AUDIT, ADS)"]}
+{"set": "openneuro-demand-2026-11", "question": "qf04_eeg_autism", "needs": ["EEG data", "Subjects with autism"]}
+{"set": "openneuro-demand-2026-11", "question": "qf05_task_fmri_fast_tr", "needs": ["Task fMRI data", "Fast TR, ideally lower than 1.0 s"]}
+{"set": "openneuro-demand-2026-11", "question": "qf06_rest_fmri_healthy_patients", "needs": ["resting-state fMRI data", "healthy participants"]}
+{"set": "openneuro-demand-2026-11", "question": "qf07_decoding_block_design_sessions", "needs": ["fMRI data", "Uses a non-trivial decoding task", "Block design", "At least 4 subjects", "Several sessions per subject", "No resting state"]}
+{"set": "openneuro-demand-2026-11", "question": "qf08_tof_swi", "needs": ["Includes TOF or SWI images", "Images acquired at any field strength is acceptable"]}
+{"set": "openneuro-demand-2026-11", "question": "qf09_pcasl_physio", "needs": ["pCASL dataset", "includes physiological recording of respiration", "includes physiological recording of heart rate"]}
+{"set": "openneuro-demand-2026-11", "question": "qf10_epilepsy_rest_fmri", "needs": ["Participants are epilepsy patients", "Includes resting-state fMRI data"]}
+{"set": "openneuro-demand-2026-11", "question": "qf11_preprocessed_fmriprep", "needs": ["Dataset consists of fMRI data", "Dataset has already been preprocessed using fMRIPrep"]}
+{"set": "openneuro-demand-2026-11", "question": "qf12_rest_task_rest_one_day", "needs": ["fMRI dataset", "Rest-task-rest scanning design (resting-state scan, then task, then resting-state scan), with any type of task", "Rest and task scans acquired within one day"]}
+{"set": "openneuro-demand-2026-11", "question": "qf13_natural_images_visual_cortex", "needs": ["fMRI data", "Recordings cover the visual cortex", "Brain responses recorded while subjects view natural images", "Stimulus images preferably show single objects"]}
+{"set": "openneuro-demand-2026-11", "question": "qf14_eeg_alzheimer_and_normal", "needs": ["EEG data", "Includes normal (healthy) subjects", "Includes patients suffering from Alzheimer's disease"]}
+{"set": "openneuro-demand-2026-11", "question": "qf15_rest_fmri", "needs": ["resting-state fMRI data"]}
+{"set": "openneuro-demand-2026-11", "question": "qf16_covid_brain_signals", "needs": ["Data on people with Covid-19", "Brain signal data (fMRI, EEG, or fNIRS)"]}
+{"set": "openneuro-demand-2026-11", "question": "qf17_language_fmri_and_dti", "needs": ["Includes task fMRI data with a language task", "Includes DTI data"]}
+{"set": "openneuro-demand-2026-11", "question": "qf18_preprocessed_fmri_ml", "needs": ["The dataset consists of fMRI data", "The fMRI data is preprocessed", "The dataset is suitable for use in machine learning tasks"]}
+{"set": "openneuro-demand-2026-11", "question": "qf19_videos_people_talking", "needs": ["fMRI dataset", "Stimuli are videos of people talking (e.g., conversations, speeches, storytelling)", "Speaker's face is visible in the stimulus videos", "Longer is better (preferably long duration)"]}
+{"set": "openneuro-demand-2026-11", "question": "qf20_schizophrenia_mri_png", "needs": ["MRI data", "Data from people with schizophrenia", "Preprocessed images", "Images in PNG or JPG format", "Preferably brain-extracted (skull-stripped) images"]}
+{"set": "openneuro-demand-2026-11", "question": "qf21_low_field_paired_3t", "needs": ["MRI scans acquired at low field strength, below 1T", "MRI scans acquired at 3T or higher", "Low-field and 3T-or-higher scans are paired, from the same people"]}
+{"set": "openneuro-demand-2026-11", "question": "qf22_diffusion_tumor", "needs": ["diffusion data", "data from tumor patients"]}
+{"set": "openneuro-demand-2026-11", "question": "qf23_fmri_dir_ap_pa_small", "needs": ["Resting-state fMRI data", "Includes both dir-AP and dir-PA scans", "Preferably a smaller dataset"]}
+{"set": "openneuro-demand-2026-11", "question": "qf24_fnirs_alzheimer", "needs": ["fNIRS data", "Data related to Alzheimer's disease"]}
+{"set": "openneuro-demand-2026-11", "question": "qf25_preprocessed_rs_fmri", "needs": ["Data is resting-state fMRI (rs-fMRI)", "Data is already preprocessed"]}
+{"set": "openneuro-demand-2026-11", "question": "qf26_fmri_preprocessed_any_design", "needs": ["Data is fMRI", "Any experimental design is acceptable", "Preferably preprocessed in a standard manner"]}
+{"set": "openneuro-demand-2026-11", "question": "qf27_7t_rest_fmri_mprage", "needs": ["Resting-state fMRI data acquired at 7 tesla", "Data from human subjects", "Includes anatomical images acquired with MP-RAGE, not MP2-RAGE"]}
+{"set": "openneuro-demand-2026-11", "question": "qf28_preprocessed_fmri_alzheimer", "needs": ["Is fMRI data", "Has been preprocessed", "Relates to Alzheimer's disease"]}
+{"set": "openneuro-demand-2026-11", "question": "qf29_simple_visual_task_20_subjects", "needs": ["Task-based fMRI dataset", "Very simple visual task, such as viewing vertical and horizontal stripes", "At least 20 participants", "At least 30 trials per task", "Randomized trials"]}
+{"set": "openneuro-demand-2026-11", "question": "qf30_fmri_emotional_state", "needs": ["fMRI data", "Specifically analyses the subject's emotional state", "Data may be raw or processed"]}
+{"set": "openneuro-demand-2026-11", "question": "qf31_brain_networks_phenotype", "needs": ["Brain network data", "Includes structural connectivity matrices", "Includes functional connectivity matrices", "Suitable for graph analysis", "Tagged with phenotype or disease labels"]}
+{"set": "openneuro-demand-2026-11", "question": "qf32_connectomes_consciousness", "needs": ["Data is functional connectivity networks, as adjacency matrices or .graphml files", "Data is related to consciousness research, such as disorders of consciousness, sleep or mindfulness meditation"]}
+{"set": "openneuro-demand-2026-11", "question": "qf33_eeg_alzheimer", "needs": ["EEG data", "Data from Alzheimer's disease patients"]}
+{"set": "openneuro-demand-2026-11", "question": "qf34_mri_redistributable", "needs": ["MRI images", "Data is legally open source", "Data can be redistributed without copyright restrictions"]}
+{"set": "openneuro-demand-2026-11", "question": "qf35_eeg_autism_patients", "needs": ["EEG data (electroencephalography recordings)", "Data from patients with autism spectrum disorder"]}
+{"set": "openneuro-demand-2026-11", "question": "qf36_brain_tumor_classes", "needs": ["3D MRI dataset", "Brain tumor imaging data", "Suitable for classification by tumor type", "Has tumor type labels covering malignant, benign, and pituitary adenoma"]}
+{"set": "openneuro-demand-2026-11", "question": "qf37_tumor_segmentation_ground_truth", "needs": ["MRI data", "Images of brain tumors", "Includes ground truth segmentation masks"]}
+{"set": "openneuro-demand-2026-11", "question": "qf38_eeg_depression_labeled", "needs": ["labeled dataset", "EEG signals", "suitable for classifying depression"]}
+{"set": "openneuro-demand-2026-11", "question": "qf39_eeg_rest_adult_man_healthy", "needs": ["Data is EEG", "Participants are healthy adults", "Participants are male", "EEG is recorded during rest"]}
+{"set": "openneuro-demand-2026-11", "question": "qf40_mri_ct_paired", "needs": ["Includes MRI images", "Includes CT images", "MRI and CT images are paired from the same subjects", "Has a clear licence"]}
+{"set": "openneuro-demand-2026-11", "question": "qf41_eeg_digitization", "needs": ["Contains EEG data", "Includes electrode digitization (digitized electrode positions) with the data"]}
+{"set": "openneuro-demand-2026-11", "question": "qf42_eeg_image_pairs_scenes", "needs": ["EEG recordings", "Recorded while participants view images", "Viewed images are of different scenes", "The viewed images are included in the dataset"]}
+{"set": "openneuro-demand-2026-11", "question": "qf43_eeg_emotion_like_deap", "needs": ["EEG dataset", "designed for emotion recognition", "similar to the DEAP dataset"]}
+{"set": "openneuro-demand-2026-11", "question": "qf44_flair_min_subjects", "needs": ["datasets with FLAIR images", "data from at least 50 subjects"]}
+{"set": "openneuro-demand-2026-11", "question": "qp01_t1w_and_bold_per_subject", "needs": ["Every subject has at least one T1w run", "Every subject has at least one BOLD run"]}
+{"set": "openneuro-demand-2026-11", "question": "qp02_t1w_five_adult_hc", "needs": ["T1-weighted MRI data", "Healthy control participants who are adults", "At least five adult healthy controls"]}
+{"set": "openneuro-demand-2026-11", "question": "qp03_t1w_healthy_children_2_12", "needs": ["T1-weighted (T1w) MRI data", "Includes at least 5 healthy control participants aged 2 to 12 years"]}
+{"set": "openneuro-demand-2026-11", "question": "qp04_3t_mprage_age_5_21_no_pmc", "needs": ["3 Tesla MPRAGE datasets", "At least one subject between 5 and 21 years old", "Without prospective motion correction such as vNavs"]}
+{"set": "openneuro-demand-2026-11", "question": "qp05_rest_epi_t1w_same_session_tr", "needs": ["resting state data collections", "more than 12 subjects per dataset", "each subject has both an EPI and a T1w scan in the same session", "EPI TR above 1.5 s", "EPI voxels smaller than 4.1 mm"]}
+{"set": "openneuro-demand-2026-11", "question": "qp06_language_50_healthy_adults_descriptor", "needs": ["Dataset is an MRI dataset", "Dataset is BIDS-valid", "Dataset is on language", "Dataset includes more than 50 healthy adults", "Dataset has a published data descriptor"]}
+{"set": "openneuro-demand-2026-11", "question": "qp07_isolated_words", "needs": ["fMRI data", "Experiments presenting isolated words"]}
+{"set": "openneuro-demand-2026-11", "question": "qp08_eating_disorders_mri", "needs": ["MRI data", "Data related to eating disorders"]}
+{"set": "openneuro-demand-2026-11", "question": "qp09_eeg_stress", "needs": ["EEG recordings", "Related to stress"]}
+{"set": "openneuro-demand-2026-11", "question": "qp10_task_fmri_with_paper", "needs": ["task fMRI data", "has an associated publication", "associated publication reports group-level activation results"]}
+{"set": "openneuro-demand-2026-11", "question": "qp11_memory_consolidation", "needs": ["fMRI datasets", "Data on memory consolidation", "Complete task events are included", "Sufficient sample size"]}
+{"set": "openneuro-demand-2026-11", "question": "qp12_normative_healthy", "needs": ["MRI database", "Normative database (reference data)", "Made up only of healthy individuals"]}
+{"set": "openneuro-demand-2026-11", "question": "qp13_bci_paradigms", "needs": ["EEG data", "Includes a motor imagery, ERP or SSVEP paradigm"]}
+{"set": "openneuro-demand-2026-11", "question": "qp14_eeg_200hz_redistributable", "needs": ["EEG data", "Sampled at 200 Hz or higher", "Licence allows redistributing converted copies"]}
+{"set": "openneuro-demand-2026-11", "question": "qx01_fieldmap_effective_echo_spacing", "needs": ["Dataset includes fieldmaps for B0 correction", "Dataset has JSON sidecars that contain EffectiveEchoSpacing"]}
+{"set": "openneuro-demand-2026-11", "question": "qx02_spinal", "needs": ["spinal"]}
+{"set": "openneuro-demand-2026-11", "question": "qx03_male_40yo", "needs": ["dataset has male participants", "dataset has participants aged 40", "dataset has fieldmaps"]}
+{"set": "openneuro-demand-2026-11", "question": "qx04_non_siemens", "needs": ["fMRI data", "Acquired on a GE or Philips scanner"]}
+{"set": "openneuro-demand-2026-11", "question": "qx05_sessions", "needs": ["datasets with at least 3 sessions per subject"]}
+{"set": "openneuro-demand-2026-11", "question": "qx06_fmriprep_version", "needs": ["has MRIQC derivatives"]}
+{"set": "openneuro-demand-2026-11", "question": "qx07_meeg", "needs": ["M/EEG datasets (MEG and/or EEG recordings)"]}
+{"set": "openneuro-demand-2026-11", "question": "qx08_seeg", "needs": ["The dataset contains sEEG (stereoelectroencephalography) recordings"]}
+{"set": "openneuro-demand-2026-11", "question": "qx09_female_only", "needs": ["Dataset includes only female participants"]}
+{"set": "openneuro-demand-2026-11", "question": "qx10_nhp", "needs": ["Data from non-human primates (NHPs)"]}
+{"set": "openneuro-demand-2026-11", "question": "qx11_bids_filename", "needs": ["Dataset contains files ending in _desc-preproc_bold.nii.gz"]}
+{"set": "openneuro-demand-2026-11", "question": "qx12_metadata_sheet", "needs": ["Contains human EEG data", "Total dataset size is under 10 GB", "Has more than 30 subjects", "Has a linked paper"]}

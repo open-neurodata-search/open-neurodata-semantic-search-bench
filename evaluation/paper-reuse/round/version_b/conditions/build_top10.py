@@ -4,6 +4,7 @@
 
 SCRATCH/labels/*.jsonl: every label so far. SCRATCH/kept/RUNID/*.json: the pairs whose dataset files that run keeps, first run first.
 SCRATCH/after/: listed.json and kept/K.json of a run that already judges pairs (AFTER in top10_list.sh); its pairs are left out, its files used.
+SCRATCH/random.json: pairs drawn by random_sample.py, sealed in place of the top 10.
 Every pair is asked with the sentence and all used conditions of version 6, core ones first, as in build_rejudge.py. kept/K.json in the sealed
 folder says for file part K which run keeps which dataset (files.py: LIST.json), so that no run has to read or copy the kept files to find out.
 """
@@ -24,6 +25,7 @@ def main(D, out, *runs):
     if (D / "after/listed.json").exists(): have |= {tuple(p) for p in json.loads((D / "after/listed.json").read_text())}  # another run judges these
     found = [label.unlabelled(runs, set(V6), cat, have, 1, 10, out, scored=True) for out in (frozenset(), late)]; pairs, asked = sorted(set(found[0][0]) | set(found[1][0])), found[0][1]
     print(len(found[0][0]), "pairs with the late datasets,", len(set(found[1][0]) - set(found[0][0])), "more without them"); need = {d for _, d in pairs}; assert asked == set(V6)
+    if (D / "random.json").exists(): pairs = [tuple(p) for p in json.loads((D / "random.json").read_text())]; need = {d for _, d in pairs}; assert not set(pairs) & have  # drawn by random_sample.py
     Q = [{"id": q, "paper": paper[q]["paper"], "sentence": sent[q], "used": [],
           "conditions": [{"text": p["text"], "level": p["result"], "n": p["n"]} for p in sorted(V6[q], key=lambda p: (p["result"] != "core", p["n"]))]} for q in sorted({q for q, _ in pairs})]
     sha = hashlib.sha256((D / "catalogue.tsv").read_bytes()).hexdigest(); order = sorted((D / "kept").iterdir()); left = collections.Counter()

@@ -194,7 +194,17 @@ jobs:
       - name: Tools and disk space
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache
-          sudo apt-get update -q && sudo apt-get install -yq age
+          sudo apt-get update -q && sudo apt-get install -yq age btrfs-progs
+      - name: A compressed disk for the files
+        # Part 3 is 29 GB sealed and did not fit unpacked, with its table there twice while it is copied: the runner died with a full
+        # disk and left no log (run 52156277219, 27 Dec 2026). work/ is now a disk image that compresses what is written to it. The
+        # judge reads the same files. The image is smaller than the free space, so if it fills up the step fails with a message.
+        run: |
+          free=$(df --output=avail -BG . | tail -1 | tr -dc 0-9)
+          truncate -s "$((free - 10))G" "$RUNNER_TEMP/work.img"
+          mkfs.btrfs -q -m single "$RUNNER_TEMP/work.img"
+          mkdir work && sudo mount -o loop,noatime,compress-force=zstd:3 "$RUNNER_TEMP/work.img" work && sudo chown "$(id -u):$(id -g)" work
+          findmnt -no FSTYPE,SIZE,OPTIONS work
       - uses: actions/download-artifact@v4
         with: {name: job}
       - name: Open the pairs, and what an earlier attempt or run finished
@@ -226,12 +236,13 @@ jobs:
           runs=$(/usr/bin/python3 $PR/round/files.py layers work/pairs.json kept/list.json "$SHARD/8")
           for r in $runs; do
             # Read as a stream: a part is up to 31 GB, and gh run download needs twice that on disk (artifact.py). It asks again after a broken connection.
-            /usr/bin/python3 $PR/round/artifact.py "$r" "files-$SHARD" "files-$SHARD.age" | $PR/round/seal.sh open /dev/stdin part/store
-            /usr/bin/python3 $PR/round/files.py take work/pairs.json part/store work/data "$SHARD/8"
-            rm -rf part
+            /usr/bin/python3 $PR/round/artifact.py "$r" "files-$SHARD" "files-$SHARD.age" | $PR/round/seal.sh open /dev/stdin work/part/store
+            echo "unpacked: files $(du -s --apparent-size -BG work/part/store/mirror | cut -f1), tables $(du -s --apparent-size -BG work/part/store/tables | cut -f1); free: $(df --output=avail -BG work | tail -1)"
+            /usr/bin/python3 $PR/round/files.py take work/pairs.json work/part/store work/data "$SHARD/8"
+            rm -rf work/part
           done
           /usr/bin/python3 $PR/round/files.py check work/pairs.json work/data "$SHARD/8"
-          df -h --output=avail . | tail -1
+          df -h --output=used,avail work | tail -1
       - name: Judge (sandboxed)
         env:
           # each stage gets the key of its own provider only

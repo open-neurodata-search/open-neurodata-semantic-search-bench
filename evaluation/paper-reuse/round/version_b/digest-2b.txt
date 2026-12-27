@@ -1,0 +1,6 @@
+# digest 2b: 188 questions, 11503 labels, 10 runs, 2 other label sets
+d0c1b22777509f3ca6f0748e7ae97848b63c75efdd7106c3bf944193bf3b9946  sets/openneuro-paper-reuse-2026-12b
+9740891e45cc382c8b5f0e5cb49379dd1310e93a0647e9c90e85b1ef798fd0d8  info.json
+897e86f2f1ece9f5a84899a3d63279d45c59b367f1f9e8672f22bce79de17c71  runs.sha256
+e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  variants/no_disputed_conditions.jsonl
+ffa323437bd3c726546be74d87b4437c229297ce22d045e13d1b5e64f12c9b96  variants/no_paper_corrections.jsonl

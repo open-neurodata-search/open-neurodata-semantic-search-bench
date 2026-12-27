@@ -110,6 +110,17 @@ headline and to the comparison with Neurobagel. The builder decided it knowing h
 - *Reason:* the protocol didn't say, and digest 2b needs a label for every pair. `deep` already labels such pairs `unsure` ([`EXPLORATORY.md`](EXPLORATORY.md)). There they count as not relevant, because that analysis estimates how many relevant datasets were missed.
 - *Reported:* the number of refused pairs, in all and in the top 10 of each engine. One was known when this was written. The builder has not seen which question or dataset it is.
 
+**Version 14 (27 December 2026, after the judging of the seven runs' top 10, except 141 pairs still running; before digest 2b and before any engine score).** One addition: precision and recall down to rank 100, from a random sample. The headline stays as it is.
+
+- *Why:* about 11,500 of the 369,420 pairs of a question and a scored dataset are judged, most of them because an engine ranked them in its top 10. Taken alone they would make precision below rank 10 look too good, and recall would miss what no engine ranked high.
+- *The draw:* 4,000 of the pairs without a judgement, at random within six strata: 600, 450, 700 and 750 whose best rank in the five main runs and the two live services is 11 to 20, 21 to 30, 31 to 50 and 51 to 100; 300 that only one of the
+  three extra runs returned; 1,200 that no run returned. The seed is the set hash of digest 1b, published before the engines ran. The list is sealed in [`random.age`](round/version_b/random.age).
+- *The size* comes from a simulation with the shares of relevant pairs in `deep`, all engines together: recall@100 to within about 4 to 9 points for the least certain engine, precision@100 to within about 2. The share among pairs no run returned is not known, so these margins are a guide.
+- *Judging* as in step 6. *Calculation:* [`random_sample.py`](round/version_b/random_sample.py), tested on made-up data. A judged pair counts once, a drawn one for all pairs it stands for. Precision and recall at 10, 20, 50 and 100, over all questions together, with 95% intervals for the draw and by paper.
+  `unsure` and refused pairs count as not relevant here, as in `deep`.
+- *Checked by hand:* the pairs found relevant among those no run returned. Each stands for about 250, so a few wrong labels would change recall a lot. The number of labels a person disagrees with is reported, and the result with and without them.
+- *Reported* apart from the headline, whatever it shows. No engine is called ahead by it. The new labels are not used for nDCG@10 or any other analysis fixed before.
+
 **Question.** How well do search engines find datasets that meet a researcher's requirements?
 
 ## Why round 2026-12 ended

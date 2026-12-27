@@ -249,7 +249,7 @@ jobs:
           if [ "$STAGE" = known ]; then mode=(--known); fi
           if [ "$STAGE" = rejected ]; then mode=(--both); fi
           if [ "$STAGE" = order ]; then mode=(--reverse); fi
-          if [ "$STAGE" = deep ]; then mode=(--refused-unsure); fi  # a pair the model refuses three times must not hold up the sample
+          if [ "$STAGE" = deep ] || [ "$STAGE" = listed ]; then mode=(--refused-unsure); fi  # a pair the model refuses three times must not hold up the sample
           if [ "$STAGE" = decider ]; then mode=(--deciders claude-sonnet-5-5); fi
           $PR/round/sandbox/run.sh "$hosts" work -- python3 /repo/round/label.py judge questions.jsonl pairs.json data \
             "/repo/round/instructions/$prompts" out "${mode[@]}" --shard "$SHARD/8" | tee -a "$GITHUB_STEP_SUMMARY"

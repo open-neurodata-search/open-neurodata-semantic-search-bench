@@ -58,6 +58,13 @@ def test_marks_groups_and_digests(world):
     rows = [json.loads(l) for l in open(w / "labels.jsonl")]; put(w / "few.jsonl", [r for r in rows if not (r["question"] == ids[0] and r["dataset"] == good[ids[0]][1])])
     two = ("make_set.py", "two", w / "one", w / "cat.tsv"); rest = ("--runs", w / "runs")
     assert "1 pairs in a top 10 without a label" in go(*two, w / "x1", "--labels", w / "few.jsonl", *rest, ok=False, WITHDRAWN=w / "gone.txt")
+    # nor does a result that only gets into the top 10 because one before it is outside the catalogue
+    runs = [json.loads(l) for l in open(w / "runs/BIDS-Eye.jsonl")]; r = next(r for r in runs if r["question"] == ids[0]); eleventh = r["ranking"][10].split(":")[1]
+    whole = (w / "runs/BIDS-Eye.jsonl").read_text(); r["ranking"].insert(0, "openneuro:elsewhere"); put(w / "runs/BIDS-Eye.jsonl", runs); tenth = r["ranking"][10].split(":")[1]
+    for name, d, found in (("tenth", tenth, True), ("eleventh", eleventh, False)):
+        said = make_set.label.unlabelled([w / "runs/BIDS-Eye.jsonl"], {ids[0]}, set(DS), {(ids[0], x) for x in DS if x != d}, 1, 10, scored=True)[0]
+        assert bool(said) == found and not make_set.label.unlabelled([w / "runs/BIDS-Eye.jsonl"], {ids[0]}, set(DS), {(ids[0], x) for x in DS if x != d}, 1, 10)[0]
+    (w / "runs/BIDS-Eye.jsonl").write_text(whole)
     (w / "runs/bm25.jsonl").rename(w / "bm25.kept")
     assert "4 of 5 main runs" in go(*two, w / "x2", "--labels", w / "labels.jsonl", *rest, ok=False, WITHDRAWN=w / "gone.txt")
 

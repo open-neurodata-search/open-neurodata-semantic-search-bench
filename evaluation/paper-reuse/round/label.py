@@ -193,14 +193,15 @@ def cmd_known(a):
     print(len(pairs), "pairs of a question and a dataset its authors used" + (f", {len(have)} more labelled before" if have else ""))
 
 
-def unlabelled(runs, ids, cat, have, lo, hi, out=frozenset()):
-    """(pairs in ranks lo to hi of any run without a label, questions that any run answered). out: datasets taken out of the runs before the ranks are counted."""
+def unlabelled(runs, ids, cat, have, lo, hi, out=frozenset(), scored=False):
+    """(pairs in ranks lo to hi of any run without a label, questions that any run answered). out: datasets taken out of the runs before the ranks are counted.
+    scored: so are withdrawn datasets and those outside the catalogue, as the scorer does; without it a result that moves up to rank hi is missed."""
     pairs, asked, gone = set(), set(), withdrawn()
     for run in runs:
         for r in load(run):
             if r["question"] in ids:
                 asked.add(r["question"])
-                for d in [d for d in dict.fromkeys(r["ranking"]) if d.split(":")[-1] not in out][lo - 1:hi]:
+                for d in [d for d in dict.fromkeys(r["ranking"]) if d.split(":")[-1] not in out and (not scored or d.split(":")[-1] in cat - gone)][lo - 1:hi]:
                     ds = d.split(":")[-1]
                     if ds in cat and ds not in gone and (r["question"], ds) not in have:
                         pairs.add((r["question"], ds))

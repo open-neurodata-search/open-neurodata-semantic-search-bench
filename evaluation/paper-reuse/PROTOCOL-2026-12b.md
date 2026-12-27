@@ -121,6 +121,14 @@ headline and to the comparison with Neurobagel. The builder decided it knowing h
 - *Checked by hand:* the pairs found relevant among those no run returned. Each stands for about 250, so a few wrong labels would change recall a lot. The number of labels a person disagrees with is reported, and the result with and without them.
 - *Reported* apart from the headline, whatever it shows. No engine is called ahead by it. The new labels are not used for nDCG@10 or any other analysis fixed before.
 
+**Version 15 (27 December 2026, after the judging of step 6; with digest 2b and before any engine score).** One change of order: digest 2b now comes before the builder's 100 human labels, not after.
+
+- *Why:* every other step before digest 2b is done, and the builder wants to see the results. The human labels change no label and no score. They only measure how often a person agrees with the judges, and digest 2b fixes the judges' labels before that.
+- *What it costs:* the builder knows the scores when labelling. The page for the labels shows neither the engine nor the judges' label, but this is still weaker than labelling first, and the report says so. The 100 pairs are the ones already drawn.
+- *Done in step 6:* 11,503 pairs of the 188 questions have a label: 864 relevant, 441 partially relevant, 10,120 not relevant, 78 unsure, one of these because a judge refused the pair. Every scored result in a top 10 of the five main runs and the two live services has one.
+- *The check of the older labels:* 1 of the 40 labels settled by written reasons changed when judged from scratch (2.5%), and 3 of the 100 settled by stored answers (3.0%). The limit was 10 points more, so the 468 are not judged again.
+- *Scores stay sealed until the reveal.* The builder calculates them on their own computer with the published `analyse.py`; whatever they show, the rules of step 7 stay as they are. The random sample of version 14 is still being judged and is not part of digest 2b.
+
 **Question.** How well do search engines find datasets that meet a researcher's requirements?
 
 ## Why round 2026-12 ended

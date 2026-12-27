@@ -1,14 +1,17 @@
-"""Embedding search that reads whole cards, tried on the two development sets (openneuro-ephys-2026-12, openneuro-demand-2026-11). Never on a test set.
+"""Embedding search that reads whole cards, tried on the two development sets (openneuro-ephys-2026-12, openneuro-demand-2026-11). The settings
+were chosen there; `rank` then runs them once on a test set (protocol 2026-12b, version 16).
 
     pieces.py embed --model NAME --cards DIR --shard I/N --out DIR [--minutes 320] [--only FILE]
     pieces.py score --model NAME --vectors DIR --out FILE.json
+    pieces.py rank --model NAME --vectors DIR --sets DIR --set ID --needs FILE.jsonl --method NAME --out RUN.jsonl
 
 embed cuts each card into pieces and stores one vector per piece in DIR/<shard>.sqlite, card by card: start it again and it goes on where it
 stopped. Exit 1: time is up and cards are left. score prints nDCG@10 for several ways to turn pieces into a ranking:
   first piece          only the start of each card, which is what the bench's embedding baseline reads
   best piece           a card counts as much as its best piece
   needs                needs.jsonl splits each question into its needs; every need is compared with every piece, a card gets the mean over
-                       the needs of its best piece. A model (Claude Sonnet) wrote the needs from the question sentence alone
+                       the needs of its best piece. A model (Claude Sonnet) wrote the needs from the question sentence alone,
+                       with split_prompt.txt
 """
 from __future__ import annotations
 
@@ -98,9 +101,9 @@ def rankings(best, first, ids, k=100):
     return {n: [ids[i] for i in np.argsort(-s, kind="stable")[:k]] for n, s in of.items()}
 
 
-def score_sets(a):
+def vectors(a):
+    """{card: its pieces' vectors} from every shard under a.vectors."""
     import numpy as np
-    import score
     vec, made = {}, set()
     for f in sorted(Path(a.vectors).rglob("*.sqlite")):
         d = open_db(f); made |= {r[0] for r in d.execute("select model from made")}
@@ -110,16 +113,42 @@ def score_sets(a):
             assert len(vec[c]) == n[c], c
     if made != {" ".join(map(str, MODELS[a.model]))}:
         sys.exit("the vectors come from another model or piece size")
+    return vec
+
+
+def rank_set(m, prefix, vec, qs, needs):
+    """{question: {method: ranking}} for the catalogue's datasets that have a card."""
+    import numpy as np
+    ids = sorted(c for c in vec if f"openneuro:{c}" in qs.catalogue); V = np.concatenate([vec[c] for c in ids]); start = np.cumsum([0] + [len(vec[c]) for c in ids[:-1]]); out = {}
+    for q in qs.questions.values():
+        e = m.encode([prefix + t for t in [q.meta["question"], *needs[q.id]]], normalize_embeddings=True, show_progress_bar=False); x = V @ np.asarray(e).T
+        out[q.id] = rankings(np.maximum.reduceat(x, start, axis=0), x[start], [f"openneuro:{c}" for c in ids])
+    return ids, out
+
+
+def rank(a):
+    import score
+    qs = score.load_sets(Path(a.sets))[a.set]; needs = {r["question"]: r["needs"] for r in map(json.loads, open(a.needs)) if r["set"] == a.set}
+    if set(needs) != set(qs.questions) or not all(needs.values()):
+        sys.exit("the needs don't fit the questions")
+    ids, of = rank_set(load(a.model), MODELS[a.model][4], vectors(a), qs, needs)
+    Path(a.out).write_text("".join(json.dumps({"set": a.set, "question": q, "ranking": of[q][a.method]}) + "\n" for q in sorted(of)))
+    print(f"{len(of)} questions, {len(ids)} of {len(qs.catalogue)} datasets have a card, {a.method}")
+
+
+def score_sets(a):
+    import numpy as np
+    import score
+    vec = vectors(a)
     needs = {(r["set"], r["question"]): r["needs"] for r in map(json.loads, open(H / "needs.jsonl"))}; m = load(a.model); prefix = MODELS[a.model][4]; out = {}
     print(f"{a.model}: {len(vec)} cards, {sum(map(len, vec.values())):,} pieces")
     for s, qs in score.load_sets().items():
         if s not in SETS:
             continue
-        ids = sorted(c for c in vec if f"openneuro:{c}" in qs.catalogue); V = np.concatenate([vec[c] for c in ids]); start = np.cumsum([0] + [len(vec[c]) for c in ids[:-1]]); runs = {}
-        for q in qs.questions.values():
-            e = m.encode([prefix + t for t in [q.meta["question"], *needs[s, q.id]]], normalize_embeddings=True, show_progress_bar=False); x = V @ np.asarray(e).T
-            for n, r in rankings(np.maximum.reduceat(x, start, axis=0), x[start], [f"openneuro:{c}" for c in ids]).items():
-                runs.setdefault(n, {})[s, q.id] = r
+        ids, of = rank_set(m, prefix, vec, qs, {q: needs[s, q] for q in qs.questions}); runs = {}
+        for q, methods in of.items():
+            for n, r in methods.items():
+                runs.setdefault(n, {})[s, q] = r
         print(f"\n{s}: {len(qs.questions)} questions, {len(ids)} of {len(qs.catalogue)} datasets have a card"); base = None
         for n, r in runs.items():
             y = {x.question: x.ndcg for x in score.score_run(r, {s: qs}, 10, 100) if x.ndcg is not None}; v = np.array([y[q] for q in sorted(y)]); base = v if base is None else base
@@ -133,9 +162,10 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); s = p.add_subparsers(dest="do", required=True)
     e = s.add_parser("embed"); e.add_argument("--cards", required=True); e.add_argument("--shard", default="0/1"); e.add_argument("--minutes", type=float, default=320); e.add_argument("--only", help="file with the card ids to embed")
     c = s.add_parser("score"); c.add_argument("--vectors", required=True)
-    for x in (e, c):
+    k = s.add_parser("rank"); [k.add_argument(x, required=True) for x in ("--vectors", "--sets", "--set", "--needs", "--method")]
+    for x in (e, c, k):
         x.add_argument("--model", choices=MODELS, required=True); x.add_argument("--out", required=True)
-    a = p.parse_args(); {"embed": embed, "score": score_sets}[a.do](a)
+    a = p.parse_args(); {"embed": embed, "score": score_sets, "rank": rank}[a.do](a)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,7 @@
+A researcher describes the dataset they are looking for:
+
+{q}
+
+List the separate needs in this description. Each need is one property the dataset must or should have, written as a short phrase that can be understood without the others. Together they say everything the description says and nothing more. Keep things that belong together in one need (a group and its diagnosis, a measure and its number).
+
+Output only a JSON list of strings.

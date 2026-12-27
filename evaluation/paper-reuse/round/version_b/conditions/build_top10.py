@@ -22,7 +22,7 @@ def main(D, out, *runs):
     cat = label.catalogue(D / "catalogue.tsv"); have = {(r["question"], r["dataset"]) for f in (D / "labels").glob("*.jsonl") for r in rd(f)} | {(q, d) for q in V6 for d in paper[q]["used"]}
     late = label.catalogue(B / "round/version_b/late.txt")  # version 12: a top 10 counts without them; a check counts it with them, so both are judged
     if (D / "after/listed.json").exists(): have |= {tuple(p) for p in json.loads((D / "after/listed.json").read_text())}  # another run judges these
-    found = [label.unlabelled(runs, set(V6), cat, have, 1, 10, out) for out in (frozenset(), late)]; pairs, asked = sorted(set(found[0][0]) | set(found[1][0])), found[0][1]
+    found = [label.unlabelled(runs, set(V6), cat, have, 1, 10, out, scored=True) for out in (frozenset(), late)]; pairs, asked = sorted(set(found[0][0]) | set(found[1][0])), found[0][1]
     print(len(found[0][0]), "pairs with the late datasets,", len(set(found[1][0]) - set(found[0][0])), "more without them"); need = {d for _, d in pairs}; assert asked == set(V6)
     Q = [{"id": q, "paper": paper[q]["paper"], "sentence": sent[q], "used": [],
           "conditions": [{"text": p["text"], "level": p["result"], "n": p["n"]} for p in sorted(V6[q], key=lambda p: (p["result"] != "core", p["n"]))]} for q in sorted({q for q, _ in pairs})]

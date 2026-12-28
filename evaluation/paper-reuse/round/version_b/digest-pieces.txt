@@ -1,0 +1,3 @@
+# version 16: the run embedding-pieces and the needs it was made from, made on 27 Dec 2026, before its new results are judged
+9eb03057b576f1b969b78b7efb982c53d603afc583b030dd8e404e1d8067c482  embedding-pieces.jsonl
+f78354ab15eacb1f5531a79e072030c61ed9e50f30cf9c53d3b095b17a96e458  needs.jsonl

@@ -16,6 +16,7 @@ files that stay closed until the reveal (questions, blanked papers, labels), so 
 | `top10-live.age` | Step 6: the sealed list of 1,324 more results, made by the same script: 1,320 in the top 10 of Scigantic and NEMAR, and 4 that enter a top 10 once the 7 datasets of version 12 are left out |
 | `top10-rest.age` | Step 6: the sealed list of 141 results that both lists above lack. They enter a top 10 only when results that are not scored (outside the catalogue or withdrawn) are left out first, as the scorer does. The script and the check before digest 2b now count this way |
 | `random_sample.py`, `random.age` | Version 14: draws 4,000 of the pairs nobody judged, and calculates precision and recall down to rank 100 with them; the sealed list |
+| `digest-pieces.txt`, `top10-pieces.age` | Version 16: checksums of the run `embedding-pieces` and its needs, and the sealed list of the 831 results in its top 10 that have no label yet, for the stage `listed` |
 | `conditions/build_rejudge.py` | Version 8: the sealed list `rejudge.age` for the stage `listed` of `round-labels`. `rejudge-kept.age` is the same list, and says which run keeps which files |
 | `question_groups.py` | Version 8: which questions are linked by paper or dataset, and which sentences are nearly the same |
 | `keywords/write_keywords.py` | Step 4: one keyword query per sentence; a second model checks it |
